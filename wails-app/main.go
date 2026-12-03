@@ -7,6 +7,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 )
 
@@ -14,6 +15,11 @@ import (
 //
 //go:embed all:frontend/dist
 var assets embed.FS
+
+// Linux needs the window icon handed to it; macOS and Windows take theirs from the build folder.
+//
+//go:embed build/appicon.png
+var icon []byte
 
 func main() {
 	app := NewApp()
@@ -32,7 +38,8 @@ func main() {
 		Bind:             []interface{}{app},
 		// Passing Mac options (even empty ones) is what enables the green zoom/fullscreen button;
 		// without them Wails leaves it greyed out.
-		Mac: &mac.Options{},
+		Mac:   &mac.Options{},
+		Linux: &linux.Options{Icon: icon, ProgramName: "random-games"},
 	})
 	if err != nil {
 		log.Fatal(err)
