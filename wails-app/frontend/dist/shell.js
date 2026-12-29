@@ -18,6 +18,8 @@
     "remorse-chess": { name: "Remorse Chess",       icon: "♞" },
     checkers:    { name: "Checkers",                icon: "🔴" },
     chess:       { name: "Chess",                   icon: "♟️" },
+    go:          { name: "Go",                      icon: "⚫" },
+    shogi:       { name: "Shogi",                   icon: "☗" },
     dice:        { name: "High Roller Dice",        icon: "🎲" },
     slots:       { name: "Lucky Reels Slots",       icon: "🎰" },
     minesweeper: { name: "Minesweeper",             icon: "💣" },

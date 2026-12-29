@@ -231,6 +231,13 @@
       faceCss(p, ".card:not(.down)", ".card.red:not(.down)") + "@ .card.down{background:" + p.back + " !important;}";
   };
   GAME["remorse-chess"] = GAME.chess;
+  GAME.go = function (p) {
+    return "@ #board{--wood1:" + p.sqL + " !important;--wood2:color-mix(in srgb," + p.sqD + " 45%," + p.sqL + ") !important;box-shadow:0 14px 40px rgba(0,0,0,.55), 0 0 0 5px " + p.frame + ", 0 0 0 6px " + p.trim + " !important;}";
+  };
+  GAME.shogi = function (p) {
+    return "@{--bd1:" + p.sqL + ";--bd2:color-mix(in srgb," + p.sqD + " 45%," + p.sqL + ");}" +
+      "@ .board{box-shadow:0 14px 40px rgba(0,0,0,.55), 0 0 0 5px " + p.frame + ", 0 0 0 6px " + p.trim + " !important;}";
+  };
   var COMMON = function (p) {
     return "@{--gold:" + p.g1 + ";--gold2:" + p.g2 + ";--accent:" + p.g2 + ";}" +
       "@ body{background:radial-gradient(1100px 600px at 50% -10%," + p.bgA + " 0%," + p.bgB + " 45%," + p.bgC + " 85%) fixed !important;}";

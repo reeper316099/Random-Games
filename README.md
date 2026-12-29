@@ -14,11 +14,11 @@ No build step, no installs, no internet needed once you have it.
 ## ✨ Highlights
 
 - **A searchable launcher**: search by name or idea, filter by category or by how you want to play (vs computer, hot-seat, solo, play-money), sort A–Z, newest, recently or most played, star favorites, grid or list view, light and dark, `/` to search, `R` for a random game
-- **21 games**, each a self-contained page
+- **23 games**, each a self-contained page
 - **Play-money casino** with chips and credits (nothing real is ever at stake)
 - **Bots at three skill levels** for the board and card games, or play a friend
 - **High scores** for every game, with click-through details: bets, dice rolls, rule settings, engine strength
-- **Save and replay chess games** in standard algebraic notation (PGN), including the Remorse Chess variant
+- **Save and replay games**: chess and Remorse Chess in PGN, Go in SGF, Shogi in USI notation
 - **Seasonal themes** that re-skin every game, with sound effects and confetti
 - **Works offline**: nothing is loaded from the internet
 
@@ -34,6 +34,8 @@ No build step, no installs, no internet needed once you have it.
 | [**Remorse Chess**](One%20File%20Games/remorse-chess.html) | Chess where pieces feel guilt after capturing (idea by [@bardelo_bardalini](https://www.instagram.com/bardelo_bardalini/)). Every rule is a setting, with Orthodox / Full / Lite presets. Undo (dice repeat the same numbers), and games save in algebraic notation with the dice and feelings recorded, like `Bxa6 {🎲4🙂 👁b7=6⚪}` |
 | [**Disguised King Chess**](One%20File%20Games/disguised-king-chess.html) | Your king is secretly one of your pawns (idea by [@bardelo_bardalini](https://www.instagram.com/bardelo_bardalini/)). It moves like a pawn, but if it's captured you lose instantly (no check, no castling) |
 | [**Checkers**](One%20File%20Games/checkers.html) | Versus the computer (three skill levels) or a friend |
+| [**Go**](One%20File%20Games/go.html) | 9×9, 13×13 or 19×19 against a Monte-Carlo bot (three levels) or a friend. Handicap, komi, hints, takebacks, a score estimate, dead-stone marking, and games saved as SGF |
+| [**Shogi**](One%20File%20Games/shogi.html) | Japanese chess with drops and promotion. Pieces in kanji, icons or letters, handicap games, a three-level alpha-beta bot, hints, undo and saved, replayable games |
 | [**Mancala**](One%20File%20Games/mancala.html) | Kalah rules: extra turns, captures, 3–6 stones per pit, easy / medium / hard bot, optional hints |
 | [**Ultimate Tic-Tac-Toe**](One%20File%20Games/ultimate-ttt.html) | Nine boards in one, versus the computer (three skill levels) or a friend |
 
