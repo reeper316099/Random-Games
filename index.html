@@ -205,6 +205,16 @@ const GAMES = [
     desc:"The ancient territory game on 9×9, 13×13 or 19×19. Handicap, komi, hints, takebacks and SGF saves.", tags:"weiqi baduk stones territory sgf" },
   { id:"shogi", n:23, name:"Shogi", icon:"☗", cat:"Board", href:F+"shogi.html", players:"1–2", bot:true, two:true, scores:true, new:true,
     desc:"Japanese chess with piece drops and promotion. Kanji or icon pieces, handicaps, hints, undo and saved games.", tags:"japanese chess drops kanji" },
+  { id:"reversi", n:24, name:"Reversi", icon:"⚪", cat:"Board", href:F+"reversi.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+    desc:"Flip lines of discs and grab the corners. Three bot levels with an exact endgame solver, hints, undo and saved games.", tags:"othello discs flip corners" },
+  { id:"gomoku", n:25, name:"Gomoku & Renju", icon:"⚫", cat:"Board", href:F+"gomoku.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+    desc:"Five in a row on 15×15 or 19×19. Free, standard or Renju rules with forbidden-move marks, hints, undo and saves.", tags:"five in a row renju connect" },
+  { id:"xiangqi", n:26, name:"Xiangqi", icon:"帥", cat:"Board", href:F+"xiangqi.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+    desc:"Chinese chess with the river, palace, cannons and flying generals. Characters or letters, hints, undo and saves.", tags:"chinese chess cannon general river" },
+  { id:"crazyhouse", n:27, name:"Crazyhouse", icon:"♞", cat:"Board", href:F+"crazyhouse.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+    desc:"Chess where captured pieces join your pocket and can be dropped back onto the board. Bot levels, hints and PGN saves.", tags:"chess variant drops pocket" },
+  { id:"backgammon", n:28, name:"Backgammon", icon:"🎲", cat:"Board", href:F+"backgammon.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+    desc:"Race your checkers home with a doubling cube, gammons and match play. Three bot levels, hints and step-by-step undo.", tags:"dice cube gammon race" },
   { id:"mancala", n:18, name:"Mancala", icon:"🪨", cat:"Board", href:F+"mancala.html", players:"1", bot:true, scores:true, new:true,
     desc:"Kalah: sow stones, chain extra turns, and capture across the board.", tags:"kalah stones seeds" },
   { id:"uttt", n:4, name:"Ultimate Tic-Tac-Toe", icon:"⭕", cat:"Board", href:F+"ultimate-ttt.html", players:"1–2", bot:true, two:true, scores:true,
@@ -242,7 +252,19 @@ const GAMES = [
     desc:"Ripple reveals, hints, custom boards and best times.", tags:"mines flags logic" },
 
   { id:"hotzone", n:14, name:"Pandemic: Hot Zone NA", icon:"🦠", cat:"Strategy", href:"Multi-File%20Games/hotzone-na/index.html", players:"1", solo:true,
-    desc:"Cooperative disease-fighting strategy across North America.", tags:"pandemic coop disease" }
+    desc:"Cooperative disease-fighting strategy across North America.", tags:"pandemic coop disease" },
+  { id:"gin-rummy", n:29, name:"Gin Rummy", icon:"🂡", cat:"Cards", href:F+"gin-rummy.html", players:"1", bot:true, scores:true, new:true,
+    desc:"Knock, go gin or undercut. Auto-grouped melds, lay-offs, a first-to-100 match, three bot levels, hints and undo.", tags:"rummy knock gin melds deadwood" },
+  { id:"euchre", n:30, name:"Euchre", icon:"♣", cat:"Cards", href:F+"euchre.html", players:"1", bot:true, scores:true, new:true,
+    desc:"Four-player partnership trick-taking with bowers, going alone and a computer partner. Three levels, hints and undo.", tags:"bowers trump partners tricks" },
+  { id:"plinko", n:31, name:"Plinko", icon:"🔻", cat:"Casino", href:F+"plinko.html", players:"1", money:true, scores:true, new:true,
+    desc:"Drop chips through the pegs into multiplier slots. Choose the risk and rows, auto-drop, play money only.", tags:"drop pegs multiplier chips" },
+  { id:"sudoku", n:32, name:"Sudoku", icon:"🔢", cat:"Puzzle", href:F+"sudoku.html", players:"1", solo:true, scores:true, new:true,
+    desc:"Four difficulties with unique puzzles, notes, a logical hint, undo, custom puzzles and replayable saves.", tags:"numbers grid logic" },
+  { id:"2048", n:33, name:"2048", icon:"🔶", cat:"Puzzle", href:F+"2048.html", players:"1", solo:true, scores:true, new:true,
+    desc:"Slide and merge tiles on a 3×3 to 6×6 grid. Expectimax hint, auto-play, unlimited undo and replayable saves.", tags:"tiles merge slide swipe" },
+  { id:"battleship", n:34, name:"Battleship", icon:"🚢", cat:"Strategy", href:F+"battleship.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+    desc:"Hide your fleet and hunt theirs. Manual or random placement, three bot levels, hot-seat play, hints and saved battles.", tags:"ships fleet naval grid" }
 ];
 const CATS = ["Board","Cards","Casino","Puzzle","Strategy"];
 const CAT_ICON = { Board:"♟️", Cards:"🃏", Casino:"🎰", Puzzle:"🧩", Strategy:"🧠" };

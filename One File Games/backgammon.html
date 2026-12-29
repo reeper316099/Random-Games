@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Backgammon</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  :root{ --bgA:#2d1f14; --bgB:#170f09; --felt:#1f5a3c; --felt2:#174a31; --frame:#5b3516; --tri1:#d8b479; --tri2:#7a3d2a; }
+  #board{ display:block; width:100%; height:auto; border-radius:10px; box-shadow:0 14px 40px rgba(0,0,0,.55); user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+  #board.clickable{ cursor:pointer; }
+  .chip{ display:inline-block; width:16px; height:16px; border-radius:50%; border:1px solid rgba(0,0,0,.5); vertical-align:-3px; }
+  .chip.w{ background:radial-gradient(circle at 35% 30%, #fff, #cfc6b0); } .chip.b{ background:radial-gradient(circle at 35% 30%, #666, #111); }
+  .strip .stat{ font-size:12px; color:var(--muted); font-weight:600; }
+  .strip .stat b{ color:var(--text); }
+  .cubeNote{ font-size:12px; color:var(--muted); }
+  #hist .ply{ white-space:normal; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>🎲 <span>Backgammon</span></h1><div class="sub">Race your 15 checkers home and bear them off first. Hit blots, make points, and use the doubling cube if you dare.</div></div>
+    <div class="grp">
+      <span class="seg" id="modeSeg" role="group" aria-label="Opponent"><button data-v="cpu">vs Computer</button><button data-v="two">2 Players</button></span>
+      <span class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span>
+      <span class="seg" id="sideSeg" role="group" aria-label="You play"><button data-v="0">White</button><button data-v="1">Black</button></span>
+      <span class="seg" id="lenSeg" role="group" aria-label="Match length"><button data-v="1">1 pt</button><button data-v="3">3 pts</button><button data-v="5">5 pts</button><button data-v="7">7 pts</button></span>
+      <span class="seg" id="cubeSeg" role="group" aria-label="Doubling cube"><button data-v="0">No cube</button><button data-v="1">Cube</button></span>
+      <button id="rulesBtn">Rules</button><button id="setBtn">⚙ Settings</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="strip" id="topStrip"></div>
+      <div class="bwrap"><svg id="board" viewBox="0 0 800 520" role="img" aria-label="Backgammon board"></svg>
+        <div class="over" id="over"><div class="card"><div class="ot" id="ot"></div><div class="os" id="os"></div><div class="row2" style="justify-content:center"><button class="primary" id="againBtn">Next game</button><button id="overReplay">⏪ Replay game</button></div></div></div></div>
+      <div class="strip" id="botStrip"></div>
+      <div class="actions"><button id="rollBtn" class="gold">🎲 Roll dice</button><button id="dblBtn">✖2 Double</button><button id="hintBtn">💡 Hint</button><button id="undoBtn" title="Undo your last checker move, or your whole turn">↩ Undo</button><button id="resignBtn">🏳 Concede</button><button id="newBtn" class="primary">New match</button></div>
+    </div>
+    <div class="side">
+      <div><h3>Status</h3><div class="status" id="status"></div></div>
+      
+      <div class="replayBar" id="replayBar">
+        <div class="rtitle" id="replayTitle"></div>
+        <div class="row2"><button id="rFirst" title="Start">⏮</button><button id="rPrev" title="Back (←)">◀</button><button id="rAuto">▶ Play</button><button id="rNext" title="Forward (→)">▶|</button><button id="rLast" title="End">⏭</button></div>
+        <div class="row2"><button id="rContinue" class="primary">Play on from here</button><button id="rExit">Exit replay</button></div>
+      </div>
+      <div id="sidePanel"><h3>Moves <span class="faint">(W = white, B = black · each side counts from its own home)</span></h3><div class="hist" id="hist"></div></div>
+      <div class="savePanel">
+        <h3>Save &amp; load</h3>
+        <input type="text" id="saveName" maxlength="80" placeholder="Name this game (optional)" aria-label="Game name" />
+        <div class="row2"><button id="saveBtn" class="primary">💾 Save game</button><button id="copyBtn">📋 Copy notation</button><button id="replayCurBtn">⏪ Replay this game</button></div>
+        <div class="sstatus" id="saveStatus" role="status"></div>
+        <h3>Saved games <span class="faint" id="saveWhere"></span></h3>
+        <div id="saveList"></div>
+        <details><summary><h3 style="display:inline">Import notation</h3></summary>
+          <textarea id="gameIn" placeholder="Paste a saved game here" aria-label="Notation text"></textarea>
+          <div class="row2" style="margin-top:6px"><button id="gameReplay">▶ Replay</button><button id="gameSave">💾 Save</button></div>
+        </details>
+      </div>
+      
+    </div>
+
+
+  </div>
+</div>
+<div class="overlay" id="cubeBox"><div class="box" role="dialog" aria-modal="true" aria-label="Double offered"><h2 id="cubeTitle"></h2><p id="cubeText"></p><div class="grp"><button class="primary" id="takeBtn">Take</button><button id="dropBtn">Drop (concede)</button></div></div></div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Backgammon rules</h2>
+  <p>White moves from point 24 down to point 1; Black moves from 1 up to 24. Each turn roll two dice and move checkers by those numbers (doubles give four moves). You can land on an empty point, your own, or a point holding a single enemy checker (a <b>blot</b>), which is hit and sent to the bar.</p>
+  <ul><li>A player with a checker on the bar must bring it back in before doing anything else. You must use as many dice as you can (and the larger die if only one can be played).</li>
+  <li>Once all 15 checkers are in your home board you can <b>bear off</b>. First to bear off all 15 wins: 1 point, 2 for a <b>gammon</b> (opponent bore off none), 3 for a <b>backgammon</b> (and they still have a checker on the bar or in your home board).</li>
+  <li><b>Doubling cube:</b> before rolling you may double the stakes. Your opponent must take (and now owns the cube) or drop and lose the game at the current stakes. Play to the match length you chose. Click a checker (or the bar), then a highlighted point; the tray on the right bears off.</li></ul>
+  <button class="primary" id="rulesOk">Got it</button></div></div>
+<div class="overlay" id="setBox"><div class="box" role="dialog" aria-modal="true" aria-label="Settings"><h2>Settings</h2><div class="set">
+  <label>Show legal destinations<input type="checkbox" id="legalChk" /></label><label>Show point numbers<input type="checkbox" id="numChk" /></label><label>Move the computer's checkers slowly<input type="checkbox" id="slowChk" /></label></div>
+  <div class="grp"><button class="primary" id="setApply">Save</button><button id="setClose">Cancel</button></div></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const prefs = KIT.prefs("backgammon_prefs", { mode:"cpu", diff:"medium", side:0, len:1, cube:0, legal:true, nums:true, slow:true });
+const LEVELS = { easy:"Easy", medium:"Medium", hard:"Hard" }, NAME = ["White", "Black"], LTR = ["W", "B"];
+
+// ---------- engine ----------
+// p[1..24]: >0 white checkers, <0 black. White moves 24 -> 1 (home 1-6), Black 1 -> 24 (home 19-24). bar/off: [white, black]
+function initState(){
+  const p = new Int8Array(26); p[24] = 2; p[13] = 5; p[8] = 3; p[6] = 5; p[1] = -2; p[12] = -5; p[17] = -3; p[19] = -5;
+  return { p, bar:[0, 0], off:[0, 0] };
+}
+const clone = s => ({ p:s.p.slice(), bar:s.bar.slice(), off:s.off.slice() });
+const sKey = s => Array.prototype.join.call(s.p, ",") + "|" + s.bar + "|" + s.off;
+const BAR = 26;
+function stepsFor(s, c, die){
+  const out = [], p = s.p;
+  if(c === 0){
+    if(s.bar[0] > 0){ const to = 25 - die; if(p[to] > -2) out.push({ from:BAR, to, die }); return out; }
+    let home = true; for(let q = 7; q <= 24; q++) if(p[q] > 0){ home = false; break; }
+    let hi = 0; for(let q = 6; q >= 1; q--) if(p[q] > 0){ hi = q; break; }
+    for(let q = 24; q >= 1; q--){ if(p[q] <= 0) continue; const to = q - die;
+      if(to >= 1){ if(p[to] > -2) out.push({ from:q, to, die }); } else if(home && (to === 0 || q === hi)) out.push({ from:q, to:0, die }); }
+  } else {
+    if(s.bar[1] > 0){ const to = die; if(p[to] < 2) out.push({ from:BAR, to, die }); return out; }
+    let home = true; for(let q = 1; q <= 18; q++) if(p[q] < 0){ home = false; break; }
+    let lo = 25; for(let q = 19; q <= 24; q++) if(p[q] < 0){ lo = q; break; }
+    for(let q = 1; q <= 24; q++){ if(p[q] >= 0) continue; const to = q + die;
+      if(to <= 24){ if(p[to] < 2) out.push({ from:q, to, die }); } else if(home && (to === 25 || q === lo)) out.push({ from:q, to:25, die }); }
+  }
+  return out;
+}
+function applyStep(s, c, m){
+  const n = clone(s), p = n.p, o = 1 - c;
+  if(m.from === BAR) n.bar[c]--; else p[m.from] += c === 0 ? -1 : 1;
+  if(m.to === 0 || m.to === 25) n.off[c]++;
+  else { if(c === 0){ if(p[m.to] === -1){ p[m.to] = 0; n.bar[1]++; } p[m.to]++; } else { if(p[m.to] === 1){ p[m.to] = 0; n.bar[0]++; } p[m.to]--; } }
+  return n;
+}
+let memo = new Map();
+function maxPlay(s, c, dice){
+  if(!dice.length) return 0; const key = sKey(s) + "#" + c + dice.slice().sort().join("");
+  const hit = memo.get(key); if(hit !== undefined) return hit; if(memo.size > 150000) memo = new Map();
+  let best = 0; const seen = new Set();
+  for(let i = 0; i < dice.length && best < dice.length; i++){ const d = dice[i]; if(seen.has(d)) continue; seen.add(d); const rest = dice.slice(); rest.splice(i, 1);
+    for(const m of stepsFor(s, c, d)){ const v = 1 + maxPlay(applyStep(s, c, m), c, rest); if(v > best) best = v; if(best === dice.length) break; } }
+  memo.set(key, best); return best;
+}
+function legalSteps(s, c, rem){
+  const total = maxPlay(s, c, rem); if(!total) return []; const out = [], seen = new Set();
+  for(let i = 0; i < rem.length; i++){ const d = rem[i]; if(seen.has(d)) continue; seen.add(d); const rest = rem.slice(); rest.splice(i, 1);
+    for(const m of stepsFor(s, c, d)) if(1 + maxPlay(applyStep(s, c, m), c, rest) === total) out.push(m); }
+  if(rem.length === 2 && rem[0] !== rem[1] && total === 1){ const big = Math.max(rem[0], rem[1]); const bg = out.filter(m => m.die === big); if(bg.length) return bg; }
+  return out;
+}
+function plays(s, c, rem){      // every distinct complete play: [{moves, s}]
+  const res = new Map(), seen = new Set();
+  (function dfs(st, r, moves){
+    const k = sKey(st) + "#" + r.join(""); if(seen.has(k)) return; seen.add(k);
+    const ls = legalSteps(st, c, r); if(!ls.length){ const fk = sKey(st); if(!res.has(fk)) res.set(fk, { moves, s:st }); return; }
+    for(const m of ls){ const rr = r.slice(); rr.splice(rr.indexOf(m.die), 1); dfs(applyStep(st, c, m), rr, moves.concat([m])); } })(s, rem, []);
+  return [...res.values()];
+}
+const pips = (s, c) => { let t = s.bar[c] * 25; for(let q = 1; q <= 24; q++){ if(c === 0 && s.p[q] > 0) t += s.p[q] * q; else if(c === 1 && s.p[q] < 0) t += -s.p[q] * (25 - q); } return t; };
+function contact(s){ let minB = s.bar[1] ? 0 : 99, maxW = s.bar[0] ? 25 : 0; for(let q = 1; q <= 24; q++){ if(s.p[q] < 0 && q < minB) minB = q; if(s.p[q] > 0 && q > maxW) maxW = q; } return minB < maxW; }
+const HP = [0, 11/36, 12/36, 14/36, 15/36, 15/36, 17/36, 6/36, 6/36, 5/36, 3/36, 2/36, 3/36];
+function evalFor(s, c){
+  const o = 1 - c, race = pips(s, o) - pips(s, c); if(!contact(s)) return race + (s.off[c] - s.off[o]) * 1.5;
+  let v = race; const p = s.p, mine = q => c === 0 ? p[q] : -p[q], rel = q => c === 0 ? q : 25 - q;
+  let run = 0, bestRun = 0;
+  for(let q = 1; q <= 24; q++){ const n = mine(q), r = rel(q);
+    if(n >= 2){ v += r <= 6 ? 3.4 : r <= 12 ? (r === 7 ? 4.2 : 2.2) : r <= 18 ? 1.4 : 3; if(n >= 4) v -= 0.9 * (n - 3); }
+    if(n >= 2){ run++; bestRun = Math.max(bestRun, run); } else run = 0;
+    if(n === 1){ let miss = 1;
+      for(let a = 1; a <= 24; a++){ const oc = c === 0 ? -p[a] : p[a]; if(oc <= 0) continue; const d = c === 0 ? q - a : a - q; if(d >= 1 && d <= 12) miss *= 1 - HP[d]; }
+      if(s.bar[o]){ const d = c === 0 ? q : 25 - q; if(d >= 1 && d <= 6) miss *= 1 - HP[d]; }
+      v -= (1 - miss) * ((c === 0 ? 25 - q : q) + 10); }
+  }
+  if(bestRun >= 3) v += bestRun * bestRun * 0.9;
+  v -= s.bar[c] * 16; v += s.bar[o] * 14; return v;
+}
+const winProb = ev => 1 / (1 + Math.exp(-ev / 20));
+const ROLLS = []; for(let a = 1; a <= 6; a++) for(let b = a; b <= 6; b++) ROLLS.push({ d:a === b ? [a, a, a, a] : [a, b], w:a === b ? 1 : 2 });
+function chooseBotPlay(s, c, rem, level){
+  const ps = plays(s, c, rem); if(!ps.length) return null; if(ps.length === 1) return ps[0];
+  if(level === "easy"){ const sc = ps.map(x => [x, evalFor(x.s, c) + Math.random() * 28]); sc.sort((a, b) => b[1] - a[1]); return sc[Math.random() < 0.25 ? Math.min(2, sc.length - 1) : 0][0]; }
+  const base = ps.map(x => [x, evalFor(x.s, c)]).sort((a, b) => b[1] - a[1]);
+  if(level === "medium") return base[0][0];
+  const top = base.slice(0, 7); let best = top[0][0], bv = -1e9;
+  for(const [x, e0] of top){ if(x.s.off[c] === 15){ return x; } let tot = 0, wt = 0;
+    for(const r of ROLLS){ const op = plays(x.s, 1 - c, r.d); let worst = 1e9; if(!op.length) worst = evalFor(x.s, c); else for(const y of op){ const e = evalFor(y.s, c); if(e < worst) worst = e; } tot += worst * r.w; wt += r.w; }
+    const v = tot / wt * 0.8 + e0 * 0.2; if(v > bv){ bv = v; best = x; } }
+  return best;
+}
+function cubeWants(s, c, mode){    // c = player considering; mode "double" | "take"
+  const o = 1 - c, pc = pips(s, c), po = pips(s, o), lead = (po - pc) / Math.max(1, pc);
+  if(mode === "double"){ if(!contact(s)) return lead >= 0.09 && lead <= 0.13 ? true : lead > 0.13 ? true : false; return winProb(evalFor(s, c) + 4) >= 0.72; }
+  // take: c is the responder
+  if(!contact(s)) return -lead <= 0.12 + 0.0; return winProb(evalFor(s, c) - 4) >= 0.25;
+}
+
+// ---------- game ----------
+let G = null, match = { len:1, score:[0, 0], games:0 }, busy = false, token = 0, replay = null, sel = -2, targets = [], hint = null, hintsUsed = 0, takebacks = 0, checkpoints = [], stepStack = [];
+const humanCol = () => prefs.mode === "cpu" ? Number(prefs.side) : -1;
+const roll1 = () => 1 + Math.floor(Math.random() * 6);
+const own = (c, q) => c === 0 ? q : 25 - q;
+const fmtPt = (c, q) => q === BAR ? "bar" : (q === 0 || q === 25) ? "off" : String(own(c, q));
+function moveText(c, m){ return fmtPt(c, m.from) + "/" + fmtPt(c, m.to) + (m.hit ? "*" : ""); }
+function entryText(e){
+  if(e.t === "roll") return `${LTR[e.c]} ${e.dice[0]}-${e.dice[1]}: ` + (e.moves.length ? e.moves.map(m => moveText(e.c, m)).join(" ") : "-");
+  if(e.t === "dbl") return `${LTR[e.c]} double`; if(e.t === "take") return `${LTR[e.c]} take`; if(e.t === "drop") return `${LTR[e.c]} drop`; return `${LTR[e.c]} resigns`;
+}
+function newGame(){
+  const s = initState(); let a = roll1(), b = roll1(); while(a === b){ a = roll1(); b = roll1(); }
+  const c = a > b ? 0 : 1;
+  return { s, turn:c, dice:[a, b], rem:[a, b], cube:1, owner:-1, phase:"move", log:[{ t:"roll", c, dice:[a, b], moves:[], open:true }], over:false, result:"", winner:-1, pts:0, pending:null, resigned:-1 };
+}
+function snapOf(g){ return { s:clone(g.s), turn:g.turn, cube:g.cube, owner:g.owner }; }
+function startMatch(){ match = { len:Number(prefs.len), score:[0, 0], games:0 }; startGame(); }
+function startGame(){
+  token++; busy = false; replay = null; sel = -2; targets = []; hint = null; hintsUsed = 0; takebacks = 0; checkpoints = []; stepStack = [];
+  G = newGame(); G.snaps = [snapOf(G)]; $("over").classList.remove("show"); $("saveName").value = ""; match.games++; render(); beginRolledTurn(true);
+}
+function beginRolledTurn(opening){      // the dice in G.dice are already rolled (opening roll)
+  if(G.log[G.log.length - 1].t !== "roll") return; progress();
+}
+function isBot(c){ return prefs.mode === "cpu" && c !== humanCol(); }
+function startTurnPhase(){
+  G.phase = "roll"; G.dice = []; G.rem = []; sel = -2; targets = []; hint = null; stepStack = [];
+  if(!isBot(G.turn)) checkpoints.push({ s:clone(G.s), turn:G.turn, cube:G.cube, owner:G.owner, logLen:G.log.length, snapsLen:G.snaps.length });
+  render();
+  if(isBot(G.turn)){
+    busy = true; const tok = ++token; setTimeout(() => { if(tok !== token) return;
+      if(Number(prefs.cube) && prefs.diff !== "easy" && G.cube < 64 && (G.owner === -1 || G.owner === G.turn) && cubeWants(G.s, G.turn, "double")){ busy = false; offerDouble(G.turn); return; }
+      busy = false; doRoll(); }, 450);
+  }
+}
+function doRoll(){
+  if(G.phase !== "roll" || replay) return; const c = G.turn, a = roll1(), b = roll1();
+  G.dice = [a, b]; G.rem = a === b ? [a, a, a, a] : [a, b]; G.phase = "move"; G.log.push({ t:"roll", c, dice:[a, b], moves:[] }); FX.sound("click"); stepStack = []; progress();
+}
+function curEntry(){ return G.log[G.log.length - 1]; }
+function progress(){        // after a roll or a step: end the turn, or let the player / bot act
+  const c = G.turn, ls = legalSteps(G.s, c, G.rem);
+  if(!ls.length){ render(); KIT.status(curEntry().moves.length ? "Turn complete." : `${NAME[c]} has no legal move.`); busy = true; const tok = ++token; setTimeout(() => { if(tok !== token) return; busy = false; endTurn(); }, curEntry().moves.length ? 350 : 900); return; }
+  render();
+  if(isBot(c)){ busy = true; const tok = ++token, plan = chooseBotPlay(G.s, c, G.rem.slice(), prefs.diff); let i = 0;
+    const next = () => { if(tok !== token) return; if(!plan || i >= plan.moves.length){ busy = false; endTurn(); return; }
+      const mv = plan.moves[i++]; doStep(mv, true); setTimeout(next, prefs.slow ? 520 : 160); };
+    setTimeout(next, 450); }
+}
+function doStep(m, bot){
+  const c = G.turn; if(!bot) stepStack.push({ s:clone(G.s), rem:G.rem.slice() });
+  const hit = m.to >= 1 && m.to <= 24 && (c === 0 ? G.s.p[m.to] === -1 : G.s.p[m.to] === 1);
+  G.s = applyStep(G.s, c, m); G.rem.splice(G.rem.indexOf(m.die), 1); curEntry().moves.push({ from:m.from, to:m.to, die:m.die, hit });
+  sel = -2; targets = []; hint = null; FX.sound(hit ? "lose" : "click");
+  if(G.s.off[c] === 15){ render(); busy = true; const tok = ++token; setTimeout(() => { if(tok !== token) return; busy = false; endTurn(); }, 300); return; }
+  if(!bot) progress(); else { const ls = legalSteps(G.s, c, G.rem); render(); }
+}
+function endTurn(){
+  G.snaps.push(snapOf(G)); const c = G.turn;
+  if(G.s.off[c] === 15){ finishGame(c, null); return; }
+  G.turn = 1 - c; G.snaps[G.snaps.length - 1].turn = G.turn; startTurnPhase();
+}
+function offerDouble(c){
+  G.phase = "cube"; G.pending = c; G.log.push({ t:"dbl", c }); const o = 1 - c; render();
+  if(isBot(o)){ const take = prefs.diff === "easy" ? Math.random() < 0.6 : cubeWants(G.s, o, "take"); setTimeout(() => answerDouble(take), 700); return; }
+  $("cubeTitle").textContent = `${isBot(c) ? "Computer" : NAME[c]} doubles to ${G.cube * 2}`;
+  $("cubeText").textContent = (isBot(c) ? "The computer" : NAME[c]) + ` offers the cube. Take it and play on for ${G.cube * 2} points (you then own the cube), or drop and lose ${G.cube} point${G.cube > 1 ? "s" : ""}.`;
+  KIT.box("cubeBox").open();
+}
+function answerDouble(take){
+  KIT.box("cubeBox").close(); if(!G || G.pending === null || G.pending === undefined) return; const c = G.pending, o = 1 - c; G.log.push({ t:take ? "take" : "drop", c:o }); G.snaps.push(snapOf(G));
+  if(!take){ G.snaps[G.snaps.length - 1] = snapOf(G); finishGame(c, "drop"); return; }
+  G.cube *= 2; G.owner = o; G.pending = null; G.snaps[G.snaps.length - 1] = snapOf(G); G.phase = "roll"; render();
+  if(isBot(G.turn)) { busy = true; const tok = ++token; setTimeout(() => { if(tok !== token) return; busy = false; doRoll(); }, 400); }
+}
+function gameScore(c){        // multiplier if c wins by bearing off
+  const o = 1 - c; if(G.s.off[o] > 0) return 1; let bg = G.s.bar[o] > 0;
+  for(let q = 1; q <= 24; q++){ if(c === 0 && q <= 6 && G.s.p[q] < 0) bg = true; if(c === 1 && q >= 19 && G.s.p[q] > 0) bg = true; }
+  return bg ? 3 : 2;
+}
+function finishGame(w, how){
+  G.over = true; G.winner = w; G.phase = "over"; const mult = how ? 1 : gameScore(w); G.pts = G.cube * mult;
+  G.mult = mult; G.how = how || (mult === 3 ? "backgammon" : mult === 2 ? "gammon" : "single"); match.score[w] += G.pts;
+  const human = humanCol(), youWon = human === w, matchOver = match.score[w] >= match.len;
+  G.result = (how === "drop" ? `${NAME[1 - w]} dropped the double. ` : how === "resign" ? `${NAME[1 - w]} conceded. ` : "") + `${NAME[w]} wins ${G.pts} point${G.pts > 1 ? "s" : ""}` + (G.how === "gammon" ? " (gammon)" : G.how === "backgammon" ? " (backgammon!)" : "") + ".";
+  const draw = false; $("ot").textContent = human >= 0 ? (youWon ? "You win!" : "You lose") : NAME[w] + " wins"; $("os").innerHTML = G.result + `<br>Match score: White ${match.score[0]} – Black ${match.score[1]} (to ${match.len})` + (matchOver ? `<br><b>${human >= 0 ? (youWon ? "You win the match!" : "The computer wins the match.") : NAME[w] + " wins the match!"}</b>` : "");
+  $("againBtn").textContent = matchOver ? "New match" : "Next game"; G.matchOver = matchOver; $("over").classList.add("show");
+  if(human < 0 || youWon) setTimeout(() => { FX.sound(G.pts > 1 || matchOver ? "bigwin" : "win"); FX.confetti({ count:matchOver ? 220 : 100 }); }, 150); else setTimeout(() => FX.sound("lose"), 150);
+  if(youWon) rgReport("backgammon", LEVELS[prefs.diff], "Best game score", G.pts, { unit:"pts", better:"high", detail:`${G.how === "single" ? "won" : G.how} at cube ${G.cube}`,
+    info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Game"], ["You played", NAME[human]], ["Result"], ["Win type", G.how], ["Cube", String(G.cube)], ["Points", String(G.pts)], ["Match", `${match.score[human]}–${match.score[1 - human]} to ${match.len}`], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
+  render();
+}
+function hintNow(){
+  if(!isHumanNow()) return; hintsUsed++; const c = G.turn, plan = chooseBotPlay(G.s, c, G.rem.slice(), "hard");
+  if(!plan || !plan.moves.length) return; hint = plan.moves[0]; render(); KIT.status("Hint: " + plan.moves.map(m => moveText(c, m)).join("  ") + ` (starts with <b>${fmtPt(c, plan.moves[0].from)}/${fmtPt(c, plan.moves[0].to)}</b>)`);
+}
+const isHumanNow = () => G && !G.over && !busy && !replay && G.phase === "move" && !isBot(G.turn);
+async function concede(){ if(!G || G.over || replay) return; if(!(await KIT.confirmDlg("Concede this game? Your opponent scores the current stake."))) return; token++; busy = false; const c = prefs.mode === "cpu" ? humanCol() : G.turn; G.log.push({ t:"resign", c }); finishGame(1 - c, "resign"); }
+function undo(){
+  if(replay || !G || G.over || busy) return;
+  if(G.phase === "move" && stepStack.length){ const st = stepStack.pop(); G.s = st.s; G.rem = st.rem; curEntry().moves.pop(); sel = -2; targets = []; hint = null; takebacks++; render(); return; }
+  if(isBot(G.turn)) return;
+  // whole-turn undo: back to the start of this human's previous turn
+  if(checkpoints.length < 2) { if(G.phase === "move" && !G.log[G.log.length - 1].open){ const cp = checkpoints[checkpoints.length - 1]; if(cp){ restoreCp(cp); takebacks++; } } return; }
+  checkpoints.pop(); const cp = checkpoints.pop(); restoreCp(cp); takebacks++;
+}
+function restoreCp(cp){
+  token++; busy = false; G.s = clone(cp.s); G.turn = cp.turn; G.cube = cp.cube; G.owner = cp.owner; G.log.length = cp.logLen; G.snaps.length = cp.snapsLen; G.over = false; $("over").classList.remove("show"); startTurnPhase();
+}
+
+// ---------- drawing ----------
+const W0 = 800, H0 = 520, PW = 50;
+const slotX = slot => 60 + slot * PW + (slot >= 6 ? 60 : 0);
+function ptCenter(p){ const top = p >= 13, slot = top ? p - 13 : 12 - p; return { cx:slotX(slot) + PW / 2, top }; }
+const flipped = () => humanCol() === 1;
+function drawDie(x, y, v, used){
+  let h = `<g opacity="${used ? .3 : 1}"><rect x="${x - 22}" y="${y - 22}" width="44" height="44" rx="9" fill="#fff8e8" stroke="#6b5a3a" stroke-width="2"/>`;
+  const pos = { 1:[[0, 0]], 2:[[-1, -1], [1, 1]], 3:[[-1, -1], [0, 0], [1, 1]], 4:[[-1, -1], [1, -1], [-1, 1], [1, 1]], 5:[[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6:[[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+  for(const [dx, dy] of pos[v]) h += `<circle cx="${x + dx * 11}" cy="${y + dy * 11}" r="4.2" fill="#2b2118"/>`; return h + `</g>`;
+}
+function render(){
+  const g = replay ? replay.snaps[replay.idx] : null, s = replay ? g.s : G.s, cube = replay ? g.cube : G.cube, owner = replay ? g.owner : G.owner, fl = flipped();
+  const mx = x => fl ? 780 - x : x, my = y => fl ? H0 - y : y, svg = $("board");
+  let h = `<rect width="800" height="520" rx="12" fill="var(--frame)"/><rect x="60" y="14" width="300" height="492" fill="var(--felt)"/><rect x="420" y="14" width="300" height="492" fill="var(--felt)"/><rect x="360" y="0" width="60" height="520" fill="var(--frame)"/><rect x="728" y="14" width="64" height="492" rx="6" fill="rgba(0,0,0,.3)"/>`;
+  const tri = (p, fill, extra) => { const { cx, top } = ptCenter(p), by = top ? 20 : 500, ay = top ? 220 : 300; const pts = [[cx - 25, by], [cx + 25, by], [cx, ay]].map(([x, y]) => mx(x) + "," + my(y)).join(" "); return `<polygon points="${pts}" fill="${fill}" ${extra || ""}/>`; };
+  for(let p = 1; p <= 24; p++) h += tri(p, p % 2 ? "var(--tri1)" : "var(--tri2)");
+  if(prefs.nums){ h += `<g font-size="12" font-weight="700" fill="rgba(255,255,255,.65)" text-anchor="middle">`; for(let p = 1; p <= 24; p++){ const { cx, top } = ptCenter(p); const lab = fl ? 25 - p : p; h += `<text x="${mx(cx)}" y="${my(top ? 12 : 514)}" ${fl ? "" : ""}>${humanCol() === 1 ? 25 - p : p}</text>`; } h += `</g>`; }
+  const human = !replay && isHumanNow(), c = replay ? -1 : G.turn;
+  if(human && sel !== -2 && prefs.legal) for(const q of targets){ if(q === 0 || q === 25) continue; h += tri(q, "rgba(80,220,120,.55)", `stroke="#3ddc84" stroke-width="3"`); }
+  if(human && sel === BAR){ /* highlight bar */ }
+  const stack = (p, n, col) => {
+    const { cx, top } = ptCenter(p); let o = "";
+    for(let k = 0; k < Math.min(n, 5); k++){ const cy = top ? 20 + 22 + k * 40 : 500 - 22 - k * 40; o += chk(mx(cx), my(cy), col); }
+    if(n > 5){ const cy = top ? 20 + 22 + 4 * 40 : 500 - 22 - 4 * 40; o += `<text x="${mx(cx)}" y="${my(cy) + 6}" text-anchor="middle" font-size="18" font-weight="900" fill="${col === 0 ? "#222" : "#fff"}">${n}</text>`; }
+    return o; };
+  const chk = (x, y, col, extra) => `<circle cx="${x + 1}" cy="${y + 2}" r="21" fill="rgba(0,0,0,.35)"/><circle cx="${x}" cy="${y}" r="21" fill="${col === 0 ? "#f4efe3" : "#2b2b33"}" stroke="${col === 0 ? "#8a7e66" : "#000"}" stroke-width="2"/><circle cx="${x}" cy="${y}" r="14" fill="none" stroke="${col === 0 ? "#cfc6b0" : "#4a4a55"}" stroke-width="1.5"/>${extra || ""}`;
+  for(let p = 1; p <= 24; p++){ const n = Math.abs(s.p[p]); if(n) h += stack(p, n, s.p[p] > 0 ? 0 : 1); }
+  for(let col = 0; col < 2; col++) for(let k = 0; k < s.bar[col]; k++){ const cy = col === 0 ? 300 + 22 + k * 40 : 220 - 22 - k * 40; h += chk(mx(390), my(cy), col); }
+  if(sel !== -2){ if(sel === BAR){ const cy = c === 0 ? 322 : 198; h += `<circle cx="${mx(390)}" cy="${my(cy)}" r="26" fill="none" stroke="#2a78ff" stroke-width="4"/>`; } else if(sel >= 1){ const n = Math.abs(s.p[sel]), { cx, top } = ptCenter(sel), k = Math.min(n, 5) - 1, cy = top ? 62 + k * 40 : 478 - k * 40; h += `<circle cx="${mx(cx)}" cy="${my(cy)}" r="26" fill="none" stroke="#2a78ff" stroke-width="4"/>`; } }
+  if(!replay && hint){ for(const q of [hint.from, hint.to]){ if(q === BAR){ h += `<circle cx="${mx(390)}" cy="${my(c === 0 ? 322 : 198)}" r="26" fill="none" stroke="#2a78ff" stroke-width="4" class="hl"/>`; continue; } if(q === 0 || q === 25) continue; const { cx, top } = ptCenter(q); h += `<circle cx="${mx(cx)}" cy="${my(top ? 90 : 450)}" r="24" fill="rgba(70,140,255,.3)" stroke="#2a78ff" stroke-width="4"/>`; } }
+  // trays: white's tray is on white's home side (bottom unless flipped)
+  const trayY = col => (col === 0) !== fl ? 1 : 0;   // 1 = bottom
+  for(let col = 0; col < 2; col++){ const bottom = trayY(col) === 1, n = s.off[col]; for(let k = 0; k < n; k++){ const y = bottom ? 500 - 16 - k * 14 : 20 + 4 + k * 14; h += `<rect x="736" y="${y}" width="48" height="11" rx="3" fill="${col === 0 ? "#f4efe3" : "#2b2b33"}" stroke="${col === 0 ? "#8a7e66" : "#000"}"/>`; } }
+  if(human && sel !== -2 && targets.some(q => q === 0 || q === 25)){ const bottom = trayY(c) === 1; h += `<rect x="730" y="${bottom ? 260 : 14}" width="60" height="246" rx="6" fill="rgba(80,220,120,.25)" stroke="#3ddc84" stroke-width="3"/>`; }
+  // dice
+  if(!replay && G.dice.length){ const dbl = G.dice[0] === G.dice[1];
+    G.dice.forEach((v, i) => { h += drawDie(570 + i * 56, 260, v, dbl ? G.rem.length === 0 : !G.rem.includes(v)); });
+    if(dbl) h += `<text x="690" y="266" font-size="16" font-weight="800" fill="#fff">×${G.rem.length}</text>`; }
+  if(replay && replay.dice && replay.dice.length) replay.dice.forEach((v, i) => { h += drawDie(570 + i * 56, 260, v, false); });
+  // cube
+  const cubeY = owner === -1 ? 260 : ((owner === 0) !== fl ? 460 : 60);
+  if(Number(prefs.cube) || cube > 1) h += `<g><rect x="10" y="${cubeY - 24}" width="48" height="48" rx="8" fill="#fff8e8" stroke="#6b5a3a" stroke-width="2.5"/><text x="34" y="${cubeY + 9}" text-anchor="middle" font-size="${cube >= 16 ? 22 : 26}" font-weight="900" fill="#7a2a1a">${owner === -1 && cube === 1 ? 64 : cube}</text></g>`;
+  svg.innerHTML = h; svg.classList.toggle("clickable", human);
+  // strips
+  const cpu = prefs.mode === "cpu" && !replay, hc = humanCol(), turn = replay ? -1 : G.turn;
+  const label = col => cpu ? (col === hc ? "You" : "Computer") : NAME[col];
+  const strip = (col, id) => { const el = $(id); el.className = "strip" + (!replay && !G.over && turn === col ? " active" : "");
+    el.innerHTML = `<span class="chip ${col === 0 ? "w" : "b"}"></span><span>${label(col)} <i>(${NAME[col]})</i></span><span class="grow"></span><span class="stat">Pips <b>${pips(s, col)}</b> · Off <b>${s.off[col]}</b> · Score <b>${replay ? "–" : match.score[col]}</b></span>`; };
+  const bottomCol = fl ? 1 : 0; strip(1 - bottomCol, "topStrip"); strip(bottomCol, "botStrip");
+  const logs = replay ? replay.log : G.log; KIT.renderHist(logs.map(entryText), replay ? replay.idx : null);
+  const myTurnRoll = !replay && G && !G.over && !busy && G.phase === "roll" && !isBot(G.turn);
+  $("rollBtn").disabled = !myTurnRoll; $("rollBtn").classList.toggle("gold", myTurnRoll);
+  $("dblBtn").style.display = Number(prefs.cube) ? "" : "none"; $("dblBtn").disabled = !(myTurnRoll && G.cube < 64 && (G.owner === -1 || G.owner === G.turn));
+  $("hintBtn").disabled = !isHumanNow(); $("undoBtn").disabled = !!replay || !G || G.over || busy || (!stepStack.length && checkpoints.length < 2 && !(G.phase === "move" && checkpoints.length === 1 && !G.log[G.log.length - 1].open)) || (G.phase === "cube");
+  $("resignBtn").disabled = !!replay || !G || G.over;
+  $("replayBar").classList.toggle("on", !!replay); document.body.classList.toggle("replaying", !!replay);
+  segs.forEach(x => x.sync()); $("diffSeg").style.display = $("sideSeg").style.display = prefs.mode === "cpu" ? "" : "none";
+  if(!replay && !busy && G) KIT.status(statusText());
+}
+function statusText(){
+  if(G.over) return G.result; const c = G.turn, who = prefs.mode === "cpu" ? (c === humanCol() ? "You" : "Computer") : NAME[c];
+  if(G.phase === "roll") return `${who} to roll.` + (G.owner === -1 ? "" : `  Cube: ${G.cube} (${NAME[G.owner]} owns it)`);
+  if(G.phase === "cube") return "Double offered…";
+  const rem = G.rem.join(", "); return `${who} to move: ${rem || "—"} left.` + (G.s.bar[c] ? " Enter from the bar first!" : "");
+}
+
+// ---------- input ----------
+function boardPoint(e){
+  const svg = $("board"), rect = svg.getBoundingClientRect(), sc = 800 / rect.width, X = (e.clientX - rect.left) * sc, Y = (e.clientY - rect.top) * sc, fl = flipped();
+  if(X >= 724) return { tray:true, top:Y < 260 };
+  const x = fl ? 780 - X : X, y = fl ? H0 - Y : Y; if(x >= 360 && x <= 420) return { bar:true }; if(x < 60 || x > 720) return { none:true };
+  const slot = x < 360 ? Math.floor((x - 60) / PW) : 6 + Math.floor((x - 420) / PW); const top = y < 260; return { p: top ? 13 + slot : 12 - slot };
+}
+function onBoard(e){
+  if(!isHumanNow()) return; const pt = boardPoint(e), c = G.turn, ls = legalSteps(G.s, c, G.rem);
+  const pick = (from, to) => { const ms = ls.filter(m => m.from === from && m.to === to); if(!ms.length) return null; ms.sort((a, b) => a.die - b.die); return ms[0]; };
+  const select = from => { const dests = [...new Set(ls.filter(m => m.from === from).map(m => m.to))]; if(!dests.length) return false; sel = from; targets = dests; render(); return true; };
+  if(pt.tray){ if(sel !== -2){ const bottom = ((c === 0) !== flipped()); if(bottom === !pt.top){ const m = pick(sel, c === 0 ? 0 : 25); if(m){ doStep(m); return; } } } return; }
+  if(pt.bar){ if(G.s.bar[c] > 0 && !select(BAR)){ } return; }
+  if(pt.p){ const q = pt.p;
+    if(sel !== -2 && targets.includes(q)){ const m = pick(sel, q); if(m){ doStep(m); return; } }
+    if(sel === q){ sel = -2; targets = []; render(); return; }
+    const mine = c === 0 ? G.s.p[q] > 0 : G.s.p[q] < 0; if(mine && select(q)) return; }
+  sel = -2; targets = []; render();
+}
+
+// ---------- notation, replay, saves ----------
+function toText(g, name){
+  const hc = humanCol(), pw = hc === 0 ? "You" : hc === 1 ? "Computer (" + LEVELS[prefs.diff] + ")" : "White", pb = hc === 1 ? "You" : hc === 0 ? "Computer (" + LEVELS[prefs.diff] + ")" : "Black";
+  const res = g.over ? (g.winner === 0 ? "1-0" : "0-1") : "*";
+  return `[Game "Backgammon"]\n[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, ".")}"]\n` + (name ? `[Name "${name.replace(/"/g, "'")}"]\n` : "") + `[White "${pw}"]\n[Black "${pb}"]\n[Match "${match.len}"]\n[Result "${res}"]\n\n` + g.log.map((e, i) => (i + 1) + ". " + entryText(e)).join("\n") + "\n";
+}
+function parseText(text){
+  const out = { entries:[], result:"*", name:"", error:"" };
+  for(const raw of String(text || "").split(/\r?\n/)){ const line = raw.trim(); if(!line) continue; let m = /^\[(\w+)\s+"(.*)"\]$/.exec(line);
+    if(m){ const k = m[1].toLowerCase(); if(k === "name") out.name = m[2]; else if(k === "result") out.result = m[2]; continue; }
+    const l = line.replace(/^\d+\.\s*/, "");
+    if((m = /^([WB])\s+(\d)-(\d)\s*:\s*(.*)$/i.exec(l))){ const mv = []; for(const t of m[4].split(/\s+/)){ if(!t || t === "-") continue; const mm = /^(bar|\d{1,2})\/(off|\d{1,2})\*?$/i.exec(t); if(!mm){ out.error = `Can't read “${t}”.`; return out; } mv.push([mm[1].toLowerCase(), mm[2].toLowerCase()]); }
+      out.entries.push({ t:"roll", c:m[1].toUpperCase() === "W" ? 0 : 1, dice:[Number(m[2]), Number(m[3])], mv }); }
+    else if((m = /^([WB])\s+(double|take|drop|resigns)/i.exec(l))) out.entries.push({ t:{ double:"dbl", take:"take", drop:"drop", resigns:"resign" }[m[2].toLowerCase()], c:m[1].toUpperCase() === "W" ? 0 : 1 });
+    else if(/^(1-0|0-1|\*)$/.test(l)){ if(out.result === "*") out.result = l; } else { out.error = `Can't read the line “${line}”.`; return out; } }
+  if(!out.entries.length) out.error = "No moves found in that text."; return out;
+}
+function buildGame(rec){
+  const s0 = initState(); let g = { s:s0, turn:0, cube:1, owner:-1, over:false, winner:-1, pending:null }; const log = [], snaps = [{ s:clone(s0), turn:0, cube:1, owner:-1, dice:[] }];
+  let expect = -1;
+  for(let i = 0; i < rec.entries.length; i++){ const e = rec.entries[i], tag = `Line ${i + 1}`; if(g.over) return { error:`${tag}: the game had already ended.` };
+    if(e.t === "roll"){
+      if(i === 0){ if(e.dice[0] === e.dice[1]) return { error:"The opening roll can't be a double." }; } else if(e.c !== expect) return { error:`${tag}: it isn't ${NAME[e.c]}'s turn.` };
+      const dice = e.dice[0] === e.dice[1] ? [e.dice[0], e.dice[0], e.dice[0], e.dice[0]] : e.dice.slice(), c = e.c, rem = dice.slice(), done = [];
+      for(const [a, b] of e.mv){ const toAbs = (t, col) => t === "off" ? (col === 0 ? 0 : 25) : (col === 0 ? Number(t) : 25 - Number(t)), frAbs = (t, col) => t === "bar" ? BAR : (col === 0 ? Number(t) : 25 - Number(t));
+        const from = frAbs(a, c), to = toAbs(b, c), ls = legalSteps(g.s, c, rem).filter(m => m.from === from && m.to === to).sort((x, y) => x.die - y.die);
+        if(!ls.length) return { error:`${tag}: ${a}/${b} isn't legal here.` }; const m = ls[0]; const hit = to >= 1 && to <= 24 && (c === 0 ? g.s.p[to] === -1 : g.s.p[to] === 1);
+        g.s = applyStep(g.s, c, m); rem.splice(rem.indexOf(m.die), 1); done.push({ from, to, die:m.die, hit }); }
+      if(legalSteps(g.s, c, rem).length) return { error:`${tag}: that turn leaves legal moves unplayed.` };
+      log.push({ t:"roll", c, dice:e.dice, moves:done }); expect = 1 - c; g.turn = expect;
+      if(g.s.off[c] === 15){ g.over = true; g.winner = c; g.turnDone = c; }
+      snaps.push({ s:clone(g.s), turn:g.turn, cube:g.cube, owner:g.owner, dice:e.dice }); }
+    else if(e.t === "dbl"){ if(i === 0) return { error:"Can't double on the opening roll." }; g.pending = e.c; log.push(e); snaps.push({ s:clone(g.s), turn:g.turn, cube:g.cube, owner:g.owner, dice:[] }); }
+    else if(e.t === "take"){ if(g.pending === null) return { error:`${tag}: nothing to take.` }; g.cube *= 2; g.owner = e.c; g.pending = null; log.push(e); snaps.push({ s:clone(g.s), turn:g.turn, cube:g.cube, owner:g.owner, dice:[] }); }
+    else if(e.t === "drop"){ if(g.pending === null) return { error:`${tag}: nothing to drop.` }; g.over = true; g.winner = 1 - e.c; log.push(e); snaps.push({ s:clone(g.s), turn:g.turn, cube:g.cube, owner:g.owner, dice:[] }); }
+    else { g.over = true; g.winner = 1 - e.c; log.push(e); snaps.push({ s:clone(g.s), turn:g.turn, cube:g.cube, owner:g.owner, dice:[] }); } }
+  return { log, snaps, state:g };
+}
+function startReplay(rec, name){
+  const r = buildGame(rec); if(r.error) return r.error; token++; busy = false; hint = null; sel = -2; targets = []; $("over").classList.remove("show");
+  replay = { log:r.log, snaps:r.snaps, idx:0, rec, dice:[] }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return "";
+}
+function showPly(i){ if(!replay) return; replay.idx = Math.max(0, Math.min(replay.log.length, i)); replay.dice = replay.snaps[replay.idx].dice || []; render(); KIT.status(`Step ${replay.idx} of ${replay.log.length}`); }
+function exitReplay(){ replay = null; render(); if(G && !G.over){ if(G.phase === "roll" && isBot(G.turn) && !busy) startTurnPhase(); else if(G.phase === "move" && isBot(G.turn) && !busy) progress(); } }
+function continueReplay(){
+  if(!replay) return; const k = replay.idx, sn = replay.snaps[k], rec = replay.rec;
+  // rebuild live game from the first k entries
+  const sub = buildGame({ entries:rec.entries.slice(0, k) }); if(sub.error) return; token++; busy = false;
+  G = { s:clone(sn.s), turn:sn.turn, dice:[], rem:[], cube:sn.cube, owner:sn.owner, phase:"roll", log:sub.log, snaps:sub.snaps.map(x => ({ s:x.s, turn:x.turn, cube:x.cube, owner:x.owner })), over:false, result:"", winner:-1, pts:0, pending:null };
+  if(k === 0){ G.phase = "roll"; } replay = null; checkpoints = []; stepStack = []; hint = null; sel = -2; targets = [];
+  if(sub.state.pending !== null && sub.state.pending !== undefined){ G.pending = sub.state.pending; G.phase = "cube"; render(); answerDouble(true); return; }
+  if(sub.state.over){ finishGame(sub.state.winner, null); return; }
+  if(k === 0){ G.log = []; G.snaps = [snapOf(G)]; G.turn = rec.entries[0].c; G.phase = "roll"; }
+  startTurnPhase();
+}
+KIT.replayBar({ count:() => replay ? replay.log.length : 0, idx:() => replay ? replay.idx : 0, show:showPly, exit:exitReplay, cont:continueReplay, active:() => !!replay, speed:900 });
+KIT.saves({ id:"backgammon", localKey:"backgammon_saves", parse:parseText, replay:startReplay, validate:rec => buildGame(rec).error || "", describe:rec => `${rec.entries.length} steps · ${rec.result === "*" ? "unfinished" : rec.result}`,
+  isReplay:() => !!replay, hasMoves:() => G && G.log.length > 0 && (G.log.length > 1 || G.log[0].moves.length > 0), defaultName:() => `${KIT.dateStr()} · game ${match.games}`, liveText:name => toText(G, name) });
+
+// ---------- wiring ----------
+async function change(k, v){ if(prefs[k] === v) return; if(!replay && G && !G.over && G.log.length > 2 && !(await KIT.confirmDlg("Change this setting and start a new match?"))) return; prefs[k] = v; prefs.save(); startMatch(); }
+const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, v => change("side", Number(v))), KIT.seg("lenSeg", () => prefs.len, v => change("len", Number(v))), KIT.seg("cubeSeg", () => prefs.cube, v => change("cube", Number(v)))];
+$("board").addEventListener("pointerdown", e => { if(!replay) onBoard(e); });
+$("rollBtn").addEventListener("click", () => { if(!busy && G.phase === "roll" && !isBot(G.turn)) doRoll(); });
+$("dblBtn").addEventListener("click", () => { if(!busy && G.phase === "roll" && !isBot(G.turn)) offerDouble(G.turn); });
+$("takeBtn").addEventListener("click", () => answerDouble(true)); $("dropBtn").addEventListener("click", () => answerDouble(false));
+$("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", concede);
+$("newBtn").addEventListener("click", async () => { if(!replay && G && !G.over && G.log.length > 2 && !(await KIT.confirmDlg("Start a new match? The current game will be lost (save it first if you want to keep it)."))) return; startMatch(); });
+$("againBtn").addEventListener("click", () => { if(G.matchOver) startMatch(); else startGame(); });
+$("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(G, null)), "This game"); if(err) KIT.status(err); });
+const rules = KIT.box("rulesBox"), set = KIT.box("setBox");
+$("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close);
+$("setBtn").addEventListener("click", () => { $("legalChk").checked = prefs.legal; $("numChk").checked = prefs.nums; $("slowChk").checked = prefs.slow; set.open(); }); $("setClose").addEventListener("click", set.close);
+$("setApply").addEventListener("click", () => { prefs.legal = $("legalChk").checked; prefs.nums = $("numChk").checked; prefs.slow = $("slowChk").checked; prefs.save(); set.close(); render(); });
+KIT.wireOverlays(["rulesBox", "setBox"]);
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } else if(e.key === " " && !replay && G && G.phase === "roll" && !isBot(G.turn) && !busy){ e.preventDefault(); doRoll(); } });
+startMatch();
+window.__bg = { get G(){ return G; }, get match(){ return match; }, prefs, initState, stepsFor, applyStep, legalSteps, plays, evalFor, pips, chooseBotPlay, parseText, toText, buildGame, startReplay, doStep, doRoll, finishGame, clone, maxPlay, contact, get replay(){ return replay; }, get busy(){ return busy; }, set G(v){ G = v; }, render, cubeWants, startGame };
+})();
+</script>
+</body>
+</html>

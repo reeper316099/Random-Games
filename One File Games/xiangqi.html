@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Xiangqi</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  :root{ --bgA:#3b1f1a; --bgB:#1f100d; --wood1:#e8c88a; --wood2:#d2a65c; --ink:#4a2c10; }
+  #board{ display:block; width:100%; height:auto; border-radius:10px; box-shadow:0 14px 40px rgba(0,0,0,.55), 0 0 0 5px #3a2812, 0 0 0 6px rgba(255,255,255,.18); user-select:none; -webkit-user-select:none; background:linear-gradient(135deg,var(--wood1),var(--wood2)); touch-action:manipulation; }
+  #board.clickable{ cursor:pointer; }
+  .dot{ display:inline-block; width:18px; height:18px; border-radius:50%; border:2px solid; background:#f7e7c1; font-size:11px; line-height:14px; text-align:center; font-weight:900; }
+  .dot.r{ border-color:#c1272d; color:#c1272d; } .dot.b{ border-color:#1a1a1a; color:#1a1a1a; }
+  .hintRing{ animation:pulse 1s ease-in-out infinite; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>帥 <span>Xiangqi</span></h1><div class="sub">Chinese chess: capture the enemy general. Cannons jump, horses can be blocked, and the two generals may never face each other.</div></div>
+    <div class="grp">
+      <span class="seg" id="modeSeg" role="group" aria-label="Opponent"><button data-v="cpu">vs Computer</button><button data-v="two">2 Players</button></span>
+      <span class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span>
+      <span class="seg" id="sideSeg" role="group" aria-label="You play"><button data-v="0">Red (first)</button><button data-v="1">Black</button></span>
+      <span class="seg" id="lblSeg" role="group" aria-label="Piece style"><button data-v="han">漢字 Characters</button><button data-v="en">Letters</button></span>
+      <button id="rulesBtn">Rules</button><button id="setBtn">⚙ Settings</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="strip" id="topStrip"></div>
+      <div class="bwrap"><svg id="board" viewBox="0 0 100 100" role="img" aria-label="Xiangqi board"></svg>
+        <div class="over" id="over"><div class="card"><div class="ot" id="ot"></div><div class="os" id="os"></div><div class="row2" style="justify-content:center"><button class="primary" id="againBtn">Play again</button><button id="overReplay">⏪ Replay game</button></div></div></div></div>
+      <div class="strip" id="botStrip"></div>
+      <div class="actions"><button id="hintBtn">💡 Hint</button><button id="undoBtn" title="Take back your last move (Ctrl/Cmd+Z)">↩ Undo</button><button id="flipBtn">⇅ Flip</button><button id="resignBtn">🏳 Resign</button><button id="newBtn" class="primary">New game</button></div>
+    </div>
+    <div class="side">
+      <div><h3>Status</h3><div class="status" id="status"></div></div>
+      
+      <div class="replayBar" id="replayBar">
+        <div class="rtitle" id="replayTitle"></div>
+        <div class="row2"><button id="rFirst" title="Start">⏮</button><button id="rPrev" title="Back (←)">◀</button><button id="rAuto">▶ Play</button><button id="rNext" title="Forward (→)">▶|</button><button id="rLast" title="End">⏭</button></div>
+        <div class="row2"><button id="rContinue" class="primary">Play on from here</button><button id="rExit">Exit replay</button></div>
+      </div>
+      <div id="sidePanel"><h3>Moves <span class="faint">(click a move to jump while replaying)</span></h3><div class="hist" id="hist"></div></div>
+      <div class="savePanel">
+        <h3>Save &amp; load</h3>
+        <input type="text" id="saveName" maxlength="80" placeholder="Name this game (optional)" aria-label="Game name" />
+        <div class="row2"><button id="saveBtn" class="primary">💾 Save game</button><button id="copyBtn">📋 Copy notation</button><button id="replayCurBtn">⏪ Replay this game</button></div>
+        <div class="sstatus" id="saveStatus" role="status"></div>
+        <h3>Saved games <span class="faint" id="saveWhere"></span></h3>
+        <div id="saveList"></div>
+        <details><summary><h3 style="display:inline">Import notation</h3></summary>
+          <textarea id="gameIn" placeholder="Paste a saved game here" aria-label="Notation text"></textarea>
+          <div class="row2" style="margin-top:6px"><button id="gameReplay">▶ Replay</button><button id="gameSave">💾 Save</button></div>
+        </details>
+      </div>
+      
+    </div>
+
+
+  </div>
+</div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Xiangqi rules</h2>
+  <p>Red moves first. Pieces stand on the <b>intersections</b>. Win by checkmating the general — or by stalemating the opponent (having no legal move <i>loses</i>).</p>
+  <ul><li><b>General</b> 帥/將: one step orthogonally, inside the 9-point palace. The two generals may never face each other on an open file.</li>
+  <li><b>Advisor</b> 仕/士: one step diagonally in the palace. <b>Elephant</b> 相/象: two steps diagonally, can't be blocked at the “eye” and can't cross the river.</li>
+  <li><b>Horse</b> 傌/馬: one step orthogonally then one diagonally; blocked if the first step is occupied. <b>Chariot</b> 俥/車: any distance in a line.</li>
+  <li><b>Cannon</b> 炮/砲: moves like a chariot, but captures by jumping over exactly one piece.</li>
+  <li><b>Soldier</b> 兵/卒: one step forward; after crossing the river it may also step sideways. It never moves backward.</li>
+  <li>Repetition: a third repetition is a draw — unless one side was giving check every move in the cycle, in which case that side loses (perpetual check). The chasing rules of tournament play are not enforced. 120 plies without a capture is a draw.</li></ul>
+  <button class="primary" id="rulesOk">Got it</button></div></div>
+<div class="overlay" id="setBox"><div class="box" role="dialog" aria-modal="true" aria-label="Settings"><h2>Settings</h2><div class="set">
+  <label>Show legal moves<input type="checkbox" id="legalChk" /></label><label>Show coordinates<input type="checkbox" id="coordChk" /></label></div>
+  <div class="grp"><button class="primary" id="setApply">Save</button><button id="setClose">Cancel</button></div></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const prefs = KIT.prefs("xiangqi_prefs", { mode:"cpu", diff:"medium", side:0, legal:true, coords:true, labels:"han", flip:false });
+const LEVELS = { easy:"Easy", medium:"Medium", hard:"Hard" }, NAME = ["Red", "Black"];
+
+// ---------- engine ----------
+// board 9 columns x 10 rows, index r*9+c, row 0 = Black's back rank (top). Piece: 1 K 2 A 3 E 4 H 5 R 6 C 7 P, +8 for Black.
+const HAN = [["", "帥", "仕", "相", "傌", "俥", "炮", "兵"], ["", "將", "士", "象", "馬", "車", "砲", "卒"]], EN = "?KAEHRCP";
+const VAL = [0, 0, 200, 200, 400, 900, 450, 100];
+const ORTH = [[-1,0],[1,0],[0,-1],[0,1]], DIAG = [[-1,-1],[-1,1],[1,-1],[1,1]];
+const HORSE = [[-2,-1],[-2,1],[2,-1],[2,1],[-1,-2],[-1,2],[1,-2],[1,2]];
+function startBoard(){
+  const b = new Int8Array(90), back = [5, 4, 3, 2, 1, 2, 3, 4, 5];
+  for(let c = 0; c < 9; c++){ b[c] = back[c] | 8; b[81 + c] = back[c]; }
+  b[19] = 6 | 8; b[25] = 6 | 8; b[64] = 6; b[70] = 6;
+  for(const c of [0, 2, 4, 6, 8]){ b[27 + c] = 7 | 8; b[54 + c] = 7; }
+  return b;
+}
+const inPalace = (r, c, us) => c >= 3 && c <= 5 && (us ? r >= 0 && r <= 2 : r >= 7 && r <= 9);
+function facing(b){
+  let k0 = -1, k1 = -1; for(let i = 0; i < 90; i++){ if(b[i] === 1) k0 = i; else if(b[i] === 9) k1 = i; }
+  if(k0 < 0 || k1 < 0 || k0 % 9 !== k1 % 9) return false; for(let i = k1 + 9; i < k0; i += 9) if(b[i]) return false; return true;
+}
+function attacked(b, sq, by){      // is `sq` attacked by colour `by` (rook/cannon/horse/pawn)?
+  const r = (sq / 9) | 0, c = sq % 9, hi = by << 3;
+  for(const [dr, dc] of ORTH){ let rr = r + dr, cc = c + dc, screens = 0;
+    while(rr >= 0 && rr < 10 && cc >= 0 && cc < 9){ const p = b[rr * 9 + cc]; if(p){ if(screens === 0){ if(p === (5 | hi)) return true; screens = 1; } else { if(p === (6 | hi)) return true; break; } } rr += dr; cc += dc; } }
+  for(const [dr, dc] of HORSE){ const pr = r + dr, pc = c + dc; if(pr < 0 || pr > 9 || pc < 0 || pc > 8) continue; if(b[pr * 9 + pc] !== (4 | hi)) continue;
+    const lr = pr - (Math.abs(dr) === 2 ? dr / 2 : 0), lc = pc - (Math.abs(dc) === 2 ? dc / 2 : 0); if(!b[lr * 9 + lc]) return true; }
+  const fr = by ? r - 1 : r + 1;   // a black pawn above the target moves down onto it
+  if(fr >= 0 && fr < 10 && b[fr * 9 + c] === (7 | hi)) return true;
+  const crossed = by ? r >= 5 : r <= 4; if(crossed){ if(c > 0 && b[r * 9 + c - 1] === (7 | hi)) return true; if(c < 8 && b[r * 9 + c + 1] === (7 | hi)) return true; }
+  return false;
+}
+function kingSq(b, col){ const k = 1 | (col << 3); for(let i = 0; i < 90; i++) if(b[i] === k) return i; return -1; }
+const inCheck = (b, col) => { const k = kingSq(b, col); return k >= 0 && attacked(b, k, 1 - col); };
+function gen(b, us, capsOnly){
+  const out = [];
+  for(let i = 0; i < 90; i++){
+    const p = b[i]; if(!p || (p >> 3) !== us) continue; const t = p & 7, r = (i / 9) | 0, c = i % 9;
+    const add = (rr, cc) => { const q = rr * 9 + cc, tp = b[q]; if(tp && (tp >> 3) === us) return; if(capsOnly && !tp) return; out.push(i | (q << 7)); };
+    if(t === 1){ for(const [dr, dc] of ORTH){ const rr = r + dr, cc = c + dc; if(inPalace(rr, cc, us)) add(rr, cc); } }
+    else if(t === 2){ for(const [dr, dc] of DIAG){ const rr = r + dr, cc = c + dc; if(inPalace(rr, cc, us)) add(rr, cc); } }
+    else if(t === 3){ for(const [dr, dc] of DIAG){ const rr = r + 2 * dr, cc = c + 2 * dc; if(rr < 0 || rr > 9 || cc < 0 || cc > 8) continue; if(us ? rr > 4 : rr < 5) continue; if(b[(r + dr) * 9 + c + dc]) continue; add(rr, cc); } }
+    else if(t === 4){ for(const [dr, dc] of HORSE){ const rr = r + dr, cc = c + dc; if(rr < 0 || rr > 9 || cc < 0 || cc > 8) continue; const lr = r + (Math.abs(dr) === 2 ? dr / 2 : 0), lc = c + (Math.abs(dc) === 2 ? dc / 2 : 0); if(b[lr * 9 + lc]) continue; add(rr, cc); } }
+    else if(t === 5){ for(const [dr, dc] of ORTH){ let rr = r + dr, cc = c + dc; while(rr >= 0 && rr < 10 && cc >= 0 && cc < 9){ const q = rr * 9 + cc; if(b[q]){ if((b[q] >> 3) !== us) out.push(i | (q << 7)); break; } if(!capsOnly) out.push(i | (q << 7)); rr += dr; cc += dc; } } }
+    else if(t === 6){ for(const [dr, dc] of ORTH){ let rr = r + dr, cc = c + dc, jumped = false;
+      while(rr >= 0 && rr < 10 && cc >= 0 && cc < 9){ const q = rr * 9 + cc, tp = b[q];
+        if(!jumped){ if(tp) jumped = true; else if(!capsOnly) out.push(i | (q << 7)); } else if(tp){ if((tp >> 3) !== us) out.push(i | (q << 7)); break; }
+        rr += dr; cc += dc; } } }
+    else { const fr = us ? r + 1 : r - 1; if(fr >= 0 && fr < 10) add(fr, c); if(us ? r >= 5 : r <= 4){ if(c > 0) add(r, c - 1); if(c < 8) add(r, c + 1); } }
+  }
+  return out;
+}
+const fromOf = m => m & 127, toOf = m => m >> 7;
+function make(b, m){ const n = b.slice(); n[toOf(m)] = n[fromOf(m)]; n[fromOf(m)] = 0; return n; }
+function legal(b, us){ const out = []; for(const m of gen(b, us, false)){ const n = make(b, m); if(!inCheck(n, us) && !facing(n)) out.push(m); } return out; }
+
+// ---------- evaluation / search ----------
+function evalB(b){
+  let s = 0;
+  for(let i = 0; i < 90; i++){ const p = b[i]; if(!p) continue; const t = p & 7, col = p >> 3, r = (i / 9) | 0, c = i % 9; let v = VAL[t];
+    const adv = col ? r : 9 - r, cen = 4 - Math.abs(c - 4);
+    if(t === 7){ if(adv >= 5){ v += 60 + (adv - 5) * 22 + cen * 6; } else v += cen * 2; }
+    else if(t === 4){ v += cen * 8 + Math.min(adv, 6) * 5; }
+    else if(t === 5){ v += cen * 3 + (adv >= 3 ? 12 : 0); }
+    else if(t === 6){ v += cen * 4; if(adv === 0 && c === 4) v -= 8; }
+    s += col ? -v : v; }
+  return s;
+}
+let nodes = 0, deadline = 0, aborted = false;
+const MATE = 30000;
+function order(b, ms, killer){
+  const sc = ms.map(m => { const cap = b[toOf(m)], p = b[fromOf(m)]; let s = cap ? 10000 + VAL[cap & 7] * 10 - VAL[p & 7] / 10 : 0; if(m === killer) s += 5000; return s; });
+  return ms.map((_, i) => i).sort((x, y) => sc[y] - sc[x]).map(i => ms[i]);
+}
+function qsearch(b, us, alpha, beta, qd){
+  const stand = (us ? -1 : 1) * evalB(b); if(qd <= 0 || stand >= beta) return stand; if(stand > alpha) alpha = stand;
+  if((++nodes & 1023) === 0 && performance.now() > deadline) aborted = true; if(aborted) return 0;
+  for(const m of order(b, gen(b, us, true), 0)){ const n = make(b, m); if(inCheck(n, us) || facing(n)) continue; const s = -qsearch(n, 1 - us, -beta, -alpha, qd - 1); if(aborted) return 0; if(s >= beta) return s; if(s > alpha) alpha = s; }
+  return alpha;
+}
+const killers = [];
+function search(b, us, depth, alpha, beta, ply){
+  if((++nodes & 1023) === 0 && performance.now() > deadline) aborted = true; if(aborted) return 0;
+  const chk = inCheck(b, us); if(depth <= 0 && !chk) return qsearch(b, us, alpha, beta, 5);
+  let best = -1e9, any = false;
+  for(const m of order(b, gen(b, us, false), killers[ply] || 0)){ const n = make(b, m); if(inCheck(n, us) || facing(n)) continue; any = true;
+    const s = -search(n, 1 - us, depth - 1, -beta, -alpha, ply + 1); if(aborted) return 0;
+    if(s > best) best = s; if(s > alpha) alpha = s; if(alpha >= beta){ if(!b[toOf(m)]) killers[ply] = m; break; } }
+  return any ? best : -MATE + ply;
+}
+function chooseMove(b, us, level, repeats){
+  const ls = legal(b, us); if(!ls.length) return -1; if(ls.length === 1) return ls[0];
+  if(level === "easy"){ const sc = ls.map(m => [m, (us ? -1 : 1) * evalB(make(b, m)) + Math.random() * 220]); sc.sort((x, y) => y[1] - x[1]); return sc[0][0]; }
+  const cfg = level === "medium" ? { depth:3, ms:900 } : level === "hint" ? { depth:4, ms:1100 } : { depth:6, ms:3200 };
+  nodes = 0; aborted = false; killers.length = 0; deadline = performance.now() + cfg.ms; let best = ls[0];
+  for(let d = 1; d <= cfg.depth; d++){
+    let bs = -1e9, bm = best; const ord = [best, ...order(b, ls.filter(x => x !== best), 0)];
+    for(const m of ord){ const n = make(b, m); let s = -search(n, 1 - us, d - 1, -1e9, -bs, 1); if(aborted) break; if(repeats && repeats(n, 1 - us) >= 2) s -= 80; if(s > bs){ bs = s; bm = m; } }
+    if(aborted) break; best = bm; if(bs > MATE - 50) break;
+  }
+  return best;
+}
+
+// ---------- notation ----------
+const FL = "abcdefghi";
+const sqIccs = i => FL[i % 9] + (9 - ((i / 9) | 0));
+const mvIccs = m => sqIccs(fromOf(m)) + sqIccs(toOf(m));
+function parseIccs(t){ const m = /^([a-i])(\d)([a-i])(\d)$/i.exec(t); if(!m) return -1; return ((9 - Number(m[2])) * 9 + FL.indexOf(m[1].toLowerCase())) | (((9 - Number(m[4])) * 9 + FL.indexOf(m[3].toLowerCase())) << 7); }
+function wxf(b, m){   // traditional-style label, e.g. C2=5, H8+7, R9-1
+  const from = fromOf(m), to = toOf(m), p = b[from], t = p & 7, col = p >> 3, r = (from / 9) | 0, c = from % 9, tr = (to / 9) | 0, tc = to % 9;
+  const fnum = cc => col === 0 ? 9 - cc : cc + 1, L = EN[t]; let head;
+  const others = []; for(let rr = 0; rr < 10; rr++) if(rr !== r && b[rr * 9 + c] === p) others.push(rr);
+  if(others.length && (t === 7 || t >= 1)){ const ahead = others.filter(o => col === 0 ? o < r : o > r).length; head = (ahead === 0 ? "+" : ahead === others.length ? "-" : "=") + L; } else head = L + fnum(c);
+  const dr = tr - r, fwd = col === 0 ? -dr : dr; let act;
+  if(dr === 0) act = "=" + fnum(tc); else act = (fwd > 0 ? "+" : "-") + ((t === 2 || t === 3 || t === 4) ? fnum(tc) : Math.abs(dr));
+  return head + act;
+}
+
+// ---------- game ----------
+let game, busy = false, aiToken = 0, hint = null, hintsUsed = 0, takebacks = 0, replay = null, sel = -1, targets = [];
+function newGame(){ const b = startBoard(); return { boards:[b], mvs:[], labels:[], keys:[], checks:[], over:false, winner:-1, result:"", resigned:-1, reason:"" }; }
+const keyOf = (b, t) => t + Array.prototype.join.call(b, "");
+const turnOf = g => g.mvs.length % 2;
+const cur = () => game.boards[game.boards.length - 1];
+const humanCol = () => prefs.mode === "cpu" ? Number(prefs.side) : -1;
+const isHumanTurn = () => !game.over && !busy && !replay && (prefs.mode === "two" || turnOf(game) === humanCol());
+const flipped = () => (prefs.mode === "cpu" ? Number(prefs.side) === 1 : false) !== !!prefs.flip;
+function repeatsOf(g, b, t){ const k = keyOf(b, t); let n = 0; for(let i = 0; i < g.keys.length; i++) if(g.keys[i] === k) n++; return n; }
+function addMove(g, m){
+  const b = g.boards[g.boards.length - 1], us = g.mvs.length % 2, n = make(b, m), cap = b[toOf(m)] !== 0;
+  g.labels.push(wxf(b, m) + (inCheck(n, 1 - us) ? "+" : "")); g.mvs.push(m); g.boards.push(n); g.checks.push(inCheck(n, 1 - us));
+  g.keys.push(keyOf(n, 1 - us)); g.lastCap = cap ? g.mvs.length : (g.lastCap || 0);
+  if(!legal(n, 1 - us).length){ g.over = true; g.winner = us; g.reason = "mate"; g.result = `${NAME[us]} wins: ${NAME[1 - us]} has no legal move${inCheck(n, 1 - us) ? " (checkmate)" : " (stalemate)"}.`; return; }
+  const k = g.keys[g.keys.length - 1]; const idxs = []; g.keys.forEach((x, i) => { if(x === k) idxs.push(i); });
+  if(idxs.length >= 3){ const a = idxs[idxs.length - 3], z = idxs[idxs.length - 1]; // plies a+1..z form the cycle (twice)
+    const redMoves = [], blkMoves = []; for(let p = a + 1; p <= z; p++){ (p % 2 === 0 ? redMoves : blkMoves).push(g.checks[p]); }
+    const rc = redMoves.length && redMoves.every(Boolean), bc = blkMoves.length && blkMoves.every(Boolean);
+    g.over = true; if(rc && !bc){ g.winner = 1; g.reason = "perpetual"; g.result = "Red gave perpetual check and loses. Black wins."; } else if(bc && !rc){ g.winner = 0; g.reason = "perpetual"; g.result = "Black gave perpetual check and loses. Red wins."; } else { g.winner = -1; g.reason = "rep"; g.result = "Draw by repetition."; } return; }
+  if(g.mvs.length - (g.lastCap || 0) >= 120){ g.over = true; g.winner = -1; g.reason = "60"; g.result = "Draw: 120 plies without a capture."; }
+}
+// ---- drawing ----
+const S = 64, PAD = 44;
+function render(){
+  const g = replay ? replay.game : game, idx = replay ? replay.idx : g.boards.length - 1, b = g.boards[idx], fl = flipped(), svg = $("board");
+  const Wd = 8 * S + PAD * 2, Ht = 9 * S + PAD * 2; svg.setAttribute("viewBox", `0 0 ${Wd} ${Ht}`);
+  const vx = c => PAD + (fl ? 8 - c : c) * S, vy = r => PAD + (fl ? 9 - r : r) * S;
+  const ink = "var(--ink)"; let h = `<g stroke="${ink}" stroke-width="1.6" fill="none">`;
+  for(let r = 0; r < 10; r++) h += `<line x1="${vx(0)}" y1="${vy(r)}" x2="${vx(8)}" y2="${vy(r)}"/>`;
+  for(let c = 0; c < 9; c++){ if(c === 0 || c === 8) h += `<line x1="${vx(c)}" y1="${vy(0)}" x2="${vx(c)}" y2="${vy(9)}"/>`; else h += `<line x1="${vx(c)}" y1="${vy(0)}" x2="${vx(c)}" y2="${vy(4)}"/><line x1="${vx(c)}" y1="${vy(5)}" x2="${vx(c)}" y2="${vy(9)}"/>`; }
+  h += `<rect x="${PAD - 6}" y="${PAD - 6}" width="${8 * S + 12}" height="${9 * S + 12}" stroke-width="3"/>`;
+  for(const [r0, r1] of [[0, 2], [7, 9]]) h += `<line x1="${vx(3)}" y1="${vy(r0)}" x2="${vx(5)}" y2="${vy(r1)}"/><line x1="${vx(5)}" y1="${vy(r0)}" x2="${vx(3)}" y2="${vy(r1)}"/>`;
+  const tick = (r, c) => { for(const sx of [-1, 1]) for(const sy of [-1, 1]){ if((c === 0 && sx < 0) || (c === 8 && sx > 0)) continue; const x = vx(c), y = vy(r), d = 6, l = 12; h += `<path d="M${x + sx * d} ${y + sy * (d + l)}L${x + sx * d} ${y + sy * d}L${x + sx * (d + l)} ${y + sy * d}" stroke-width="1.4"/>`; } };
+  for(const r of [2, 7]) for(const c of [1, 7]) tick(r, c); for(const r of [3, 6]) for(const c of [0, 2, 4, 6, 8]) tick(r, c);
+  h += `</g><g fill="${ink}" opacity=".75" font-size="26" font-weight="700" text-anchor="middle" font-family="serif"><text x="${PAD + 2 * S}" y="${PAD + 4.5 * S + 9}" transform="rotate(${fl ? 180 : 0} ${PAD + 2 * S} ${PAD + 4.5 * S})">${prefs.labels === "han" ? "楚 河" : "RIVER"}</text><text x="${PAD + 6 * S}" y="${PAD + 4.5 * S + 9}" transform="rotate(${fl ? 180 : 0} ${PAD + 6 * S} ${PAD + 4.5 * S})">${prefs.labels === "han" ? "漢 界" : "BORDER"}</text></g>`;
+  if(prefs.coords){ h += `<g font-size="13" font-weight="700" fill="${ink}" text-anchor="middle" opacity=".8">`; for(let c = 0; c < 9; c++){ h += `<text x="${vx(c)}" y="${Ht - 12}">${FL[c]}</text><text x="${vx(c)}" y="${20}">${FL[c]}</text>`; } for(let r = 0; r < 10; r++) h += `<text x="14" y="${vy(r) + 4}">${9 - r}</text><text x="${Wd - 14}" y="${vy(r) + 4}">${9 - r}</text>`; h += `</g>`; }
+  const human = !replay && isHumanTurn(), us = replay ? -1 : turnOf(g), tgt = new Set(targets);
+  const lm = idx > 0 ? g.mvs[idx - 1] : -1;
+  if(lm >= 0) for(const q of [fromOf(lm), toOf(lm)]) h += `<rect x="${vx(q % 9) - S / 2 + 3}" y="${vy((q / 9) | 0) - S / 2 + 3}" width="${S - 6}" height="${S - 6}" rx="8" fill="rgba(255,200,0,.28)" stroke="rgba(230,150,0,.75)" stroke-width="2.5"/>`;
+  if(sel >= 0) h += `<circle cx="${vx(sel % 9)}" cy="${vy((sel / 9) | 0)}" r="${S * .5}" fill="rgba(60,130,255,.35)" stroke="#2a78ff" stroke-width="3"/>`;
+  const chkCol = inCheck(b, idx % 2) ? idx % 2 : -1, kq = chkCol >= 0 ? kingSq(b, chkCol) : -1;
+  if(kq >= 0) h += `<circle cx="${vx(kq % 9)}" cy="${vy((kq / 9) | 0)}" r="${S * .58}" fill="rgba(255,40,40,.5)"/>`;
+  for(let i = 0; i < 90; i++){ const p = b[i]; if(!p) continue; const col = p >> 3, t = p & 7, x = vx(i % 9), y = vy((i / 9) | 0), clr = col ? "#1c1c1c" : "#c1272d", rad = S * .43;
+    h += `<circle cx="${x + 1.5}" cy="${y + 3}" r="${rad}" fill="rgba(0,0,0,.35)"/><circle cx="${x}" cy="${y}" r="${rad}" fill="#f7e7c1" stroke="${clr}" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="${rad - 5}" fill="none" stroke="${clr}" stroke-width="1.5"/>`;
+    h += `<text x="${x}" y="${y + (prefs.labels === "han" ? 10 : 9)}" text-anchor="middle" font-size="${prefs.labels === "han" ? 29 : 26}" font-weight="800" fill="${clr}" font-family="${prefs.labels === "han" ? "KaiTi, STKaiti, 'Songti SC', 'Noto Serif CJK SC', serif" : "ui-sans-serif, system-ui, sans-serif"}" transform="rotate(${fl && false ? 180 : 0} ${x} ${y})">${prefs.labels === "han" ? HAN[col][t] : EN[t]}</text>`; }
+  if(human && prefs.legal) for(const q of tgt){ const x = vx(q % 9), y = vy((q / 9) | 0); if(b[q]) h += `<circle cx="${x}" cy="${y}" r="${S * .46}" fill="none" stroke="rgba(40,150,60,.9)" stroke-width="4"/>`; else h += `<circle cx="${x}" cy="${y}" r="9" fill="rgba(40,150,60,.8)"/>`; }
+  if(!replay && hint){ for(const q of [hint.from, hint.to]){ h += `<circle class="hintRing" cx="${vx(q % 9)}" cy="${vy((q / 9) | 0)}" r="${S * .5}" fill="rgba(70,140,255,.25)" stroke="#2a78ff" stroke-width="3.5"/>`; } }
+  svg.innerHTML = h; svg.classList.toggle("clickable", human);
+  const cpu = prefs.mode === "cpu" && !replay, hc = humanCol(), t = replay ? -1 : turnOf(g);
+  const label = col => cpu ? (col === hc ? "You" : "Computer") : NAME[col];
+  const strip = (col, id) => { const el = $(id); el.className = "strip" + (!replay && !g.over && t === col ? " active" : ""); el.innerHTML = `<span class="dot ${col ? "b" : "r"}">${prefs.labels === "han" ? HAN[col][1] : "K"}</span><span>${label(col)} <i>(${NAME[col]})</i></span><span class="grow"></span>`; };
+  const bottom = fl ? 1 : 0; strip(1 - bottom, "topStrip"); strip(bottom, "botStrip");
+  KIT.renderHist(g.labels, replay ? replay.idx : null);
+  $("hintBtn").disabled = !!replay || !isHumanTurn(); $("undoBtn").disabled = !!replay || !game.mvs.length; $("resignBtn").disabled = !!replay || game.over;
+  $("replayBar").classList.toggle("on", !!replay); document.body.classList.toggle("replaying", !!replay);
+  segs.forEach(x => x.sync()); $("diffSeg").style.display = $("sideSeg").style.display = prefs.mode === "cpu" ? "" : "none";
+  if(!replay && !busy) KIT.status(game.over ? game.result : `${NAME[turnOf(game)]}${cpu ? (turnOf(game) === hc ? " (you)" : " (computer)") : ""} to move${inCheck(cur(), turnOf(game)) ? " — check!" : ""}.`);
+}
+function clearSel(){ sel = -1; targets = []; }
+function start(){ aiToken++; busy = false; replay = null; hint = null; hintsUsed = 0; takebacks = 0; clearSel(); game = newGame(); game.keys.push(keyOf(game.boards[0], 0)); $("over").classList.remove("show"); $("saveName").value = ""; render(); maybeBot(); }
+function afterMove(){ hint = null; clearSel(); if(game.over) finish(); else { render(); maybeBot(); } }
+function doMove(m){ addMove(game, m); FX.sound("click"); afterMove(); }
+function maybeBot(){
+  if(replay || game.over || prefs.mode !== "cpu" || turnOf(game) === humanCol()) return;
+  busy = true; const tok = ++aiToken; render(); KIT.status("Computer is thinking…", true);
+  setTimeout(() => { if(tok !== aiToken) return; const t = turnOf(game), m = chooseMove(cur(), t, prefs.diff, (b, tt) => repeatsOf(game, b, tt)); if(tok !== aiToken) return; busy = false; if(m >= 0) doMove(m); }, 300);
+}
+function finish(){
+  const human = humanCol(), draw = game.winner < 0 && game.resigned < 0, winner = game.resigned >= 0 ? 1 - game.resigned : game.winner, youWon = human >= 0 && winner === human;
+  if(game.resigned >= 0) game.result = `${NAME[game.resigned]} resigned. ${NAME[winner]} wins.`; game.over = true;
+  $("ot").textContent = draw ? "Draw" : human >= 0 ? (youWon ? "You win!" : "You lose") : NAME[winner] + " wins"; $("os").textContent = game.result; $("over").classList.add("show");
+  if(draw) setTimeout(() => FX.sound("push"), 150); else if(human < 0 || youWon) setTimeout(() => { FX.sound("bigwin"); FX.confetti({ count:150 }); }, 150); else setTimeout(() => FX.sound("lose"), 150);
+  if(youWon) rgReport("xiangqi", LEVELS[prefs.diff], "Fewest moves to win", Math.ceil(game.mvs.length / 2), { unit:"moves", better:"low", detail:`vs the computer, as ${NAME[human]}`,
+    info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Game"], ["You played", NAME[human]], ["Result"], ["Won by", game.reason === "mate" ? "checkmate/stalemate" : game.resigned >= 0 ? "resignation" : "perpetual check"], ["Your moves", String(Math.ceil(game.mvs.length / 2))], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
+  render();
+}
+function hintNow(){ if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; clearSel(); render(); KIT.status("Looking for a good move…", true);
+  setTimeout(() => { if(tok !== aiToken) return; const m = chooseMove(cur(), turnOf(game), "hint"); busy = false; hint = { from:fromOf(m), to:toOf(m) }; render(); KIT.status(`Hint: try <b>${wxf(cur(), m)}</b> (${mvIccs(m)}).`); }, 40); }
+async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : turnOf(game); game.winner = 1 - game.resigned; finish(); }
+function undo(){
+  if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++;
+  const pop = () => { game.boards.pop(); game.mvs.pop(); game.labels.pop(); game.keys.pop(); game.checks.pop(); };
+  pop(); if(prefs.mode === "cpu"){ while(game.mvs.length && turnOf(game) !== humanCol()) pop(); }
+  game.over = false; game.result = ""; game.winner = -1; game.resigned = -1; game.lastCap = 0; for(let i = 0; i < game.mvs.length; i++) if(game.boards[i][toOf(game.mvs[i])]) game.lastCap = i + 1;
+  hint = null; clearSel(); $("over").classList.remove("show"); FX.sound("click"); render(); maybeBot();
+}
+function boardSq(e){ const svg = $("board"), vb = svg.viewBox.baseVal, rect = svg.getBoundingClientRect(), sc = vb.width / rect.width, fl = flipped();
+  let c = Math.round(((e.clientX - rect.left) * sc - PAD) / S), r = Math.round(((e.clientY - rect.top) * sc - PAD) / S); if(c < 0 || c > 8 || r < 0 || r > 9) return -1; if(fl){ c = 8 - c; r = 9 - r; } return r * 9 + c; }
+function onSquare(i){
+  if(!isHumanTurn() || i < 0) return; const b = cur(), us = turnOf(game), p = b[i];
+  if(sel >= 0 && targets.includes(i)){ doMove(sel | (i << 7)); return; }
+  if(p && (p >> 3) === us && i !== sel){ sel = i; targets = legal(b, us).filter(m => fromOf(m) === i).map(toOf); render(); return; }
+  clearSel(); render();
+}
+
+// ---------- notation, replay, saves ----------
+function toText(g, name){
+  const hc = humanCol(), pr = hc === 0 ? "You" : hc === 1 ? "Computer (" + LEVELS[prefs.diff] + ")" : "Red", pb = hc === 1 ? "You" : hc === 0 ? "Computer (" + LEVELS[prefs.diff] + ")" : "Black";
+  const res = g.over ? (g.winner === 0 ? "1-0" : g.winner === 1 ? "0-1" : "1/2-1/2") : "*";
+  return `[Game "Xiangqi"]\n[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, ".")}"]\n` + (name ? `[Name "${name.replace(/"/g, "'")}"]\n` : "") + `[Red "${pr}"]\n[Black "${pb}"]\n[Result "${res}"]\n\n${g.mvs.map(mvIccs).join(" ")} ${res}\n`;
+}
+function parseText(text){
+  const out = { moves:[], result:"*", name:"", error:"" };
+  for(const line of String(text || "").split(/\r?\n/)){ const m = /^\s*\[(\w+)\s+"(.*)"\]\s*$/.exec(line); if(m){ const k = m[1].toLowerCase(); if(k === "name") out.name = m[2]; else if(k === "result") out.result = m[2]; continue; }
+    for(const t of line.split(/\s+/)){ if(!t) continue; if(/^[a-i]\d[a-i]\d$/i.test(t)) out.moves.push(parseIccs(t)); else if(/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t) && out.result === "*") out.result = t; } }
+  if(!out.moves.length) out.error = "No moves found in that text."; return out;
+}
+function buildGame(rec){
+  const g = newGame(); g.keys.push(keyOf(g.boards[0], 0));
+  for(let i = 0; i < rec.moves.length; i++){ if(g.over) return { error:`Moves continue after the game ended (move ${i + 1}).` }; const m = rec.moves[i], ls = legal(g.boards[g.boards.length - 1], i % 2); if(!ls.includes(m)) return { error:`Move ${i + 1} (${mvIccs(m)}) isn't legal.` }; addMove(g, m); }
+  return { game:g };
+}
+function startReplay(rec, name){
+  const r = buildGame(rec); if(r.error) return r.error; aiToken++; busy = false; hint = null; clearSel(); $("over").classList.remove("show");
+  replay = { game:r.game, idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return "";
+}
+function showPly(i){ if(!replay) return; replay.idx = Math.max(0, Math.min(replay.game.mvs.length, i)); render(); KIT.status(`Move ${replay.idx} of ${replay.game.mvs.length}`); }
+function exitReplay(){ replay = null; render(); maybeBot(); }
+function continueReplay(){
+  if(!replay) return; const k = replay.idx, g = replay.game; game = newGame(); game.keys.push(keyOf(game.boards[0], 0)); for(let i = 0; i < k; i++) addMove(game, g.mvs[i]);
+  replay = null; hint = null; clearSel(); if(game.over) finish(); else { render(); maybeBot(); }
+}
+KIT.replayBar({ count:() => replay ? replay.game.mvs.length : 0, idx:() => replay ? replay.idx : 0, show:showPly, exit:exitReplay, cont:continueReplay, active:() => !!replay });
+KIT.saves({ id:"xiangqi", localKey:"xiangqi_saves", parse:parseText, replay:startReplay, validate:rec => buildGame(rec).error || "", describe:rec => `${rec.moves.length} plies · ${rec.result === "*" ? "unfinished" : rec.result}`,
+  isReplay:() => !!replay, hasMoves:() => game.mvs.length > 0, defaultName:() => `${KIT.dateStr()} · ${Math.ceil(game.mvs.length / 2)} moves`, liveText:name => toText(game, name) });
+
+// ---------- wiring ----------
+async function change(k, v){ if(prefs[k] === v) return; if(k !== "labels" && !replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = v; if(k === "side") prefs.flip = false; prefs.save(); if(k === "labels") render(); else start(); }
+const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, v => change("side", Number(v))), KIT.seg("lblSeg", () => prefs.labels, v => change("labels", v))];
+$("board").addEventListener("pointerdown", e => { if(replay) return; onSquare(boardSq(e)); });
+$("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
+$("flipBtn").addEventListener("click", () => { prefs.flip = !prefs.flip; prefs.save(); render(); });
+$("newBtn").addEventListener("click", async () => { if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; start(); });
+$("againBtn").addEventListener("click", start);
+$("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(game, null)), "This game"); if(err) KIT.status(err); });
+const rules = KIT.box("rulesBox"), set = KIT.box("setBox");
+$("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close);
+$("setBtn").addEventListener("click", () => { $("legalChk").checked = prefs.legal; $("coordChk").checked = prefs.coords; set.open(); }); $("setClose").addEventListener("click", set.close);
+$("setApply").addEventListener("click", () => { prefs.legal = $("legalChk").checked; prefs.coords = $("coordChk").checked; prefs.save(); set.close(); render(); });
+KIT.wireOverlays(["rulesBox", "setBox"]);
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
+start();
+window.__xq = { get game(){ return game; }, prefs, legal, gen, make, startBoard, attacked, chooseMove, addMove, newGame, doMove, onSquare, parseText, toText, buildGame, startReplay, wxf, mvIccs, parseIccs, inCheck, facing, evalB, cur, get replay(){ return replay; }, get busy(){ return busy; } };
+})();
+</script>
+</body>
+</html>

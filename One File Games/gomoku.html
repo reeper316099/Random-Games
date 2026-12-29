@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Gomoku</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  :root{ --bgA:#3a2a14; --bgB:#1f160a; --wood1:#e6b96a; --wood2:#cf9a46; --ink:#2a1d0c; }
+  #board{ display:block; width:100%; height:auto; border-radius:10px; box-shadow:0 14px 40px rgba(0,0,0,.55), 0 0 0 5px #3a2812, 0 0 0 6px rgba(255,255,255,.18); touch-action:manipulation; user-select:none; -webkit-user-select:none; background:linear-gradient(135deg,var(--wood1),var(--wood2)); }
+  #board.clickable{ cursor:pointer; }
+  .stone{ width:16px; height:16px; border-radius:50%; display:inline-block; border:1px solid rgba(0,0,0,.5); }
+  .stone.b{ background:radial-gradient(circle at 35% 30%, #666, #000 70%); } .stone.w{ background:radial-gradient(circle at 35% 30%, #fff, #cfcfcf 75%); }
+  .hintRing{ animation:pulse 1s ease-in-out infinite; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>⚫ <span>Gomoku &amp; Renju</span></h1><div class="sub">Get five in a row. Free, Standard or Renju rules (Black is restricted in Renju), on a 15×15 or 19×19 board.</div></div>
+    <div class="grp">
+      <span class="seg" id="modeSeg" role="group" aria-label="Opponent"><button data-v="cpu">vs Computer</button><button data-v="two">2 Players</button></span>
+      <span class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span>
+      <span class="seg" id="sideSeg" role="group" aria-label="You play"><button data-v="1">Black (first)</button><button data-v="2">White</button></span>
+      <span class="seg" id="ruleSeg" role="group" aria-label="Rules"><button data-v="free">Free</button><button data-v="standard">Standard</button><button data-v="renju">Renju</button></span>
+      <span class="seg" id="sizeSeg" role="group" aria-label="Board size"><button data-v="15">15×15</button><button data-v="19">19×19</button></span>
+      <button id="rulesBtn">Rules</button><button id="setBtn">⚙ Settings</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="strip" id="topStrip"></div>
+      <div class="bwrap"><svg id="board" viewBox="0 0 100 100" role="img" aria-label="Gomoku board"></svg>
+        <div class="over" id="over"><div class="card"><div class="ot" id="ot"></div><div class="os" id="os"></div><div class="row2" style="justify-content:center"><button class="primary" id="againBtn">Play again</button><button id="overReplay">⏪ Replay game</button></div></div></div></div>
+      <div class="strip" id="botStrip"></div>
+      <div class="actions"><button id="hintBtn">💡 Hint</button><button id="undoBtn" title="Take back your last move (Ctrl/Cmd+Z)">↩ Undo</button><button id="resignBtn">🏳 Resign</button><button id="newBtn" class="primary">New game</button></div>
+    </div>
+    <div class="side">
+      <div><h3>Status</h3><div class="status" id="status"></div></div>
+      
+      <div class="replayBar" id="replayBar">
+        <div class="rtitle" id="replayTitle"></div>
+        <div class="row2"><button id="rFirst" title="Start">⏮</button><button id="rPrev" title="Back (←)">◀</button><button id="rAuto">▶ Play</button><button id="rNext" title="Forward (→)">▶|</button><button id="rLast" title="End">⏭</button></div>
+        <div class="row2"><button id="rContinue" class="primary">Play on from here</button><button id="rExit">Exit replay</button></div>
+      </div>
+      <div id="sidePanel"><h3>Moves <span class="faint">(column letter + row number)</span></h3><div class="hist" id="hist"></div></div>
+      <div class="savePanel">
+        <h3>Save &amp; load</h3>
+        <input type="text" id="saveName" maxlength="80" placeholder="Name this game (optional)" aria-label="Game name" />
+        <div class="row2"><button id="saveBtn" class="primary">💾 Save game</button><button id="copyBtn">📋 Copy notation</button><button id="replayCurBtn">⏪ Replay this game</button></div>
+        <div class="sstatus" id="saveStatus" role="status"></div>
+        <h3>Saved games <span class="faint" id="saveWhere"></span></h3>
+        <div id="saveList"></div>
+        <details><summary><h3 style="display:inline">Import notation</h3></summary>
+          <textarea id="gameIn" placeholder="Paste a saved game here" aria-label="Notation text"></textarea>
+          <div class="row2" style="margin-top:6px"><button id="gameReplay">▶ Replay</button><button id="gameSave">💾 Save</button></div>
+        </details>
+      </div>
+      
+    </div>
+
+
+  </div>
+</div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Gomoku &amp; Renju rules</h2>
+  <p>Players alternate placing stones on the intersections. Black plays first. The first to make an unbroken line of five stones (across, down or diagonally) wins.</p>
+  <ul><li><b>Free:</b> five or more in a row wins, for either side (classic Gomoku).</li><li><b>Standard:</b> exactly five wins; six or more (an overline) does not count.</li>
+  <li><b>Renju:</b> the strict tournament rule. Black may not play an <b>overline</b>, a <b>double four</b> or a <b>double three</b> (such moves are blocked and marked ✕ for Black). White wins with five or more.</li></ul>
+  <button class="primary" id="rulesOk">Got it</button></div></div>
+<div class="overlay" id="setBox"><div class="box" role="dialog" aria-modal="true" aria-label="Settings"><h2>Settings</h2><div class="set">
+  <label>Show coordinates<input type="checkbox" id="coordChk" /></label><label>Mark forbidden points in Renju<input type="checkbox" id="forbChk" /></label><label>Hover preview stone<input type="checkbox" id="ghostChk" /></label></div>
+  <div class="grp"><button class="primary" id="setApply">Save</button><button id="setClose">Cancel</button></div></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const prefs = KIT.prefs("gomoku_prefs", { mode:"cpu", diff:"medium", side:1, rule:"free", size:15, coords:true, forb:true, ghost:true });
+const DIR = [[0,1],[1,0],[1,1],[1,-1]];
+const NAME = { 1:"Black", 2:"White" }, RULES = { free:"Free", standard:"Standard", renju:"Renju" }, LEVELS = { easy:"Easy", medium:"Medium", hard:"Hard" };
+
+// ---------- rules ----------
+// length of the run of colour through p in direction d, and the run's end cells
+function run(b, N, p, d, col){
+  const r0 = (p / N) | 0, c0 = p % N; let n = 1, fr = r0, fc = c0, br = r0, bc = c0;
+  while(true){ const r = fr + d[0], c = fc + d[1]; if(r < 0 || r >= N || c < 0 || c >= N || b[r * N + c] !== col) break; fr = r; fc = c; n++; }
+  while(true){ const r = br - d[0], c = bc - d[1]; if(r < 0 || r >= N || c < 0 || c >= N || b[r * N + c] !== col) break; br = r; bc = c; n++; }
+  return { n, f:[fr + d[0], fc + d[1]], b:[br - d[0], bc - d[1]], fr, fc, br, bc };
+}
+const inb = (N, r, c) => r >= 0 && r < N && c >= 0 && c < N;
+// does the stone just placed at p (b[p] === col) win under the rule?
+function wins(b, N, p, col, rule){
+  let five = false;
+  for(const d of DIR){ const n = run(b, N, p, d, col).n;
+    if(n === 5) five = true;
+    else if(n > 5 && (rule === "free" || (rule === "renju" && col === 2))) five = true; }
+  return five;
+}
+function overline(b, N, p, col){ for(const d of DIR) if(run(b, N, p, d, col).n >= 6) return true; return false; }
+// forbidden for Black under Renju (b[p] must be empty)
+function forbidden(b, N, p, depth){
+  depth = depth || 0; if(b[p]) return false; b[p] = 1; let res = false;
+  if(!wins(b, N, p, 1, "renju")){
+    if(overline(b, N, p, 1)) res = true;
+    else { let fours = 0, threes = 0;
+      for(const d of DIR){
+        const r0 = (p / N) | 0, c0 = p % N, C = [];
+        for(let k = -4; k <= 4; k++){ if(!k) continue; const r = r0 + d[0] * k, c = c0 + d[1] * k; if(!inb(N, r, c)) continue; const q = r * N + c; if(b[q]) continue;
+          b[q] = 1; const ru = run(b, N, q, d, 1), inRun = (Math.abs(ru.fr - r0) <= Math.abs(ru.fr - ru.br) && true); b[q] = 0;
+          if(ru.n === 5){ // the five must contain p
+            const dr = d[0], dc = d[1], lo = dr ? Math.min(ru.fr, ru.br) : 0, hi = dr ? Math.max(ru.fr, ru.br) : 0; const pr = r0, pc = c0;
+            const onRun = (dr ? (pr >= lo && pr <= hi) : true) && (dc ? (pc >= Math.min(ru.fc, ru.bc) && pc <= Math.max(ru.fc, ru.bc)) : true);
+            if(onRun) C.push(k); } }
+        let f = 0; if(C.length === 1) f = 1; else if(C.length === 2) f = Math.abs(C[0] - C[1]) === 5 ? 1 : 2; else if(C.length > 2) f = C.length;
+        fours += f;
+        if(!f && depth < 2){ // open three: one more stone makes a straight four
+          let open = false;
+          for(let k = -3; k <= 3 && !open; k++){ if(!k) continue; const r = r0 + d[0] * k, c = c0 + d[1] * k; if(!inb(N, r, c)) continue; const q = r * N + c; if(b[q]) continue;
+            b[q] = 1; const ru = run(b, N, q, d, 1);
+            if(ru.n === 4 && inb(N, ru.f[0], ru.f[1]) && inb(N, ru.b[0], ru.b[1]) && !b[ru.f[0] * N + ru.f[1]] && !b[ru.b[0] * N + ru.b[1]]){
+              // both ends complete an exact five, and the run includes p
+              const e1 = ru.f[0] * N + ru.f[1], e2 = ru.b[0] * N + ru.b[1]; let ok = true;
+              for(const e of [e1, e2]){ b[e] = 1; if(run(b, N, e, d, 1).n !== 5) ok = false; b[e] = 0; }
+              const rr = ru; const lo = Math.min(rr.fr, rr.br), hi = Math.max(rr.fr, rr.br), lc = Math.min(rr.fc, rr.bc), hc = Math.max(rr.fc, rr.bc);
+              const onRun = (d[0] ? (r0 >= lo && r0 <= hi) : true) && (d[1] ? (c0 >= lc && c0 <= hc) : true) && (d[0] || d[1]);
+              if(ok && onRun){ b[q] = 0; if(!forbidden(b, N, q, depth + 1)) open = true; b[q] = 1; } }
+            b[q] = 0; }
+          if(open) threes++; } }
+      if(fours >= 2 || threes >= 2) res = true; } }
+  b[p] = 0; return res;
+}
+
+// ---------- game state ----------
+let game, busy = false, aiToken = 0, hint = -1, hintsUsed = 0, takebacks = 0, replay = null;
+const N0 = () => game.N;
+function newGame(){ const N = Number(prefs.size); return { N, rule:prefs.rule, mvs:[], b:new Int8Array(N * N), over:false, winner:0, line:null, result:"", resigned:0 }; }
+const turnOf = g => (g.mvs.length % 2 === 0 ? 1 : 2);
+const humanCol = () => prefs.mode === "cpu" ? Number(prefs.side) : 0;
+const isHumanTurn = () => !game.over && !busy && !replay && (prefs.mode === "two" || turnOf(game) === humanCol());
+const LET = "abcdefghjklmnopqrst";   // (no i, like Go) — keep simple: a..s
+const COLS = "abcdefghijklmnopqrs";
+const sq = (p, N) => COLS[p % N] + (N - ((p / N) | 0));
+function parseSq(t, N){ const m = /^([a-s])(\d{1,2})$/i.exec(t); if(!m) return -1; const c = COLS.indexOf(m[1].toLowerCase()), r = N - Number(m[2]); return (c < 0 || c >= N || r < 0 || r >= N) ? -1 : r * N + c; }
+function winLine(b, N, p, col, rule){
+  for(const d of DIR){ const ru = run(b, N, p, d, col); if(ru.n === 5 || (ru.n > 5 && (rule === "free" || (rule === "renju" && col === 2)))){ const cells = []; let r = ru.br, c = ru.bc; for(let i = 0; i < ru.n; i++){ cells.push(r * N + c); r += d[0]; c += d[1]; } return cells; } }
+  return null;
+}
+// returns "" if ok, else a message
+function tryPlace(g, p){
+  const N = g.N, col = turnOf(g); if(g.b[p]) return "That point is taken.";
+  if(g.rule === "renju" && col === 1 && forbidden(g.b, N, p)) return "Forbidden for Black in Renju (overline, double four or double three).";
+  g.b[p] = col; g.mvs.push(p);
+  if(wins(g.b, N, p, col, g.rule)){ g.over = true; g.winner = col; g.line = winLine(g.b, N, p, col, g.rule); }
+  else if(g.mvs.length >= N * N){ g.over = true; g.winner = 0; }
+  return "";
+}
+
+// ---------- bot ----------
+const SCW = [0, 1, 14, 180, 3500, 1e6];
+function evalBoard(b, N, me){
+  let s = 0;
+  for(const d of DIR){
+    for(let r = 0; r < N; r++) for(let c = 0; c < N; c++){
+      const er = r + d[0] * 4, ec = c + d[1] * 4; if(er < 0 || er >= N || ec < 0 || ec >= N) continue;
+      let m = 0, t = 0; for(let k = 0; k < 5; k++){ const v = b[(r + d[0] * k) * N + c + d[1] * k]; if(v === me) m++; else if(v) t++; }
+      if(m && t) continue; if(m) s += SCW[m]; else if(t) s -= SCW[t] * 1.1;
+    }
+  }
+  return s;
+}
+function cellScore(b, N, p, col){        // how much a stone of `col` at p is worth in lines
+  let s = 0; const r0 = (p / N) | 0, c0 = p % N;
+  for(const d of DIR){
+    let cnt = 1, open = 0;
+    for(const sgn of [1, -1]){ let r = r0 + d[0] * sgn, c = c0 + d[1] * sgn; while(inb(N, r, c) && b[r * N + c] === col){ cnt++; r += d[0] * sgn; c += d[1] * sgn; } if(inb(N, r, c) && !b[r * N + c]) open++; }
+    if(cnt >= 5) s += 100000; else if(cnt === 4) s += open === 2 ? 10000 : open === 1 ? 1500 : 0; else if(cnt === 3) s += open === 2 ? 1200 : open === 1 ? 120 : 0; else if(cnt === 2) s += open === 2 ? 100 : open === 1 ? 12 : 0; else s += open * 2;
+  }
+  return s;
+}
+function candidates(b, N, col, rule, limit){
+  const near = new Uint8Array(N * N); let any = false;
+  for(let p = 0; p < N * N; p++) if(b[p]){ any = true; const r = (p / N) | 0, c = p % N; for(let dr = -2; dr <= 2; dr++) for(let dc = -2; dc <= 2; dc++){ const rr = r + dr, cc = c + dc; if(inb(N, rr, cc)) near[rr * N + cc] = 1; } }
+  if(!any){ const m = (N >> 1) * N + (N >> 1); return [[m, 0]]; }
+  const list = [];
+  for(let p = 0; p < N * N; p++){ if(b[p] || !near[p]) continue; if(rule === "renju" && col === 1 && forbidden(b, N, p)) continue; list.push([p, cellScore(b, N, p, col) + cellScore(b, N, p, 3 - col) * 0.95]); }
+  list.sort((x, y) => y[1] - x[1]); return limit ? list.slice(0, limit) : list;
+}
+let nodes = 0, deadline = 0, aborted = false;
+function negamax(b, N, col, rule, depth, alpha, beta, K, lastP){
+  if((++nodes & 255) === 0 && performance.now() > deadline) aborted = true; if(aborted) return 0;
+  if(depth <= 0) return evalBoard(b, N, col);
+  const cl = candidates(b, N, col, rule, K); if(!cl.length) return 0;
+  let best = -1e9;
+  for(const [p] of cl){
+    b[p] = col; let s;
+    if(wins(b, N, p, col, rule)) s = 1e7 + depth; else s = -negamax(b, N, 3 - col, rule, depth - 1, -beta, -alpha, K, p);
+    b[p] = 0; if(aborted) return 0; if(s > best) best = s; if(s > alpha) alpha = s; if(alpha >= beta) break;
+  }
+  return best;
+}
+function chooseMove(g, level){
+  const b = g.b.slice(), N = g.N, col = turnOf(g), rule = g.rule;
+  const cl = candidates(b, N, col, rule, 0); if(!cl.length) return -1;
+  // immediate win, then forced block
+  for(const [p] of cl){ b[p] = col; const w = wins(b, N, p, col, rule); b[p] = 0; if(w) return p; }
+  for(const [p] of candidates(b, N, 3 - col, "free", 0)){ b[p] = 3 - col; const w = wins(b, N, p, 3 - col, rule === "renju" && col === 2 ? "renju" : rule); b[p] = 0; if(w && !b[p]){ if(rule === "renju" && col === 1 && forbidden(b, N, p)) continue; return p; } }
+  if(level === "easy"){ const pick = cl.slice(0, 4); const x = Math.random(); return pick[x < 0.6 ? 0 : x < 0.85 ? Math.min(1, pick.length - 1) : Math.min(2, pick.length - 1)][0]; }
+  const cfg = level === "medium" ? { depth:2, K:9, ms:700 } : level === "hint" ? { depth:3, K:10, ms:900 } : { depth:5, K:11, ms:3200 };
+  nodes = 0; aborted = false; deadline = performance.now() + cfg.ms; let best = cl[0][0];
+  const root = cl.slice(0, cfg.K + 2).map(x => x[0]);
+  for(let d = 1; d <= cfg.depth; d++){
+    let bs = -1e9, bm = best; const ord = [best, ...root.filter(x => x !== best)];
+    for(const p of ord){ b[p] = col; let s; if(wins(b, N, p, col, rule)) s = 1e8; else s = -negamax(b, N, 3 - col, rule, d - 1, -1e9, -bs, cfg.K, p); b[p] = 0; if(aborted) break; if(s > bs){ bs = s; bm = p; } }
+    if(aborted) break; best = bm; if(bs > 5e6) break;
+  }
+  return best;
+}
+
+// ---------- rendering ----------
+const CELL = 40;
+function render(){
+  const g = replay ? replay.game : game, N = g.N, pad = prefs.coords ? 40 : 26, Wd = (N - 1) * CELL + pad * 2, svg = $("board");
+  const b = replay ? replay.boards[replay.idx] : g.b, upto = replay ? replay.idx : g.mvs.length;
+  svg.setAttribute("viewBox", `0 0 ${Wd} ${Wd}`); const X = c => pad + c * CELL;
+  let h = `<defs><radialGradient id="gb" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#7a7a7a"/><stop offset=".55" stop-color="#1c1c1c"/><stop offset="1" stop-color="#000"/></radialGradient><radialGradient id="gw" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#e4e4e4"/><stop offset="1" stop-color="#b8b8b8"/></radialGradient></defs><g stroke="var(--ink)" stroke-width="1.3" opacity=".85">`;
+  for(let i = 0; i < N; i++) h += `<line x1="${X(0)}" y1="${X(i)}" x2="${X(N - 1)}" y2="${X(i)}"/><line x1="${X(i)}" y1="${X(0)}" x2="${X(i)}" y2="${X(N - 1)}"/>`;
+  h += `</g><rect x="${X(0)}" y="${X(0)}" width="${(N - 1) * CELL}" height="${(N - 1) * CELL}" fill="none" stroke="var(--ink)" stroke-width="2.6"/>`;
+  const stars = N === 15 ? [3, 7, 11] : [3, 9, 15]; for(const r of stars) for(const c of stars) h += `<circle cx="${X(c)}" cy="${X(r)}" r="4" fill="var(--ink)"/>`;
+  if(prefs.coords){ h += `<g font-size="13" font-weight="700" fill="var(--ink)" text-anchor="middle" opacity=".8">`; for(let i = 0; i < N; i++) h += `<text x="${X(i)}" y="${pad - 16}">${COLS[i]}</text><text x="${X(i)}" y="${Wd - pad + 26}">${COLS[i]}</text><text x="${pad - 22}" y="${X(i) + 4}">${N - i}</text><text x="${Wd - pad + 22}" y="${X(i) + 4}">${N - i}</text>`; h += `</g>`; }
+  const R = CELL * 0.46, lastP = upto ? g.mvs[upto - 1] : -1;
+  const winCells = new Set(!replay || replay.idx === g.mvs.length ? (g.line || []) : []);
+  const stone = [];
+  for(let i = 0; i < upto; i++) stone.push(g.mvs[i]);
+  stone.forEach((p, i) => { const col = i % 2 === 0 ? 1 : 2, x = X(p % N), y = X(((p / N) | 0));
+    h += `<circle cx="${x + 1.5}" cy="${y + 2.5}" r="${R}" fill="rgba(0,0,0,.35)"/><circle cx="${x}" cy="${y}" r="${R}" fill="url(#g${col === 1 ? "b" : "w"})" stroke="${col === 1 ? "#000" : "#8a8a8a"}" stroke-width=".8"/>`;
+    if(winCells.has(p)) h += `<circle cx="${x}" cy="${y}" r="${R * 0.55}" fill="none" stroke="#ff3b3b" stroke-width="3.2"/>`; });
+  if(lastP >= 0){ const x = X(lastP % N), y = X(((lastP / N) | 0)), col = (upto - 1) % 2 === 0 ? 1 : 2; if(!winCells.has(lastP)) h += `<circle cx="${x}" cy="${y}" r="${R * .32}" fill="none" stroke="${col === 1 ? "#fff" : "#000"}" stroke-width="2.4"/>`; }
+  if(!replay && g.rule === "renju" && prefs.forb && !g.over && turnOf(g) === 1 && (prefs.mode === "two" || humanCol() === 1)){
+    const bb = g.b.slice(); for(let p = 0; p < N * N; p++){ if(bb[p]) continue; const r0 = (p / N) | 0, c0 = p % N; let near = false; for(let dr = -2; dr <= 2 && !near; dr++) for(let dc = -2; dc <= 2; dc++){ const rr = r0 + dr, cc = c0 + dc; if(inb(N, rr, cc) && bb[rr * N + cc]){ near = true; break; } } if(!near) continue;
+      if(forbidden(bb, N, p)){ const x = X(c0), y = X(r0); h += `<path d="M${x - 8} ${y - 8}L${x + 8} ${y + 8}M${x + 8} ${y - 8}L${x - 8} ${y + 8}" stroke="#d11" stroke-width="3" stroke-linecap="round" opacity=".85"/>`; } }
+  }
+  if(hint >= 0 && !replay){ const x = X(hint % N), y = X(((hint / N) | 0)); h += `<circle class="hintRing" cx="${x}" cy="${y}" r="${R + 2}" fill="rgba(70,140,255,.3)" stroke="#2a78ff" stroke-width="3.5"/>`; }
+  h += `<circle id="ghost" r="${R}" cx="-50" cy="-50" fill="${turnOf(g) === 1 ? "#000" : "#fff"}" opacity=".38" pointer-events="none"/>`;
+  svg.innerHTML = h; svg.classList.toggle("clickable", !replay && isHumanTurn());
+  const cpu = prefs.mode === "cpu" && !replay, hc = humanCol(), t = turnOf(g);
+  const label = col => cpu ? (col === hc ? "You" : "Computer") : NAME[col];
+  const strip = (col, id) => { const el = $(id); el.className = "strip" + (!replay && !g.over && t === col ? " active" : ""); el.innerHTML = `<span class="stone ${col === 1 ? "b" : "w"}"></span><span>${label(col)} <i>(${NAME[col]})</i></span><span class="grow"></span><i>${RULES[g.rule]} · ${N}×${N}</i>`; };
+  const bottom = cpu && hc === 2 ? 2 : 1; strip(3 - bottom, "topStrip"); strip(bottom, "botStrip");
+  KIT.renderHist(g.mvs.map(p => sq(p, N)), replay ? replay.idx : null);
+  $("hintBtn").disabled = !!replay || !isHumanTurn(); $("undoBtn").disabled = !!replay || !game.mvs.length; $("resignBtn").disabled = !!replay || game.over;
+  $("replayBar").classList.toggle("on", !!replay); document.body.classList.toggle("replaying", !!replay);
+  segs.forEach(x => x.sync()); $("diffSeg").style.display = $("sideSeg").style.display = prefs.mode === "cpu" ? "" : "none";
+  if(!replay && !busy) KIT.status(game.over ? game.result : `${NAME[turnOf(game)]}${prefs.mode === "cpu" ? (turnOf(game) === humanCol() ? " (you)" : " (computer)") : ""} to move.`);
+}
+function start(){ aiToken++; busy = false; replay = null; hint = -1; hintsUsed = 0; takebacks = 0; game = newGame(); $("over").classList.remove("show"); $("saveName").value = ""; render(); maybeBot(); }
+function afterMove(){ hint = -1; if(game.over) finish(); else { render(); maybeBot(); } }
+function doMove(p, msgOk){
+  const err = tryPlace(game, p); if(err){ KIT.status(err); FX.sound("lose"); return false; }
+  FX.sound("click"); afterMove(); return true;
+}
+function maybeBot(){
+  if(replay || game.over || prefs.mode !== "cpu" || turnOf(game) === humanCol()) return;
+  busy = true; const tok = ++aiToken; render(); KIT.status("Computer is thinking…", true);
+  setTimeout(() => { if(tok !== aiToken) return; const p = chooseMove(game, prefs.diff); if(tok !== aiToken) return; busy = false; if(p >= 0){ if(!doMove(p)) busy = false; } }, 250);
+}
+function finish(){
+  const human = humanCol(), draw = !game.winner && !game.resigned, winner = game.resigned ? 3 - game.resigned : game.winner, youWon = human && winner === human;
+  game.result = game.resigned ? `${NAME[game.resigned]} resigned. ${NAME[winner]} wins.` : draw ? "The board is full: a draw." : `${NAME[winner]} wins with five in a row after ${game.mvs.length} moves.`;
+  game.over = true; $("ot").textContent = draw ? "Draw" : human ? (youWon ? "You win!" : "You lose") : NAME[winner] + " wins"; $("os").textContent = game.result; $("over").classList.add("show");
+  if(draw) setTimeout(() => FX.sound("push"), 150); else if(!human || youWon) setTimeout(() => { FX.sound("bigwin"); FX.confetti({ count:150 }); }, 150); else setTimeout(() => FX.sound("lose"), 150);
+  if(youWon) rgReport("gomoku", `${RULES[game.rule]} ${game.N}×${game.N} · ${LEVELS[prefs.diff]}`, "Fewest moves to win", Math.ceil(game.mvs.length / 2), { unit:"moves", better:"low", detail:`vs the computer, as ${NAME[human]}`,
+    info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Game"], ["Rules", RULES[game.rule]], ["Board", game.N + "×" + game.N], ["You played", NAME[human]], ["Result"], ["Your moves", String(Math.ceil(game.mvs.length / 2))], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
+  render();
+}
+function hintNow(){ if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; render(); KIT.status("Looking for a good move…", true);
+  setTimeout(() => { if(tok !== aiToken) return; const p = chooseMove(game, "hint"); busy = false; hint = p; render(); KIT.status(`Hint: try <b>${sq(p, game.N)}</b>.`); }, 40); }
+async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : turnOf(game); finish(); }
+function undo(){
+  if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++;
+  const pop = () => { const p = game.mvs.pop(); game.b[p] = 0; };
+  pop(); if(prefs.mode === "cpu"){ while(game.mvs.length && turnOf(game) !== humanCol()) pop(); }
+  game.over = false; game.winner = 0; game.line = null; game.result = ""; game.resigned = 0; hint = -1; $("over").classList.remove("show"); FX.sound("click"); render(); maybeBot();
+}
+
+// ---------- notation, replay, saves ----------
+function toText(g, name){
+  const you = prefs.mode === "cpu", pb = you ? (humanCol() === 1 ? "You" : "Computer (" + LEVELS[prefs.diff] + ")") : "Black", pw = you ? (humanCol() === 2 ? "You" : "Computer (" + LEVELS[prefs.diff] + ")") : "White";
+  const res = g.over ? (g.winner === 1 ? "1-0" : g.winner === 2 ? "0-1" : "1/2-1/2") : "*";
+  return `[Game "Gomoku"]\n[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, ".")}"]\n` + (name ? `[Name "${name.replace(/"/g, "'")}"]\n` : "") + `[Size "${g.N}"]\n[Rule "${g.rule}"]\n[Black "${pb}"]\n[White "${pw}"]\n[Result "${res}"]\n\n${g.mvs.map(p => sq(p, g.N)).join(" ")} ${res}\n`;
+}
+function parseText(text){
+  const out = { N:15, rule:"free", moves:[], result:"*", name:"", error:"" }, toks = [];
+  for(const line of String(text || "").split(/\r?\n/)){ const m = /^\s*\[(\w+)\s+"(.*)"\]\s*$/.exec(line);
+    if(m){ const k = m[1].toLowerCase(); if(k === "size") out.N = Number(m[2]) === 19 ? 19 : 15; else if(k === "rule") out.rule = RULES[m[2]] ? m[2] : "free"; else if(k === "name") out.name = m[2]; else if(k === "result") out.result = m[2]; continue; }
+    for(const t of line.split(/\s+/)) if(t) toks.push(t); }
+  for(const t of toks){ if(/^[a-s]\d{1,2}$/i.test(t)){ const p = parseSq(t, out.N); if(p < 0){ out.error = `“${t}” is off the board.`; return out; } out.moves.push(p); } else if(/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t) && out.result === "*") out.result = t; }
+  if(!out.moves.length) out.error = "No moves found in that text."; return out;
+}
+function buildGame(rec){
+  const g = { N:rec.N, rule:rec.rule, mvs:[], b:new Int8Array(rec.N * rec.N), over:false, winner:0, line:null, result:"", resigned:0 }, boards = [g.b.slice()];
+  for(let i = 0; i < rec.moves.length; i++){ if(g.over) return { error:`Moves continue after the game ended (move ${i + 1}).` }; const err = tryPlace(g, rec.moves[i]); if(err) return { error:`Move ${i + 1} (${sq(rec.moves[i], rec.N)}): ${err}` }; boards.push(g.b.slice()); }
+  return { game:g, boards };
+}
+function startReplay(rec, name){
+  const r = buildGame(rec); if(r.error) return r.error; aiToken++; busy = false; hint = -1; $("over").classList.remove("show");
+  replay = { game:r.game, boards:r.boards, idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return "";
+}
+function showPly(i){ if(!replay) return; replay.idx = Math.max(0, Math.min(replay.game.mvs.length, i)); render(); KIT.status(`Move ${replay.idx} of ${replay.game.mvs.length}`); }
+function exitReplay(){ replay = null; render(); maybeBot(); }
+function continueReplay(){
+  if(!replay) return; const k = replay.idx, rec = replay.rec; prefs.size = rec.N; prefs.rule = rec.rule; prefs.save();
+  const r = buildGame({ ...rec, moves:rec.moves.slice(0, k) }); game = r.game; replay = null; hint = -1; $("over").classList.remove("show"); if(game.over) finish(); else { render(); maybeBot(); }
+}
+KIT.replayBar({ count:() => replay ? replay.game.mvs.length : 0, idx:() => replay ? replay.idx : 0, show:showPly, exit:exitReplay, cont:continueReplay, active:() => !!replay });
+KIT.saves({ id:"gomoku", localKey:"gomoku_saves", parse:parseText, replay:startReplay, validate:rec => buildGame(rec).error || "", describe:rec => `${RULES[rec.rule]} ${rec.N}×${rec.N} · ${rec.moves.length} moves · ${rec.result === "*" ? "unfinished" : rec.result}`,
+  isReplay:() => !!replay, hasMoves:() => game.mvs.length > 0, defaultName:() => `${KIT.dateStr()} · ${RULES[game.rule]} · ${game.mvs.length} moves`, liveText:name => toText(game, name) });
+
+// ---------- wiring ----------
+async function change(k, v){ if(prefs[k] === v) return; if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = v; prefs.save(); start(); }
+const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, v => change("side", Number(v))),
+  KIT.seg("ruleSeg", () => prefs.rule, v => change("rule", v)), KIT.seg("sizeSeg", () => prefs.size, v => change("size", Number(v)))];
+function boardPoint(e){ const svg = $("board"), vb = svg.viewBox.baseVal, rect = svg.getBoundingClientRect(), sc = vb.width / rect.width, N = (replay ? replay.game : game).N, pad = prefs.coords ? 40 : 26;
+  const c = Math.round(((e.clientX - rect.left) * sc - pad) / CELL), r = Math.round(((e.clientY - rect.top) * sc - pad) / CELL); return (c < 0 || c >= N || r < 0 || r >= N) ? -1 : r * N + c; }
+$("board").addEventListener("pointerdown", e => { if(replay || !isHumanTurn()) return; const p = boardPoint(e); if(p >= 0) doMove(p); });
+$("board").addEventListener("pointermove", e => { const gh = $("ghost"); if(!gh) return; const p = (replay || !prefs.ghost || !isHumanTurn() || e.pointerType === "touch") ? -1 : boardPoint(e);
+  if(p < 0 || game.b[p]){ gh.setAttribute("cx", -50); return; } const N = game.N, pad = prefs.coords ? 40 : 26; gh.setAttribute("cx", pad + (p % N) * CELL); gh.setAttribute("cy", pad + ((p / N) | 0) * CELL); });
+$("board").addEventListener("pointerleave", () => { const gh = $("ghost"); if(gh) gh.setAttribute("cx", -50); });
+$("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
+$("newBtn").addEventListener("click", async () => { if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; start(); });
+$("againBtn").addEventListener("click", start);
+$("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(game, null)), "This game"); if(err) KIT.status(err); });
+const rules = KIT.box("rulesBox"), set = KIT.box("setBox");
+$("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close);
+$("setBtn").addEventListener("click", () => { $("coordChk").checked = prefs.coords; $("forbChk").checked = prefs.forb; $("ghostChk").checked = prefs.ghost; set.open(); }); $("setClose").addEventListener("click", set.close);
+$("setApply").addEventListener("click", () => { prefs.coords = $("coordChk").checked; prefs.forb = $("forbChk").checked; prefs.ghost = $("ghostChk").checked; prefs.save(); set.close(); render(); });
+KIT.wireOverlays(["rulesBox", "setBox"]);
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
+start();
+window.__gm = { get game(){ return game; }, prefs, tryPlace, forbidden, wins, chooseMove, newGame, parseText, toText, buildGame, startReplay, doMove, undo, get replay(){ return replay; }, run, sq, get busy(){ return busy; } };
+})();
+</script>
+</body>
+</html>

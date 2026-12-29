@@ -14,11 +14,11 @@ No build step, no installs, no internet needed once you have it.
 ## ✨ Highlights
 
 - **A searchable launcher**: search by name or idea, filter by category or by how you want to play (vs computer, hot-seat, solo, play-money), sort A–Z, newest, recently or most played, star favorites, grid or list view, light and dark, `/` to search, `R` for a random game
-- **23 games**, each a self-contained page
+- **34 games**, each a self-contained page
 - **Play-money casino** with chips and credits (nothing real is ever at stake)
 - **Bots at three skill levels** for the board and card games, or play a friend
 - **High scores** for every game, with click-through details: bets, dice rolls, rule settings, engine strength
-- **Save and replay games**: chess and Remorse Chess in PGN, Go in SGF, Shogi in USI notation
+- **Save and replay games**: chess, Remorse Chess and Crazyhouse in PGN, Go in SGF, Shogi in USI notation, and readable text saves for Reversi, Gomoku, Xiangqi, Backgammon, 2048, Sudoku, Battleship, Gin Rummy and Euchre
 - **Seasonal themes** that re-skin every game, with sound effects and confetti
 - **Works offline**: nothing is loaded from the internet
 
@@ -36,6 +36,12 @@ No build step, no installs, no internet needed once you have it.
 | [**Checkers**](One%20File%20Games/checkers.html) | Versus the computer (three skill levels) or a friend |
 | [**Go**](One%20File%20Games/go.html) | 9×9, 13×13 or 19×19 against a Monte-Carlo bot (three levels) or a friend. Handicap, komi, hints, takebacks, a score estimate, dead-stone marking, and games saved as SGF |
 | [**Shogi**](One%20File%20Games/shogi.html) | Japanese chess with drops and promotion. Pieces in kanji, icons or letters, handicap games, a three-level alpha-beta bot, hints, undo and saved, replayable games |
+| [**Reversi**](One%20File%20Games/reversi.html) | Othello rules against a three-level bot (alpha-beta with an exact endgame solver) or a friend. Hints, undo, resign, saved and replayable games |
+| [**Gomoku & Renju**](One%20File%20Games/gomoku.html) | Five in a row on 15×15 or 19×19 with free, standard or Renju rules (forbidden moves are marked for Black). Three bot levels, hints, undo and saves |
+| [**Xiangqi**](One%20File%20Games/xiangqi.html) | Chinese chess: palace, river, cannons, flying generals, perpetual-check rule. Characters or letters on the pieces, three bot levels, hints, undo and saves |
+| [**Crazyhouse**](One%20File%20Games/crazyhouse.html) | Chess where captured pieces go to your pocket and can be dropped back. Three bot levels, hints, undo and PGN saves |
+| [**Backgammon**](One%20File%20Games/backgammon.html) | Full rules with a doubling cube, gammons and backgammons, match lengths 1–7. Three bot levels, hints, step and turn undo, saves |
+| [**Battleship**](One%20File%20Games/battleship.html) | Manual or random fleet placement, three bot levels (the hardest uses probability density), optional shoot-again rule, hot-seat 2-player mode, hints, undo and replayable battles |
 | [**Mancala**](One%20File%20Games/mancala.html) | Kalah rules: extra turns, captures, 3–6 stones per pit, easy / medium / hard bot, optional hints |
 | [**Ultimate Tic-Tac-Toe**](One%20File%20Games/ultimate-ttt.html) | Nine boards in one, versus the computer (three skill levels) or a friend |
 
@@ -49,6 +55,8 @@ No build step, no installs, no internet needed once you have it.
 | [**Spades**](One%20File%20Games/spades.html) | Partnership bidding (you and Max against two bots), Nil bids, bags, play to 250 or 500 |
 | [**BS (Cheat)**](One%20File%20Games/bs.html) | Bluff your cards away against 1–4 bots and call out their lies |
 | [**Solitaire**](One%20File%20Games/solitaire.html) | Klondike, Spider and FreeCell (pick the game in Settings), drag-and-drop or tap |
+| [**Gin Rummy**](One%20File%20Games/gin-rummy.html) | Knock, gin and undercut with lay-offs, auto-highlighted melds, a first-to-100 match, three bot levels, hints, undo and replayable hands |
+| [**Euchre**](One%20File%20Games/euchre.html) | Four-player partnerships with bowers, stick-the-dealer and going alone. Computer partner and opponents at three levels, hints, undo and saves |
 
 ### 🎰 Casino (play money)
 
@@ -61,12 +69,15 @@ No build step, no installs, no internet needed once you have it.
 | [**Roulette**](One%20File%20Games/roulette.html) | Royal Roulette: a European wheel with the full betting table |
 | [**Slots**](One%20File%20Games/slots.html) | Lucky Reels: five reels, wilds and free spins |
 | [**High Roller Dice**](One%20File%20Games/dice.html) | A craps-style table |
+| [**Plinko**](One%20File%20Games/plinko.html) | Drop chips through the pegs: low / medium / high risk, 8 / 12 / 16 rows, auto-drop and the usual multiplier tables |
 
 ### 🧩 Puzzle and strategy
 
 | Game | What it is |
 |---|---|
 | [**Minesweeper Ultra Deluxe**](One%20File%20Games/minesweeper.html) | Ripple reveals, hints, custom boards, best times |
+| [**Sudoku**](One%20File%20Games/sudoku.html) | Four difficulties (every puzzle has one solution), pencil notes, a logical hint that explains itself, custom puzzles, replayable saves |
+| [**2048**](One%20File%20Games/2048.html) | 3×3 to 6×6 boards, swipe or keys, expectimax hint, auto-play, unlimited undo, replayable saves |
 | [**Pandemic: Hot Zone NA**](Multi-File%20Games/hotzone-na/index.html) | A multi-file strategy game |
 | **Risk** | Work in progress, currently empty |
 

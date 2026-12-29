@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Crazyhouse</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  :root{ --bgA:#2a2145; --bgB:#17122b; --sqL:#f0d9b5; --sqD:#b58863; }
+  #board{ --sq:80px; position:relative; width:100%; aspect-ratio:1; display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr); border-radius:8px; overflow:hidden;
+    box-shadow:0 14px 40px rgba(0,0,0,.55), 0 0 0 5px #3a2812, 0 0 0 6px rgba(255,255,255,.18); user-select:none; -webkit-user-select:none; }
+  .sq{ position:relative; display:grid; place-items:center; cursor:default; }
+  .sq.light{ background:var(--sqL); } .sq.dark{ background:var(--sqD); }
+  .sq.last::before{ content:""; position:absolute; inset:0; background:rgba(255,222,60,.42); }
+  .sq.sel::before{ content:""; position:absolute; inset:0; background:rgba(80,150,255,.55); }
+  .sq.check::before{ content:""; position:absolute; inset:0; background:radial-gradient(circle, rgba(255,40,40,.95) 0%, rgba(255,40,40,.55) 40%, transparent 72%); }
+  .sq.hintF::before{ content:""; position:absolute; inset:0; background:rgba(40,120,255,.4); } .sq.hintT::before{ content:""; position:absolute; inset:0; background:rgba(40,120,255,.65); }
+  .sq.legal::after{ content:""; position:absolute; width:30%; height:30%; border-radius:50%; background:rgba(20,30,50,.32); pointer-events:none; }
+  .sq.legal.capture::after{ width:88%; height:88%; background:transparent; border:calc(var(--sq) * .08) solid rgba(20,30,50,.32); }
+  .sq.legal, .sq.mine{ cursor:pointer; }
+  .pc{ position:relative; z-index:2; font-size:calc(var(--sq) * .82); line-height:1; pointer-events:none; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",serif; }
+  .pc.w{ color:#fff; -webkit-text-stroke:calc(var(--sq) * .018) #2b2b33; text-shadow:0 2px 3px rgba(0,0,0,.45); }
+  .pc.b{ color:#1b1c23; -webkit-text-stroke:calc(var(--sq) * .012) #000; text-shadow:0 1px 0 rgba(255,255,255,.25), 0 2px 3px rgba(0,0,0,.4); }
+  .sq.prom .pc::after{ content:"~"; position:absolute; right:-6%; top:-12%; font-size:.35em; font-weight:900; color:#e33; -webkit-text-stroke:0; text-shadow:none; }
+  .co{ position:absolute; font-size:calc(var(--sq) * .15); font-weight:800; z-index:3; pointer-events:none; opacity:.85; }
+  .co.f{ right:3px; bottom:1px; } .co.r{ left:3px; top:1px; }
+  .sq.light .co{ color:var(--sqD); } .sq.dark .co{ color:var(--sqL); }
+  .pocket{ display:flex; gap:4px; flex-wrap:wrap; align-items:center; margin-left:8px; }
+  .pocket button{ padding:0 8px; min-width:44px; height:38px; display:inline-flex; align-items:center; gap:3px; font-size:24px; line-height:1; background:rgba(255,255,255,.1); }
+  .pocket button b{ font-size:13px; } .pocket button.on{ outline:3px solid #6aa6ff; background:rgba(106,166,255,.3); }
+  .pocket button .pc{ font-size:26px; pointer-events:none; }
+  .pocket button:disabled{ opacity:.55; }
+  .pocket .none{ font-size:12px; color:var(--muted); font-weight:400; }
+  .promoRow{ display:flex; gap:10px; justify-content:center; } .promoRow button{ font-size:44px; padding:6px 14px; line-height:1; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>♞ <span>Crazyhouse</span></h1><div class="sub">Chess where every piece you capture goes into your hand — and you can drop it back onto the board instead of moving.</div></div>
+    <div class="grp">
+      <span class="seg" id="modeSeg" role="group" aria-label="Opponent"><button data-v="cpu">vs Computer</button><button data-v="two">2 Players</button></span>
+      <span class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span>
+      <span class="seg" id="sideSeg" role="group" aria-label="You play"><button data-v="0">White</button><button data-v="1">Black</button></span>
+      <button id="rulesBtn">Rules</button><button id="setBtn">⚙ Settings</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="strip" id="topStrip"></div>
+      <div class="bwrap"><div id="board" role="grid" aria-label="Chess board"></div>
+        <div class="over" id="over"><div class="card"><div class="ot" id="ot"></div><div class="os" id="os"></div><div class="row2" style="justify-content:center"><button class="primary" id="againBtn">Play again</button><button id="overReplay">⏪ Replay game</button></div></div></div></div>
+      <div class="strip" id="botStrip"></div>
+      <div class="actions"><button id="hintBtn">💡 Hint</button><button id="undoBtn" title="Take back your last move (Ctrl/Cmd+Z)">↩ Undo</button><button id="flipBtn">⇅ Flip</button><button id="resignBtn">🏳 Resign</button><button id="newBtn" class="primary">New game</button></div>
+    </div>
+    <div class="side">
+      <div><h3>Status</h3><div class="status" id="status"></div></div>
+      
+      <div class="replayBar" id="replayBar">
+        <div class="rtitle" id="replayTitle"></div>
+        <div class="row2"><button id="rFirst" title="Start">⏮</button><button id="rPrev" title="Back (←)">◀</button><button id="rAuto">▶ Play</button><button id="rNext" title="Forward (→)">▶|</button><button id="rLast" title="End">⏭</button></div>
+        <div class="row2"><button id="rContinue" class="primary">Play on from here</button><button id="rExit">Exit replay</button></div>
+      </div>
+      <div id="sidePanel"><h3>Moves <span class="faint">(click a move to jump while replaying)</span></h3><div class="hist" id="hist"></div></div>
+      <div class="savePanel">
+        <h3>Save &amp; load</h3>
+        <input type="text" id="saveName" maxlength="80" placeholder="Name this game (optional)" aria-label="Game name" />
+        <div class="row2"><button id="saveBtn" class="primary">💾 Save game</button><button id="copyBtn">📋 Copy notation</button><button id="replayCurBtn">⏪ Replay this game</button></div>
+        <div class="sstatus" id="saveStatus" role="status"></div>
+        <h3>Saved games <span class="faint" id="saveWhere"></span></h3>
+        <div id="saveList"></div>
+        <details><summary><h3 style="display:inline">Import notation</h3></summary>
+          <textarea id="gameIn" placeholder="Paste a saved game here" aria-label="Notation text"></textarea>
+          <div class="row2" style="margin-top:6px"><button id="gameReplay">▶ Replay</button><button id="gameSave">💾 Save</button></div>
+        </details>
+      </div>
+      
+    </div>
+
+
+  </div>
+</div>
+<div class="overlay" id="promoBox"><div class="box" role="dialog" aria-modal="true" aria-label="Promotion"><h2>Promote to…</h2><div class="promoRow" id="promoRow"></div></div></div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Crazyhouse rules</h2>
+  <p>Normal chess, with one big twist: when you capture a piece it goes into <b>your pocket</b> (shown beside your name). On your turn you may <b>drop</b> a piece from your pocket onto any empty square instead of moving.</p>
+  <ul><li>Select a pocket piece, then click an empty square. Pawns can't be dropped on the first or last rank (but they can promote normally afterwards, and a dropped pawn on its second rank can move two squares).</li>
+  <li>A piece that was a promoted pawn (marked ~) turns back into a pawn when captured.</li><li>Drops can block checks, so checkmate is rarer than in chess. A draw comes from stalemate, threefold repetition or 50 moves without a capture, pawn move or drop.</li></ul>
+  <button class="primary" id="rulesOk">Got it</button></div></div>
+<div class="overlay" id="setBox"><div class="box" role="dialog" aria-modal="true" aria-label="Settings"><h2>Settings</h2><div class="set">
+  <label>Show legal moves<input type="checkbox" id="legalChk" /></label><label>Show coordinates<input type="checkbox" id="coordChk" /></label><label>Always promote to a queen<input type="checkbox" id="aqChk" /></label></div>
+  <div class="grp"><button class="primary" id="setApply">Save</button><button id="setClose">Cancel</button></div></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const prefs = KIT.prefs("crazyhouse_prefs", { mode:"cpu", diff:"medium", side:0, legal:true, coords:true, autoq:false, flip:false });
+const LEVELS = { easy:"Easy", medium:"Medium", hard:"Hard" };
+
+// ---------- engine ----------
+// piece code: white 1..6 (P N B R Q K), black 9..14. board index = row*8+col, row 0 = rank 8.
+const GLY = ["", "♟", "♞", "♝", "♜", "♛", "♚"].map(g => g && g + "\uFE0E"), LET = "?PNBRQK";
+const VAL = [0, 100, 310, 330, 500, 900, 0];
+const KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]], KG = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const BD = [[-1,-1],[-1,1],[1,-1],[1,1]], RD = [[-1,0],[1,0],[0,-1],[0,1]];
+const sqName = i => "abcdefgh"[i & 7] + (8 - (i >> 3));
+function startState(){
+  const b = new Int8Array(64), back = [4, 2, 3, 5, 6, 3, 2, 4];
+  for(let c = 0; c < 8; c++){ b[c] = back[c] | 8; b[8 + c] = 1 | 8; b[48 + c] = 1; b[56 + c] = back[c]; }
+  return { b, prom:new Uint8Array(64), pk:[new Int8Array(7), new Int8Array(7)], turn:0, castle:15, ep:-1, half:0, full:1 };
+}
+function attacked(b, sq, by){   // is sq attacked by colour `by`?
+  const r = sq >> 3, c = sq & 7, hi = by << 3;
+  const pr = r + (by ? -1 : 1);  // black pawns attack downwards (towards higher rows): pawn sits on r-1
+  if(pr >= 0 && pr < 8){ if(c > 0 && b[pr * 8 + c - 1] === (1 | hi)) return true; if(c < 7 && b[pr * 8 + c + 1] === (1 | hi)) return true; }
+  for(const [dr, dc] of KN){ const rr = r + dr, cc = c + dc; if(rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === (2 | hi)) return true; }
+  for(const [dr, dc] of KG){ const rr = r + dr, cc = c + dc; if(rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === (6 | hi)) return true; }
+  for(const [dr, dc] of BD){ let rr = r + dr, cc = c + dc; while(rr >= 0 && rr < 8 && cc >= 0 && cc < 8){ const p = b[rr * 8 + cc]; if(p){ if(p === (3 | hi) || p === (5 | hi)) return true; break; } rr += dr; cc += dc; } }
+  for(const [dr, dc] of RD){ let rr = r + dr, cc = c + dc; while(rr >= 0 && rr < 8 && cc >= 0 && cc < 8){ const p = b[rr * 8 + cc]; if(p){ if(p === (4 | hi) || p === (5 | hi)) return true; break; } rr += dr; cc += dc; } }
+  return false;
+}
+function kingSq(b, col){ const k = 6 | (col << 3); for(let i = 0; i < 64; i++) if(b[i] === k) return i; return -1; }
+const inCheck = (st, col) => { const k = kingSq(st.b, col); return k >= 0 && attacked(st.b, k, 1 - col); };
+// move int: from | to<<6 | promo<<12 | droptype<<15
+function gen(st, capsOnly){
+  const out = [], us = st.turn, b = st.b, hi = us << 3;
+  for(let i = 0; i < 64; i++){
+    const p = b[i]; if(!p || (p >> 3) !== us) continue; const t = p & 7, r = i >> 3, c = i & 7;
+    if(t === 1){
+      const dr = us ? 1 : -1, r1 = r + dr, last = r1 === (us ? 7 : 0); if(r1 < 0 || r1 > 7) continue;
+      const addP = (to) => { if(last){ for(let pr = 5; pr >= 2; pr--) out.push(i | (to << 6) | (pr << 12)); } else out.push(i | (to << 6)); };
+      if(!b[r1 * 8 + c]){ if(!capsOnly || last) addP(r1 * 8 + c); if(!capsOnly && r === (us ? 1 : 6) && !b[(r1 + dr) * 8 + c]) out.push(i | (((r1 + dr) * 8 + c) << 6)); }
+      for(const dc of [-1, 1]){ const nc = c + dc; if(nc < 0 || nc > 7) continue; const q = r1 * 8 + nc, tp = b[q]; if(tp && (tp >> 3) !== us) addP(q); else if(!tp && q === st.ep) out.push(i | (q << 6)); }
+    } else if(t === 2 || t === 6){
+      for(const [dr, dc] of (t === 2 ? KN : KG)){ const rr = r + dr, cc = c + dc; if(rr < 0 || rr > 7 || cc < 0 || cc > 7) continue; const q = rr * 8 + cc, tp = b[q]; if(tp && (tp >> 3) === us) continue; if(capsOnly && !tp) continue; out.push(i | (q << 6)); }
+      if(t === 6 && !capsOnly){
+        const home = us ? 4 : 60; if(i === home){
+          const ks = us ? 4 : 1, qs = us ? 8 : 2;
+          if((st.castle & ks) && !b[home + 1] && !b[home + 2] && b[home + 3] === (4 | hi) && !attacked(b, home, 1 - us) && !attacked(b, home + 1, 1 - us)) out.push(i | ((home + 2) << 6));
+          if((st.castle & qs) && !b[home - 1] && !b[home - 2] && !b[home - 3] && b[home - 4] === (4 | hi) && !attacked(b, home, 1 - us) && !attacked(b, home - 1, 1 - us)) out.push(i | ((home - 2) << 6));
+        }
+      }
+    } else {
+      const dirs = t === 3 ? BD : t === 4 ? RD : BD.concat(RD);
+      for(const [dr, dc] of dirs){ let rr = r + dr, cc = c + dc; while(rr >= 0 && rr < 8 && cc >= 0 && cc < 8){ const q = rr * 8 + cc, tp = b[q]; if(tp){ if((tp >> 3) !== us) out.push(i | (q << 6)); break; } if(!capsOnly) out.push(i | (q << 6)); rr += dr; cc += dc; } }
+    }
+  }
+  if(!capsOnly){ const pk = st.pk[us];
+    for(let t = 1; t <= 5; t++){ if(!pk[t]) continue; for(let q = 0; q < 64; q++){ if(b[q]) continue; if(t === 1 && ((q >> 3) === 0 || (q >> 3) === 7)) continue; out.push((q << 6) | (t << 15)); } } }
+  return out;
+}
+const CORN = { 63:1, 56:2, 7:4, 0:8 };
+function make(st, m){
+  const us = st.turn, n = { b:st.b.slice(), prom:st.prom.slice(), pk:[st.pk[0].slice(), st.pk[1].slice()], turn:1 - us, castle:st.castle, ep:-1, half:st.half + 1, full:st.full + (us ? 1 : 0) };
+  const d = (m >> 15) & 7, to = (m >> 6) & 63;
+  if(d){ n.b[to] = d | (us << 3); n.pk[us][d]--; n.half = 0; return n; }
+  const from = m & 63, pr = (m >> 12) & 7, p = st.b[from], t = p & 7; let cap = st.b[to], gain = 0;
+  if(t === 1 && !cap && (from & 7) !== (to & 7)){ const cq = (from >> 3) * 8 + (to & 7); cap = st.b[cq]; n.b[cq] = 0; n.prom[cq] = 0; gain = 1; }
+  else if(cap) gain = st.prom[to] ? 1 : (cap & 7);
+  if(cap){ n.pk[us][gain]++; n.half = 0; }
+  n.b[to] = pr ? (pr | (us << 3)) : p; n.prom[to] = pr ? 1 : st.prom[from]; n.b[from] = 0; n.prom[from] = 0;
+  if(t === 1){ n.half = 0; if(Math.abs(to - from) === 16) n.ep = (from + to) >> 1; }
+  if(t === 6){ n.castle &= us ? ~12 : ~3; if(Math.abs((to & 7) - (from & 7)) === 2){ const rf = to > from ? from + 3 : from - 4, rt = to > from ? from + 1 : from - 1; n.b[rt] = n.b[rf]; n.b[rf] = 0; } }
+  if(CORN[from]) n.castle &= ~CORN[from]; if(CORN[to]) n.castle &= ~CORN[to];
+  return n;
+}
+function legal(st){
+  const out = [], us = st.turn; for(const m of gen(st, false)){ const n = make(st, m); const k = kingSq(n.b, us); if(k >= 0 && !attacked(n.b, k, 1 - us)) out.push(m); } return out;
+}
+const dropOf = m => (m >> 15) & 7, fromOf = m => m & 63, toOf = m => (m >> 6) & 63, promoOf = m => (m >> 12) & 7;
+const keyOf = st => st.turn + "|" + st.castle + "|" + Array.prototype.join.call(st.b, "") + "|" + Array.prototype.join.call(st.prom, "") + "|" + st.pk[0].join("") + st.pk[1].join("");
+// SAN
+function sanBase(st, m, legals){
+  const d = dropOf(m), to = toOf(m); if(d) return LET[d] + "@" + sqName(to);
+  const from = fromOf(m), p = st.b[from], t = p & 7, capt = st.b[to] || (t === 1 && (from & 7) !== (to & 7));
+  if(t === 6 && Math.abs((to & 7) - (from & 7)) === 2) return to > from ? "O-O" : "O-O-O";
+  let s = "";
+  if(t === 1){ if(capt) s += "abcdefgh"[from & 7]; }
+  else { s += LET[t]; const o = legals.filter(x => x !== m && !dropOf(x) && toOf(x) === to && (st.b[fromOf(x)] & 7) === t);
+    if(o.length){ const sf = o.some(x => (fromOf(x) & 7) === (from & 7)), sr = o.some(x => (fromOf(x) >> 3) === (from >> 3)); if(!sf) s += "abcdefgh"[from & 7]; else if(!sr) s += 8 - (from >> 3); else s += sqName(from); } }
+  if(capt) s += "x"; s += sqName(to); const pr = promoOf(m); if(pr) s += "=" + LET[pr]; return s;
+}
+function sanOf(st, m, legals){
+  const base = sanBase(st, m, legals), n = make(st, m); let suf = "";
+  if(inCheck(n, n.turn)) suf = legal(n).length ? "+" : "#"; return base + suf;
+}
+function findSan(st, tok){
+  const want = tok.replace(/[+#!?]/g, "").replace(/0/g, "O").replace(/^([a-h])x?([a-h][1-8])$/, (x) => x), ls = legal(st);
+  for(const m of ls){ if(sanBase(st, m, ls) === want) return m; }
+  const w2 = want.replace(/^P@/, "P@"); for(const m of ls){ if(sanBase(st, m, ls) === w2 || sanBase(st, m, ls).replace("=", "") === want.replace("=", "")) return m; }
+  return -1;
+}
+
+// ---------- search ----------
+const CEN = i => { const r = i >> 3, c = i & 7; return 3.5 - Math.max(Math.abs(r - 3.5), Math.abs(c - 3.5)); };
+function evalSt(st){
+  let s = 0; const b = st.b;
+  for(let i = 0; i < 64; i++){ const p = b[i]; if(!p) continue; const t = p & 7, col = p >> 3, r = i >> 3; let v = VAL[t];
+    if(t === 1){ const adv = col ? r - 1 : 6 - r; v += adv * 5 + CEN(i) * 3; } else if(t === 2 || t === 3) v += CEN(i) * 9; else if(t === 5) v += CEN(i) * 2; else if(t === 4) v += 0;
+    if(t === 6){ // king shield and exposure
+      let sh = 0, rr = i >> 3, cc = i & 7; for(let dr = -1; dr <= 1; dr++) for(let dc = -1; dc <= 1; dc++){ const r2 = rr + dr, c2 = cc + dc; if((dr || dc) && r2 >= 0 && r2 < 8 && c2 >= 0 && c2 < 8){ const q = b[r2 * 8 + c2]; if(q && (q >> 3) === col) sh++; } }
+      const pk = st.pk[1 - col]; let inHand = 0; for(let k = 1; k <= 5; k++) inHand += pk[k] * (k === 1 ? 0.5 : 1);
+      v += sh * 10 - inHand * Math.max(0, 4 - sh) * 14; if(col ? rr < 2 : rr > 5) v += 15;
+    }
+    s += col ? -v : v; }
+  for(let t = 1; t <= 5; t++){ s += (st.pk[0][t] - st.pk[1][t]) * VAL[t] * 0.92; }
+  return s;
+}
+let nodes = 0, deadline = 0, aborted = false;
+const MATE = 30000;
+function order(st, ms, ply, killer){
+  const b = st.b, sc = ms.map(m => { const d = dropOf(m), to = toOf(m); let s = 0;
+    if(d){ s = 120 + VAL[d] / 10; if(attacked(b, to, 1 - st.turn) === false) s += 0; }
+    else { const from = fromOf(m), p = b[from], cap = b[to] || ((p & 7) === 1 && (from & 7) !== (to & 7) ? 1 : 0); if(cap) s = 10000 + VAL[cap & 7] * 10 - VAL[p & 7]; if(promoOf(m)) s += 9000 + VAL[promoOf(m)]; if(m === killer) s += 5000; }
+    return s; });
+  const idx = ms.map((_, i) => i).sort((x, y) => sc[y] - sc[x]); return idx.map(i => ms[i]);
+}
+function qsearch(st, alpha, beta, qd){
+  const stand = (st.turn ? -1 : 1) * evalSt(st); if(qd <= 0) return stand; if(stand >= beta) return stand; if(stand > alpha) alpha = stand;
+  if((++nodes & 1023) === 0 && performance.now() > deadline) aborted = true; if(aborted) return 0;
+  const us = st.turn, ms = order(st, gen(st, true), 0, 0);
+  for(const m of ms){ const n = make(st, m), k = kingSq(n.b, us); if(k < 0 || attacked(n.b, k, 1 - us)) continue; const s = -qsearch(n, -beta, -alpha, qd - 1); if(aborted) return 0; if(s >= beta) return s; if(s > alpha) alpha = s; }
+  return alpha;
+}
+const killers = [];
+function search(st, depth, alpha, beta, ply){
+  if((++nodes & 1023) === 0 && performance.now() > deadline) aborted = true; if(aborted) return 0;
+  const us = st.turn, chk = inCheck(st, us);
+  if(depth <= 0 && !chk) return qsearch(st, alpha, beta, 4);
+  if(st.half >= 100) return 0;
+  let ms = gen(st, false); if(depth <= 1 && !chk) ms = ms.filter(m => !dropOf(m) || st.b[toOf(m)] === 0 && false);
+  ms = order(st, ms, ply, killers[ply] || 0);
+  let best = -1e9, any = false;
+  for(const m of ms){ const n = make(st, m), k = kingSq(n.b, us); if(k < 0 || attacked(n.b, k, 1 - us)) continue; any = true;
+    const s = -search(n, depth - 1 + (inCheck(n, n.turn) && depth < 3 ? 1 : 0), -beta, -alpha, ply + 1); if(aborted) return 0;
+    if(s > best) best = s; if(s > alpha) alpha = s; if(alpha >= beta){ if(!dropOf(m)) killers[ply] = m; break; } }
+  if(!any) return chk ? -MATE + ply : 0; return best;
+}
+function chooseMove(st, level, repeats){
+  const ls = legal(st); if(!ls.length) return -1; if(ls.length === 1) return ls[0];
+  const us = st.turn;
+  if(level === "easy"){
+    const sc = ls.map(m => { const n = make(st, m); let s = -((n.turn ? -1 : 1) * evalSt(n)) * 0 + (us ? -1 : 1) * 0; const e = (us ? -1 : 1) * evalSt(n); return [m, e + Math.random() * 260]; });
+    sc.sort((a, b) => b[1] - a[1]); return sc[0][0];
+  }
+  const cfg = level === "medium" ? { depth:3, ms:900 } : level === "hint" ? { depth:4, ms:1100 } : { depth:6, ms:3200 };
+  nodes = 0; aborted = false; killers.length = 0; deadline = performance.now() + cfg.ms; let best = ls[0], bestS = -1e9;
+  for(let d = 1; d <= cfg.depth; d++){
+    let bs = -1e9, bm = best; const ord = [best, ...order(st, ls.filter(x => x !== best), 0, 0)], alpha = -1e9;
+    for(const m of ord){ const n = make(st, m); let s = -search(n, d - 1, -1e9, -Math.max(bs, alpha), 1); if(aborted) break;
+      if(repeats && repeats(n) >= 2) s -= 60;  // avoid walking into threefold when ahead
+      if(s > bs){ bs = s; bm = m; } }
+    if(aborted) break; best = bm; bestS = bs; if(bs > MATE - 50) break;
+  }
+  return best;
+}
+
+// ---------- game ----------
+let game, busy = false, aiToken = 0, hint = null, hintsUsed = 0, takebacks = 0, replay = null, sel = -1, pocketSel = 0, targets = [], flipManual = false, pendingPromo = null;
+function newGame(){ return { states:[startState()], mvs:[], sans:[], keys:[], over:false, result:"", winner:-1, resigned:-1 }; }
+const cur = () => game.states[game.states.length - 1];
+const humanCol = () => prefs.mode === "cpu" ? Number(prefs.side) : -1;
+const isHumanTurn = () => !game.over && !busy && !replay && (prefs.mode === "two" || cur().turn === humanCol());
+const flipped = () => (prefs.mode === "cpu" ? Number(prefs.side) === 1 : false) !== !!prefs.flip;
+const NAME = ["White", "Black"];
+const repCount = st => { const k = keyOf(st); return game.keys.filter(x => x === k).length; };
+function addMove(g, m){
+  const st = g.states[g.states.length - 1], ls = legal(st); g.sans.push(sanOf(st, m, ls)); g.mvs.push(m); const n = make(st, m); g.states.push(n); g.keys.push(keyOf(n));
+  const nl = legal(n);
+  if(!nl.length){ g.over = true; if(inCheck(n, n.turn)){ g.winner = st.turn; g.result = `Checkmate! ${NAME[st.turn]} wins.`; g.reason = "mate"; } else { g.winner = -1; g.result = "Stalemate: a draw."; g.reason = "stalemate"; } }
+  else if(n.half >= 100){ g.over = true; g.winner = -1; g.result = "Draw by the 50-move rule."; g.reason = "50"; }
+  else if(g.keys.filter(x => x === g.keys[g.keys.length - 1]).length >= 3){ g.over = true; g.winner = -1; g.result = "Draw by threefold repetition."; g.reason = "rep"; }
+}
+function render(){
+  const g = replay ? replay.game : game, idx = replay ? replay.idx : g.states.length - 1, st = g.states[idx], fl = flipped(), board = $("board"); board.innerHTML = "";
+  const human = !replay && isHumanTurn(), legals = human ? legal(st) : [], tgt = new Set(targets);
+  const lastM = idx > 0 ? g.mvs[idx - 1] : -1, last = lastM >= 0 ? [dropOf(lastM) ? -1 : fromOf(lastM), toOf(lastM)] : [-1, -1];
+  const chkSq = inCheck(st, st.turn) ? kingSq(st.b, st.turn) : -1;
+  for(let vi = 0; vi < 64; vi++){
+    const i = fl ? 63 - vi : vi, r = i >> 3, c = i & 7, p = st.b[i], el = document.createElement("div");
+    el.className = "sq " + ((r + c) % 2 === 0 ? "light" : "dark"); el.dataset.sq = i;
+    if(i === last[0] || i === last[1]) el.classList.add("last"); if(i === chkSq) el.classList.add("check"); if(i === sel) el.classList.add("sel");
+    if(!replay && hint){ if(i === hint.from && hint.from >= 0) el.classList.add("hintF"); if(i === hint.to) el.classList.add("hintT"); }
+    if(human && tgt.has(i)) el.classList.add("legal", p ? "capture" : "x"); if(human && p && (p >> 3) === st.turn) el.classList.add("mine");
+    if(!prefs.legal) el.classList.remove("legal");
+    if(p){ const s = document.createElement("span"); s.className = "pc " + (p >> 3 ? "b" : "w"); s.textContent = GLY[p & 7]; el.appendChild(s); if(st.prom[i]) el.classList.add("prom"); }
+    if(prefs.coords){ if(vi >= 56){ const k = document.createElement("span"); k.className = "co f"; k.textContent = "abcdefgh"[c]; el.appendChild(k); } if((vi & 7) === 0){ const k = document.createElement("span"); k.className = "co r"; k.textContent = 8 - r; el.appendChild(k); } }
+    board.appendChild(el);
+  }
+  const cpu = prefs.mode === "cpu" && !replay, hc = humanCol();
+  const label = col => cpu ? (col === hc ? "You" : "Computer") : NAME[col];
+  const strip = (col, id) => { const el = $(id); el.className = "strip" + (!replay && !g.over && st.turn === col ? " active" : "");
+    let ph = `<span class="pc ${col ? "b" : "w"}" style="font-size:22px;position:static">${GLY[6]}</span><span>${label(col)} <i>(${NAME[col]})</i></span><span class="pocket" data-col="${col}">`; let any = false;
+    for(let t = 5; t >= 1; t--){ const n = st.pk[col][t]; if(!n) continue; any = true; const can = human && col === st.turn; ph += `<button data-t="${t}" class="${pocketSel === t && col === st.turn && human ? "on" : ""}" ${can ? "" : "disabled"} aria-label="${LET[t]} in pocket"><span class="pc ${col ? "b" : "w"}">${GLY[t]}</span><b>${n}</b></button>`; }
+    if(!any) ph += `<span class="none">empty pocket</span>`; el.innerHTML = ph + `</span>`; };
+  const bottom = fl ? 1 : 0; strip(1 - bottom, "topStrip"); strip(bottom, "botStrip");
+  KIT.renderHist(g.sans.map((s, i) => (i % 2 === 0 ? "" : "") + s), replay ? replay.idx : null);
+  $("hintBtn").disabled = !!replay || !isHumanTurn(); $("undoBtn").disabled = !!replay || !game.mvs.length; $("resignBtn").disabled = !!replay || game.over;
+  $("replayBar").classList.toggle("on", !!replay); document.body.classList.toggle("replaying", !!replay);
+  segs.forEach(x => x.sync()); $("diffSeg").style.display = $("sideSeg").style.display = prefs.mode === "cpu" ? "" : "none";
+  if(!replay && !busy) KIT.status(game.over ? game.result : `${NAME[st.turn]}${cpu ? (st.turn === hc ? " (you)" : " (computer)") : ""} to move${inCheck(st, st.turn) ? " — check!" : ""}.`);
+}
+function clearSel(){ sel = -1; pocketSel = 0; targets = []; }
+function start(){ aiToken++; busy = false; replay = null; hint = null; hintsUsed = 0; takebacks = 0; clearSel(); game = newGame(); game.keys.push(keyOf(game.states[0])); $("over").classList.remove("show"); $("saveName").value = ""; render(); maybeBot(); }
+function afterMove(){
+  hint = null; clearSel(); if(game.over) finish(); else { render(); maybeBot(); } }
+function doMove(m){
+  const st = cur(), capt = !dropOf(m) && (st.b[toOf(m)] || ((st.b[fromOf(m)] & 7) === 1 && (fromOf(m) & 7) !== (toOf(m) & 7)));
+  addMove(game, m); FX.sound(capt ? "click" : "click"); afterMove();
+}
+function maybeBot(){
+  if(replay || game.over || prefs.mode !== "cpu" || cur().turn === humanCol()) return;
+  busy = true; const tok = ++aiToken; render(); KIT.status("Computer is thinking…", true);
+  setTimeout(() => { if(tok !== aiToken) return; const m = chooseMove(cur(), prefs.diff, st => game.keys.filter(x => x === keyOf(st)).length); if(tok !== aiToken) return; busy = false; if(m >= 0) doMove(m); }, 300);
+}
+function finish(){
+  const human = humanCol(), draw = game.winner < 0 && game.resigned < 0, winner = game.resigned >= 0 ? 1 - game.resigned : game.winner, youWon = human >= 0 && winner === human;
+  if(game.resigned >= 0) game.result = `${NAME[game.resigned]} resigned. ${NAME[winner]} wins.`; game.over = true;
+  $("ot").textContent = draw ? "Draw" : human >= 0 ? (youWon ? "You win!" : "You lose") : NAME[winner] + " wins"; $("os").textContent = game.result; $("over").classList.add("show");
+  if(draw) setTimeout(() => FX.sound("push"), 150); else if(human < 0 || youWon) setTimeout(() => { FX.sound("bigwin"); FX.confetti({ count:150 }); }, 150); else setTimeout(() => FX.sound("lose"), 150);
+  if(youWon) rgReport("crazyhouse", LEVELS[prefs.diff], "Fewest moves to win", Math.ceil(game.mvs.length / 2), { unit:"moves", better:"low", detail:`vs the computer, as ${NAME[human]}`,
+    info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Game"], ["You played", NAME[human]], ["Result"], ["Won by", game.resigned >= 0 ? "resignation" : "checkmate"], ["Your moves", String(Math.ceil(game.mvs.length / 2))], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
+  render();
+}
+function hintNow(){ if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; clearSel(); render(); KIT.status("Looking for a good move…", true);
+  setTimeout(() => { if(tok !== aiToken) return; const m = chooseMove(cur(), "hint"); busy = false; hint = { from:dropOf(m) ? -1 : fromOf(m), to:toOf(m) }; render(); const ls = legal(cur()); KIT.status(`Hint: try <b>${sanBase(cur(), m, ls)}</b>.`); }, 40); }
+async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : cur().turn; game.winner = 1 - game.resigned; finish(); }
+function undo(){
+  if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++;
+  const pop = () => { game.states.pop(); game.mvs.pop(); game.sans.pop(); game.keys.pop(); };
+  pop(); if(prefs.mode === "cpu"){ while(game.mvs.length && cur().turn !== humanCol()) pop(); }
+  game.over = false; game.result = ""; game.winner = -1; game.resigned = -1; hint = null; clearSel(); $("over").classList.remove("show"); FX.sound("click"); render(); maybeBot();
+}
+// input
+function onSquare(i){
+  if(!isHumanTurn()) return; const st = cur(), p = st.b[i], ls = legal(st);
+  if(pocketSel){ const m = ls.find(x => dropOf(x) === pocketSel && toOf(x) === i); if(m !== undefined){ doMove(m); return; } if(p && (p >> 3) === st.turn){ pocketSel = 0; } else { pocketSel = 0; targets = []; render(); return; } }
+  if(sel >= 0 && targets.includes(i)){
+    const ms = ls.filter(x => !dropOf(x) && fromOf(x) === sel && toOf(x) === i);
+    if(ms.length > 1){ if(prefs.autoq){ doMove(ms.find(x => promoOf(x) === 5)); return; } askPromo(ms); return; } if(ms.length){ doMove(ms[0]); return; } }
+  if(p && (p >> 3) === st.turn && i !== sel){ sel = i; pocketSel = 0; targets = ls.filter(x => !dropOf(x) && fromOf(x) === i).map(toOf); render(); return; }
+  clearSel(); render();
+}
+function askPromo(ms){ pendingPromo = ms; const row = $("promoRow"); row.innerHTML = ""; const col = cur().turn;
+  for(const pr of [5, 4, 3, 2]){ const b = document.createElement("button"); b.innerHTML = `<span class="pc ${col ? "b" : "w"}" style="position:static;font-size:44px">${GLY[pr]}</span>`; b.setAttribute("aria-label", LET[pr]); b.addEventListener("click", () => { box("promoBox").close(); const m = pendingPromo.find(x => promoOf(x) === pr); pendingPromo = null; doMove(m); }); row.appendChild(b); }
+  KIT.box("promoBox").open(); }
+const box = id => KIT.box(id);
+function onPocket(t){ if(!isHumanTurn()) return; const st = cur(); if(!st.pk[st.turn][t]) return; if(pocketSel === t){ clearSel(); render(); return; } sel = -1; pocketSel = t; targets = legal(st).filter(x => dropOf(x) === t).map(toOf); render(); }
+
+// ---------- PGN, replay, saves ----------
+function toText(g, name){
+  const hc = humanCol(), pw = hc === 0 ? "You" : hc === 1 ? "Computer (" + LEVELS[prefs.diff] + ")" : "White", pb = hc === 1 ? "You" : hc === 0 ? "Computer (" + LEVELS[prefs.diff] + ")" : "Black";
+  const res = g.over ? (g.winner === 0 ? "1-0" : g.winner === 1 ? "0-1" : "1/2-1/2") : "*";
+  let mt = ""; g.sans.forEach((s, i) => { if(i % 2 === 0) mt += (i / 2 + 1) + ". "; mt += s + " "; });
+  return `[Event "Crazyhouse game"]\n[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, ".")}"]\n` + (name ? `[Name "${name.replace(/"/g, "'")}"]\n` : "") + `[White "${pw}"]\n[Black "${pb}"]\n[Variant "Crazyhouse"]\n[Result "${res}"]\n\n${mt}${res}\n`;
+}
+function parseText(text){
+  const out = { sans:[], result:"*", name:"", error:"" }; let mt = "";
+  for(const line of String(text || "").split(/\r?\n/)){ const m = /^\s*\[(\w+)\s+"(.*)"\]\s*$/.exec(line); if(m){ const k = m[1].toLowerCase(); if(k === "name") out.name = m[2]; else if(k === "result") out.result = m[2]; else if(k === "fen") out.error = "Games from custom start positions aren't supported."; continue; } mt += line + " "; }
+  mt = mt.replace(/\{[^}]*\}/g, " ").replace(/\([^)]*\)/g, " ").replace(/\$\d+/g, " ").replace(/\d+\.(\.\.)?/g, " ");
+  for(const t of mt.split(/\s+/)){ if(!t) continue; if(/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t)){ if(out.result === "*") out.result = t; continue; } out.sans.push(t); }
+  if(!out.error && !out.sans.length) out.error = "No moves found in that text."; return out;
+}
+function buildGame(rec){
+  const g = newGame(); g.keys.push(keyOf(g.states[0]));
+  for(let i = 0; i < rec.sans.length; i++){ if(g.over) return { error:`Moves continue after the game ended (move ${i + 1}).` }; const m = findSan(g.states[g.states.length - 1], rec.sans[i]); if(m < 0) return { error:`Move ${i + 1} (“${rec.sans[i]}”) isn't legal.` }; addMove(g, m); }
+  return { game:g };
+}
+function startReplay(rec, name){
+  const r = buildGame(rec); if(r.error) return r.error; aiToken++; busy = false; hint = null; clearSel(); $("over").classList.remove("show");
+  replay = { game:r.game, idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return "";
+}
+function showPly(i){ if(!replay) return; replay.idx = Math.max(0, Math.min(replay.game.mvs.length, i)); render(); KIT.status(`Move ${replay.idx} of ${replay.game.mvs.length}`); }
+function exitReplay(){ replay = null; render(); maybeBot(); }
+function continueReplay(){
+  if(!replay) return; const k = replay.idx, g = replay.game; game = newGame(); game.keys.push(keyOf(game.states[0]));
+  for(let i = 0; i < k; i++) addMove(game, g.mvs[i]); replay = null; hint = null; clearSel(); if(game.over) finish(); else { render(); maybeBot(); }
+}
+KIT.replayBar({ count:() => replay ? replay.game.mvs.length : 0, idx:() => replay ? replay.idx : 0, show:showPly, exit:exitReplay, cont:continueReplay, active:() => !!replay });
+KIT.saves({ id:"crazyhouse", localKey:"crazyhouse_saves", parse:parseText, replay:startReplay, validate:rec => buildGame(rec).error || "", describe:rec => `${rec.sans.length} plies · ${rec.result === "*" ? "unfinished" : rec.result}`,
+  isReplay:() => !!replay, hasMoves:() => game.mvs.length > 0, defaultName:() => `${KIT.dateStr()} · ${Math.ceil(game.mvs.length / 2)} moves`, liveText:name => toText(game, name) });
+
+// ---------- wiring ----------
+async function change(k, v){ if(prefs[k] === v) return; if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = v; if(k === "side") prefs.flip = false; prefs.save(); start(); }
+const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, v => change("side", Number(v)))];
+$("board").addEventListener("click", e => { const el = e.target.closest(".sq"); if(el) onSquare(Number(el.dataset.sq)); });
+for(const id of ["topStrip", "botStrip"]) $(id).addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if(b) onPocket(Number(b.dataset.t)); });
+$("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
+$("flipBtn").addEventListener("click", () => { prefs.flip = !prefs.flip; prefs.save(); render(); });
+$("newBtn").addEventListener("click", async () => { if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; start(); });
+$("againBtn").addEventListener("click", start);
+$("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(game, null)), "This game"); if(err) KIT.status(err); });
+const rules = KIT.box("rulesBox"), set = KIT.box("setBox");
+$("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close);
+$("setBtn").addEventListener("click", () => { $("legalChk").checked = prefs.legal; $("coordChk").checked = prefs.coords; $("aqChk").checked = prefs.autoq; set.open(); }); $("setClose").addEventListener("click", set.close);
+$("setApply").addEventListener("click", () => { prefs.legal = $("legalChk").checked; prefs.coords = $("coordChk").checked; prefs.autoq = $("aqChk").checked; prefs.save(); set.close(); render(); });
+KIT.wireOverlays(["rulesBox", "setBox", "promoBox"]);
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
+const bw = $("board"); const fit = () => bw.style.setProperty("--sq", (bw.clientWidth / 8) + "px"); window.addEventListener("resize", fit);
+start(); fit();
+window.__cz = { get game(){ return game; }, prefs, legal, gen, make, startState, attacked, sanOf, findSan, parseText, toText, buildGame, chooseMove, addMove, newGame, doMove, onSquare, onPocket, keyOf, evalSt, inCheck, get replay(){ return replay; }, startReplay, get busy(){ return busy; }, cur };
+})();
+</script>
+</body>
+</html>

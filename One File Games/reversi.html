@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Reversi</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  :root{ --bgA:#1a3b34; --bgB:#0f2420; --felt1:#1f8a55; --felt2:#146b40; --gridc:#0b3d24; }
+  .board{ display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr); aspect-ratio:1; width:100%; background:linear-gradient(145deg,var(--felt1),var(--felt2));
+    border:4px solid #3a2812; border-radius:10px; box-shadow:0 14px 40px rgba(0,0,0,.55), 0 0 0 5px #5a3d16; user-select:none; -webkit-user-select:none; }
+  .cell{ position:relative; border:1px solid var(--gridc); display:grid; place-items:center; cursor:default; }
+  .cell.legal{ cursor:pointer; } .cell.legal:hover{ background:rgba(255,255,255,.1); }
+  .cell.legal::after{ content:""; width:24%; height:24%; border-radius:50%; background:rgba(0,0,0,.28); }
+  .cell.hint::before{ content:""; position:absolute; inset:12%; border-radius:50%; border:4px solid #2a78ff; background:rgba(70,140,255,.3); animation:pulse 1s ease-in-out infinite; }
+  .disc{ width:82%; height:82%; border-radius:50%; position:relative; transform-style:preserve-3d; transition:transform .45s ease; box-shadow:0 3px 6px rgba(0,0,0,.5); }
+  .disc.b{ background:radial-gradient(circle at 35% 30%, #6a6a6a, #111 70%); } .disc.w{ background:radial-gradient(circle at 35% 30%, #fff, #cfcfcf 80%); }
+  .disc.flip{ animation:flip .5s ease; }
+  @keyframes flip{ 0%{ transform:rotateY(180deg) scale(.8); } 100%{ transform:rotateY(0) scale(1); } }
+  .cell.last .disc::after{ content:""; position:absolute; left:50%; top:50%; width:22%; height:22%; transform:translate(-50%,-50%); border-radius:50%; background:#e11; }
+  .coord{ position:absolute; font-size:10px; font-weight:700; color:rgba(255,255,255,.55); pointer-events:none; }
+  .coord.c{ left:3px; bottom:1px; } .coord.r{ right:3px; top:1px; }
+  .cnt{ display:inline-block; width:18px; height:18px; border-radius:50%; border:1px solid rgba(0,0,0,.5); }
+  .cnt.b{ background:radial-gradient(circle at 35% 30%, #6a6a6a, #111 70%); } .cnt.w{ background:radial-gradient(circle at 35% 30%, #fff, #cfcfcf 80%); }
+  .big{ font-size:20px; font-variant-numeric:tabular-nums; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>⚫ <span>Reversi</span></h1><div class="sub">Outflank your opponent's discs to flip them. Most discs when the board fills up wins.</div></div>
+    <div class="grp">
+      <span class="seg" id="modeSeg" role="group" aria-label="Opponent"><button data-v="cpu">vs Computer</button><button data-v="two">2 Players</button></span>
+      <span class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span>
+      <span class="seg" id="sideSeg" role="group" aria-label="You play"><button data-v="1">Black (first)</button><button data-v="2">White</button></span>
+      <button id="rulesBtn">Rules</button><button id="setBtn">⚙ Settings</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="strip" id="topStrip"></div>
+      <div class="bwrap"><div class="board" id="board"></div>
+        <div class="over" id="over"><div class="card"><div class="ot" id="ot"></div><div class="os" id="os"></div><div class="row2" style="justify-content:center"><button class="primary" id="againBtn">Play again</button><button id="overReplay">⏪ Replay game</button></div></div></div></div>
+      <div class="strip" id="botStrip"></div>
+      <div class="actions"><button id="hintBtn">💡 Hint</button><button id="undoBtn" title="Take back your last move (Ctrl/Cmd+Z)">↩ Undo</button><button id="resignBtn">🏳 Resign</button><button id="newBtn" class="primary">New game</button></div>
+    </div>
+    <div class="side">
+      <div><h3>Status</h3><div class="status" id="status"></div></div>
+      
+      <div class="replayBar" id="replayBar">
+        <div class="rtitle" id="replayTitle"></div>
+        <div class="row2"><button id="rFirst" title="Start">⏮</button><button id="rPrev" title="Back (←)">◀</button><button id="rAuto">▶ Play</button><button id="rNext" title="Forward (→)">▶|</button><button id="rLast" title="End">⏭</button></div>
+        <div class="row2"><button id="rContinue" class="primary">Play on from here</button><button id="rExit">Exit replay</button></div>
+      </div>
+      <div id="sidePanel"><h3>Moves <span class="faint">(columns a–h, rows 1–8)</span></h3><div class="hist" id="hist"></div></div>
+      <div class="savePanel">
+        <h3>Save &amp; load</h3>
+        <input type="text" id="saveName" maxlength="80" placeholder="Name this game (optional)" aria-label="Game name" />
+        <div class="row2"><button id="saveBtn" class="primary">💾 Save game</button><button id="copyBtn">📋 Copy notation</button><button id="replayCurBtn">⏪ Replay this game</button></div>
+        <div class="sstatus" id="saveStatus" role="status"></div>
+        <h3>Saved games <span class="faint" id="saveWhere"></span></h3>
+        <div id="saveList"></div>
+        <details><summary><h3 style="display:inline">Import notation</h3></summary>
+          <textarea id="gameIn" placeholder="Paste a saved game here" aria-label="Notation text"></textarea>
+          <div class="row2" style="margin-top:6px"><button id="gameReplay">▶ Replay</button><button id="gameSave">💾 Save</button></div>
+        </details>
+      </div>
+      
+    </div>
+
+
+  </div>
+</div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Reversi rules</h2>
+  <p>Black and White take turns placing a disc. A move must <b>outflank</b> at least one enemy disc: a straight line (any direction) of enemy discs with one of your own discs at the far end. Every outflanked disc flips to your colour.</p>
+  <ul><li>If you have no legal move you pass; if neither player can move, the game ends.</li><li>The player with more discs wins. Corners can never be flipped, so they are very valuable.</li></ul>
+  <button class="primary" id="rulesOk">Got it</button></div></div>
+<div class="overlay" id="setBox"><div class="box" role="dialog" aria-modal="true" aria-label="Settings"><h2>Settings</h2><div class="set">
+  <label>Show legal moves<input type="checkbox" id="legalChk" /></label><label>Show coordinates<input type="checkbox" id="coordChk" /></label></div>
+  <div class="grp"><button class="primary" id="setApply">Save</button><button id="setClose">Cancel</button></div></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const prefs = KIT.prefs("reversi_prefs", { mode:"cpu", diff:"medium", side:1, legal:true, coords:true });
+
+// ---------- engine ----------
+const DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const NB = Array.from({ length:64 }, (_, i) => DIRS.map(([dr, dc]) => { const r = (i >> 3) + dr, c = (i & 7) + dc; return r < 0 || r > 7 || c < 0 || c > 7 ? null : [dr * 8 + dc, r, c]; }));
+function flipsOf(b, p, col){
+  if(b[p]) return null; const opp = 3 - col, out = [], r0 = p >> 3, c0 = p & 7;
+  for(const [dr, dc] of DIRS){
+    let r = r0 + dr, c = c0 + dc, n = 0;
+    while(r >= 0 && r < 8 && c >= 0 && c < 8 && b[r * 8 + c] === opp){ r += dr; c += dc; n++; }
+    if(n && r >= 0 && r < 8 && c >= 0 && c < 8 && b[r * 8 + c] === col){ let rr = r0 + dr, cc = c0 + dc; for(let k = 0; k < n; k++){ out.push(rr * 8 + cc); rr += dr; cc += dc; } }
+  }
+  return out.length ? out : null;
+}
+function moves(b, col){ const out = []; for(let p = 0; p < 64; p++) if(!b[p] && flipsOf(b, p, col)) out.push(p); return out; }
+function place(b, p, col){ const f = flipsOf(b, p, col); b[p] = col; for(const q of f) b[q] = col; return f; }
+const count = (b, col) => { let n = 0; for(let i = 0; i < 64; i++) if(b[i] === col) n++; return n; };
+const W = [ 120,-20, 20,  5,  5, 20,-20,120, -20,-40, -5, -5, -5, -5,-40,-20, 20, -5, 15,  3,  3, 15, -5, 20, 5, -5,  3,  3,  3,  3, -5,  5,
+  5, -5,  3,  3,  3,  3, -5,  5, 20, -5, 15,  3,  3, 15, -5, 20, -20,-40, -5, -5, -5, -5,-40,-20, 120,-20, 20,  5,  5, 20,-20,120 ];
+function evalB(b, col){   // from col's point of view
+  const opp = 3 - col; let s = 0, mine = 0, theirs = 0, fm = 0, ft = 0;
+  for(let i = 0; i < 64; i++){ const v = b[i]; if(!v) continue; const w = W[i];
+    // weaken the square weights for X/C squares once the adjacent corner is taken
+    let ww = w; if((w === -40 || w === -20)){ const corner = i < 8 ? (i < 4 ? 0 : 7) : (i >= 56 ? (i < 60 ? 56 : 63) : -1); if(i === 9) ww = b[0] ? 10 : w; else if(i === 14) ww = b[7] ? 10 : w; else if(i === 49) ww = b[56] ? 10 : w; else if(i === 54) ww = b[63] ? 10 : w; }
+    if(v === col){ s += ww; mine++; } else { s -= ww; theirs++; }
+    let front = false; for(const nb of NB[i]) if(nb && !b[i + nb[0]]){ front = true; break; }
+    if(front){ if(v === col) fm++; else ft++; } }
+  const mm = moves(b, col).length, om = moves(b, opp).length;
+  s += (mm - om) * 6 + (ft - fm) * 2;
+  const empties = 64 - mine - theirs; if(empties < 14) s += (mine - theirs) * 4;
+  return s;
+}
+let nodes = 0, deadline = 0, aborted = false;
+function ab(b, col, depth, alpha, beta, passed){
+  if((++nodes & 511) === 0 && performance.now() > deadline) aborted = true; if(aborted) return 0;
+  const mv = moves(b, col);
+  if(!mv.length){ const om = moves(b, 3 - col); if(!om.length) return (count(b, col) - count(b, 3 - col)) * 1000; if(passed) return evalB(b, col); return -ab(b, 3 - col, depth, -beta, -alpha, true); }
+  if(depth <= 0) return evalB(b, col);
+  mv.sort((x, y) => W[y] - W[x]);
+  let best = -1e9;
+  for(const p of mv){ const nb = b.slice(); place(nb, p, col); const s = -ab(nb, 3 - col, depth - 1, -beta, -alpha, false); if(aborted) return 0; if(s > best) best = s; if(s > alpha) alpha = s; if(alpha >= beta) break; }
+  return best;
+}
+function solve(b, col, alpha, beta, passed){   // exact disc difference
+  if((++nodes & 1023) === 0 && performance.now() > deadline) aborted = true; if(aborted) return 0;
+  const mv = moves(b, col);
+  if(!mv.length){ if(passed || !moves(b, 3 - col).length){ const e = 64 - count(b, 1) - count(b, 2), d = count(b, col) - count(b, 3 - col); return d + (d > 0 ? e : d < 0 ? -e : 0); } return -solve(b, 3 - col, -beta, -alpha, true); }
+  mv.sort((x, y) => W[y] - W[x]); let best = -1e9;
+  for(const p of mv){ const nb = b.slice(); place(nb, p, col); const s = -solve(nb, 3 - col, -beta, -alpha, false); if(aborted) return 0; if(s > best) best = s; if(s > alpha) alpha = s; if(alpha >= beta) break; }
+  return best;
+}
+function chooseMove(b, col, level){
+  const mv = moves(b, col); if(!mv.length) return -1; if(mv.length === 1) return mv[0];
+  if(level === "easy"){
+    const sc = mv.map(p => [p, flipsOf(b, p, col).length + W[p] * 0.04 + Math.random() * 6]); sc.sort((a, b2) => b2[1] - a[1]); return sc[Math.random() < 0.3 ? Math.min(1, sc.length - 1) : 0][0];
+  }
+  const cfg = level === "medium" ? { depth:4, ms:800, exact:9 } : level === "hint" ? { depth:6, ms:900, exact:11 } : { depth:12, ms:2600, exact:13 };
+  const empties = 64 - count(b, 1) - count(b, 2); nodes = 0; aborted = false; deadline = performance.now() + cfg.ms;
+  mv.sort((x, y) => W[y] - W[x]);
+  let best = mv[0];
+  if(empties <= cfg.exact){ let bs = -1e9; for(const p of mv){ const nb = b.slice(); place(nb, p, col); const s = -solve(nb, 3 - col, -1e9, -bs, false); if(aborted) break; if(s > bs){ bs = s; best = p; } } if(!aborted) return best; aborted = false; deadline = performance.now() + cfg.ms; }
+  for(let d = 2; d <= cfg.depth; d++){
+    let bs = -1e9, bm = best; const ord = [best, ...mv.filter(x => x !== best)];
+    for(const p of ord){ const nb = b.slice(); place(nb, p, col); const s = -ab(nb, 3 - col, d - 1, -1e9, -bs, false); if(aborted) break; if(s > bs){ bs = s; bm = p; } }
+    if(aborted) break; best = bm; if(performance.now() > deadline) break;
+  }
+  return best;
+}
+
+// ---------- game ----------
+const LEVELS = { easy:"Easy", medium:"Medium", hard:"Hard" };
+let game, busy = false, aiToken = 0, hint = -1, hintsUsed = 0, takebacks = 0, replay = null, lastFlips = [];
+const initBoard = () => { const b = new Int8Array(64); b[27] = 2; b[36] = 2; b[28] = 1; b[35] = 1; return b; };
+// turn resolution: if the player to move has no move, the other moves (pass)
+function settle(g){ const s = g.snaps[g.snaps.length - 1]; let t = s.turn; if(!moves(s.b, t).length){ t = 3 - t; if(!moves(s.b, t).length) return 0; } return t; }
+function newGame(){ const b = initBoard(); return { snaps:[{ b, turn:1, last:-1 }], mvs:[], over:false, result:"", resigned:0 }; }
+const cur = () => game.snaps[game.snaps.length - 1];
+const humanCol = () => prefs.mode === "cpu" ? Number(prefs.side) : 0;
+const toMove = () => { const t = settle(game); return t; };
+function push(g, p){
+  const s = g.snaps[g.snaps.length - 1], t = settle(g), b = s.b.slice(), f = place(b, p, t);
+  g.snaps.push({ b, turn:3 - t, last:p, passed:t !== s.turn }); g.mvs.push(p); return f;
+}
+const sq = p => "abcdefgh"[p & 7] + (8 - (p >> 3));
+const moveLabels = g => g.mvs.map((p, i) => sq(p) + (g.snaps[i + 1].passed ? " (after pass)" : ""));
+function isHumanTurn(){ return !game.over && !busy && !replay && (prefs.mode === "two" || settle(game) === humanCol()); }
+
+function render(){
+  const g = replay ? replay.game : game, s = replay ? g.snaps[replay.idx] : cur(), board = $("board"); board.innerHTML = "";
+  const t = replay ? 0 : settle(g), human = !replay && isHumanTurn(), legal = human && prefs.legal ? new Set(moves(s.b, t)) : (human ? new Set(moves(s.b, t)) : new Set());
+  for(let i = 0; i < 64; i++){
+    const c = document.createElement("div"); c.className = "cell"; c.dataset.sq = i;
+    if(human && legal.has(i)) c.classList.add(prefs.legal ? "legal" : "legalHidden");
+    if(s.last === i) c.classList.add("last"); if(hint === i && !replay) c.classList.add("hint");
+    if(s.b[i]){ const d = document.createElement("div"); d.className = "disc " + (s.b[i] === 1 ? "b" : "w") + (lastFlips.includes(i) && !FX.reducedMotion ? " flip" : ""); c.appendChild(d); }
+    if(prefs.coords){ if((i >> 3) === 7){ const k = document.createElement("span"); k.className = "coord c"; k.textContent = "abcdefgh"[i & 7]; c.appendChild(k); } if((i & 7) === 7){ const k = document.createElement("span"); k.className = "coord r"; k.textContent = 8 - (i >> 3); c.appendChild(k); } }
+    board.appendChild(c);
+  }
+  const cpu = prefs.mode === "cpu" && !replay, hc = humanCol(), tt = replay ? 0 : settle(g);
+  const label = col => cpu ? (col === hc ? "You" : "Computer") : (col === 1 ? "Black" : "White");
+  const strip = (col, id) => { const el = $(id); el.className = "strip" + (!replay && !g.over && tt === col ? " active" : ""); el.innerHTML = `<span class="cnt ${col === 1 ? "b" : "w"}"></span><span>${label(col)} <i>(${col === 1 ? "Black" : "White"})</i></span><span class="grow"></span><span class="big">${count(s.b, col)}</span>`; };
+  const bottom = cpu && hc === 2 ? 2 : 1; strip(3 - bottom, "topStrip"); strip(bottom, "botStrip");
+  KIT.renderHist(moveLabels(g), replay ? replay.idx : null);
+  $("hintBtn").disabled = !!replay || !isHumanTurn(); $("undoBtn").disabled = !!replay || !game.mvs.length; $("resignBtn").disabled = !!replay || game.over;
+  $("replayBar").classList.toggle("on", !!replay); document.body.classList.toggle("replaying", !!replay);
+  segs.forEach(x => x.sync()); $("diffSeg").style.display = $("sideSeg").style.display = prefs.mode === "cpu" ? "" : "none";
+  if(!replay && !busy) KIT.status(statusText());
+}
+function statusText(){
+  if(game.over) return game.result;
+  const t = settle(game), s = cur(), prev = game.snaps.length > 1 ? game.snaps[game.snaps.length - 1] : null;
+  const who = t === 1 ? "Black" : "White", you = prefs.mode === "cpu" ? (t === humanCol() ? " (you)" : " (computer)") : "";
+  return `${who}${you} to move.` + (t !== s.turn ? ` ${s.turn === 1 ? "Black" : "White"} has no move and passes.` : "");
+}
+function start(){
+  aiToken++; busy = false; replay = null; hint = -1; hintsUsed = 0; takebacks = 0; lastFlips = []; game = newGame();
+  $("over").classList.remove("show"); $("saveName").value = ""; render(); maybeBot();
+}
+function afterMove(){
+  hint = -1; const t = settle(game);
+  if(!t){ finish(); return; } render(); maybeBot();
+}
+function doMove(p){
+  const t = settle(game), s = cur(); if(!flipsOf(s.b, p, t)) return false;
+  lastFlips = push(game, p); FX.sound("click"); afterMove(); return true;
+}
+function maybeBot(){
+  if(replay || game.over || prefs.mode !== "cpu" || settle(game) === humanCol()) return;
+  busy = true; const tok = ++aiToken; KIT.status("Computer is thinking…", true); render();
+  setTimeout(() => { if(tok !== aiToken) return; const t = settle(game), p = chooseMove(cur().b, t, prefs.diff); if(tok !== aiToken) return; busy = false; if(p >= 0) doMove(p); }, 350);
+}
+function finish(){
+  game.over = true; const b = cur().b, bl = count(b, 1), wh = count(b, 2), human = humanCol();
+  const empt = 64 - bl - wh, blF = bl + (bl > wh ? empt : 0), whF = wh + (wh > bl ? empt : 0);
+  game.result = game.resigned ? `${game.resigned === 1 ? "Black" : "White"} resigned. ` + (game.resigned === 1 ? "White" : "Black") + " wins." : bl === wh ? `Draw: ${bl} – ${wh}.` : `${bl > wh ? "Black" : "White"} wins ${blF} – ${whF}.`;
+  const draw = bl === wh && !game.resigned, winner = game.resigned ? 3 - game.resigned : bl > wh ? 1 : 2, youWon = human && !draw && winner === human;
+  $("ot").textContent = draw ? "Draw" : human ? (youWon ? "You win!" : "You lose") : (winner === 1 ? "Black wins" : "White wins"); $("os").textContent = game.result; $("over").classList.add("show");
+  if(draw) setTimeout(() => FX.sound("push"), 150); else if(!human || youWon){ setTimeout(() => { FX.sound("bigwin"); FX.confetti({ count:150 }); }, 150); } else setTimeout(() => FX.sound("lose"), 150);
+  if(human && !game.resigned){ const me = human === 1 ? blF : whF, them = human === 1 ? whF : blF;
+    rgReport("reversi", LEVELS[prefs.diff], "Best margin", me - them, { unit:"discs", better:"high", detail:`${youWon ? "won" : draw ? "drew" : "lost"} ${me}–${them} as ${human === 1 ? "Black" : "White"}`,
+      info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Game"], ["You played", human === 1 ? "Black" : "White"], ["Result"], ["Final score", `${me} – ${them}`], ["Moves", String(game.mvs.length)], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] }); }
+  render();
+}
+function hintNow(){
+  if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; KIT.status("Looking for a good move…", true); render();
+  setTimeout(() => { if(tok !== aiToken) return; const p = chooseMove(cur().b, settle(game), "hint"); busy = false; hint = p; render(); KIT.status(`Hint: try <b>${sq(p)}</b>.`); }, 40);
+}
+async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : settle(game); finish(); }
+function undo(){
+  if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++;
+  const pop = () => { game.snaps.pop(); game.mvs.pop(); };
+  pop(); if(prefs.mode === "cpu"){ while(game.mvs.length && settle(game) !== humanCol()) pop(); }
+  game.over = false; game.result = ""; game.resigned = 0; hint = -1; lastFlips = []; $("over").classList.remove("show"); FX.sound("click"); render(); maybeBot();
+}
+
+// ---------- notation, replay, saves ----------
+function toText(g, name){
+  const pb = prefs.mode === "cpu" ? (humanCol() === 1 ? "You" : "Computer (" + LEVELS[prefs.diff] + ")") : "Black", pw = prefs.mode === "cpu" ? (humanCol() === 2 ? "You" : "Computer (" + LEVELS[prefs.diff] + ")") : "White";
+  const b = g.snaps[g.snaps.length - 1].b, bl = count(b, 1), wh = count(b, 2), res = g.over ? (g.resigned ? (g.resigned === 1 ? "0-1" : "1-0") : bl > wh ? "1-0" : wh > bl ? "0-1" : "1/2-1/2") : "*";
+  return `[Game "Reversi"]\n[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, ".")}"]\n` + (name ? `[Name "${name.replace(/"/g, "'")}"]\n` : "") + `[Black "${pb}"]\n[White "${pw}"]\n[Result "${res}"]\n\n${g.mvs.map(sq).join(" ")} ${res}\n`;
+}
+function parseText(text){
+  const out = { moves:[], result:"*", name:"", error:"" };
+  for(const line of String(text || "").split(/\r?\n/)){ const m = /^\s*\[(\w+)\s+"(.*)"\]\s*$/.exec(line); if(m){ if(m[1].toLowerCase() === "name") out.name = m[2]; else if(m[1].toLowerCase() === "result") out.result = m[2]; continue; }
+    for(const tok of line.split(/\s+/)){ if(/^[a-h][1-8]$/i.test(tok)) out.moves.push((8 - Number(tok[1])) * 8 + "abcdefgh".indexOf(tok[0].toLowerCase())); else if(/^(1-0|0-1|1\/2-1\/2|\*)$/.test(tok) && out.result === "*") out.result = tok; } }
+  if(!out.moves.length) out.error = "No moves found in that text."; return out;
+}
+function buildGame(rec){
+  const g = newGame(); for(let i = 0; i < rec.moves.length; i++){ const t = settle(g); if(!t || !flipsOf(g.snaps[g.snaps.length - 1].b, rec.moves[i], t)) return { error:`Move ${i + 1} (${sq(rec.moves[i])}) isn't legal.` }; push(g, rec.moves[i]); }
+  return { game:g };
+}
+function startReplay(rec, name){
+  const r = buildGame(rec); if(r.error) return r.error;
+  aiToken++; busy = false; hint = -1; lastFlips = []; $("over").classList.remove("show");
+  replay = { game:r.game, idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return "";
+}
+function showPly(i){ if(!replay) return; replay.idx = Math.max(0, Math.min(replay.game.snaps.length - 1, i)); lastFlips = []; render(); KIT.status(`Move ${replay.idx} of ${replay.game.snaps.length - 1}`); }
+function exitReplay(){ replay = null; render(); maybeBot(); }
+function continueReplay(){
+  if(!replay) return; const k = replay.idx, g = replay.game;
+  game = { snaps:g.snaps.slice(0, k + 1).map(s => ({ ...s, b:s.b.slice() })), mvs:g.mvs.slice(0, k), over:false, result:"", resigned:0 }; replay = null; hint = -1; lastFlips = [];
+  if(!settle(game)) finish(); else { render(); maybeBot(); }
+}
+const bar = KIT.replayBar({ count:() => replay ? replay.game.snaps.length - 1 : 0, idx:() => replay ? replay.idx : 0, show:showPly, exit:exitReplay, cont:continueReplay, active:() => !!replay });
+KIT.saves({ id:"reversi", localKey:"reversi_saves", parse:parseText, replay:startReplay, validate:rec => buildGame(rec).error || "", describe:rec => `${rec.moves.length} moves · ${rec.result === "*" ? "unfinished" : rec.result}`,
+  isReplay:() => !!replay, hasMoves:() => game.mvs.length > 0, defaultName:() => `${KIT.dateStr()} · ${game.mvs.length} moves`, liveText:name => toText(game, name) });
+
+// ---------- wiring ----------
+const segs = [
+  KIT.seg("modeSeg", () => prefs.mode, async v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, async v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, async v => change("side", Number(v)))
+];
+async function change(k, v){ if(prefs[k] === v) return; if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = v; prefs.save(); start(); }
+$("board").addEventListener("click", e => { const c = e.target.closest(".cell"); if(c && isHumanTurn()) doMove(Number(c.dataset.sq)); });
+$("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
+$("newBtn").addEventListener("click", async () => { if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; start(); });
+$("againBtn").addEventListener("click", start);
+$("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(game, null)), "This game"); if(err) KIT.status(err); });
+const rules = KIT.box("rulesBox"), set = KIT.box("setBox");
+$("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close);
+$("setBtn").addEventListener("click", () => { $("legalChk").checked = prefs.legal; $("coordChk").checked = prefs.coords; set.open(); }); $("setClose").addEventListener("click", set.close);
+$("setApply").addEventListener("click", () => { prefs.legal = $("legalChk").checked; prefs.coords = $("coordChk").checked; prefs.save(); set.close(); render(); });
+KIT.wireOverlays(["rulesBox", "setBox"]);
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
+start();
+window.__rv = { get game(){ return game; }, prefs, moves, flipsOf, place, chooseMove, settle, doMove, push, parseText, toText, startReplay, buildGame, count, newGame, finish, undo, solve, get replay(){ return replay; }, get busy(){ return busy; } };
+})();
+</script>
+</body>
+</html>
