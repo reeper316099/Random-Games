@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Canasta</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  #overReplay{ display:none !important; }
+
+  :root{ --bgA:#3a2a5a; --bgB:#140d26; --cw:clamp(40px, 8vw, 58px); }
+  .table{ width:100%; border-radius:28px; padding:14px 10px 16px; display:grid; gap:10px; background:radial-gradient(ellipse at 50% 40%, #1e8a5c 0%, #0f5a3a 55%, #083323 100%); box-shadow:0 0 0 9px #5b3516, 0 0 0 11px #2b1707, 0 22px 50px rgba(0,0,0,.55), inset 0 0 70px rgba(0,0,0,.45); position:relative; }
+  .card{ position:relative; width:var(--cw); height:calc(var(--cw) * 1.4); border-radius:8%/6%; flex:none; user-select:none; background:linear-gradient(160deg,#fff,#eef0f7); color:#1b1c23; border:1px solid rgba(0,0,0,.35); box-shadow:0 3px 8px rgba(0,0,0,.45); font-weight:800; display:block; }
+  .card.red{ color:#c92a3e; } .card .tl{ position:absolute; left:8%; top:5%; font-style:normal; font-size:calc(var(--cw) * .27); line-height:1.05; text-align:center; } .card .mid{ position:absolute; inset:0; display:grid; place-items:center; font-size:calc(var(--cw) * .52); font-weight:400; }
+  .card.joker .mid{ font-size:calc(var(--cw) * .42); color:#7a2bb0; } .card.down{ background:repeating-linear-gradient(45deg,#3b4a9a 0 6px,#2a3578 6px 12px); border:2px solid #fff; } .card.down .tl,.card.down .mid{ display:none; }
+  .card.sm{ --cw:clamp(26px, 5vw, 36px); } .card.wild{ box-shadow:0 0 0 2px #c58bff, 0 3px 8px rgba(0,0,0,.45); }
+  .area{ display:grid; gap:4px; justify-items:center; } .area .nm{ font-size:12px; font-weight:800; color:#fff; display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; } .area .nm i{ font-style:normal; font-weight:600; color:#cfe; }
+  .melds{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:calc(var(--cw) * .9); }
+  .mg{ display:flex; padding:3px 4px 3px 14px; border-radius:8px; background:rgba(0,0,0,.2); border:2px solid transparent; cursor:default; position:relative; } .mg .card{ margin-left:-20px; } .mg.can{ border-color:rgba(106,255,182,.5); cursor:pointer; } .mg.tgt{ border-color:var(--gold); } .mg .tag{ position:absolute; top:-9px; right:2px; font-size:10px; font-weight:900; padding:1px 6px; border-radius:999px; background:#ffd36a; color:#2a1a00; }
+  .mg.canasta.nat{ background:rgba(255,211,106,.25); } .mg.canasta.mix{ background:rgba(180,140,255,.25); }
+  .piles{ display:flex; gap:24px; justify-content:center; align-items:flex-start; } .pile{ display:grid; gap:4px; justify-items:center; font-size:12px; color:#dfe; font-weight:700; } .pile .card.can{ cursor:pointer; box-shadow:0 0 0 3px var(--ok), 0 3px 8px rgba(0,0,0,.45); } .pile .empty{ width:var(--cw); height:calc(var(--cw) * 1.4); border:2px dashed rgba(255,255,255,.3); border-radius:8%/6%; }
+  .pile .frz{ color:#8fd8ff; font-weight:900; }
+  .row{ display:flex; justify-content:center; flex-wrap:wrap; min-height:calc(var(--cw) * 1.4 + 8px); padding-top:14px; } .row .card{ margin:0 calc(var(--cw) * -.14) 6px; cursor:pointer; transition:transform .12s; } .row .card:hover{ transform:translateY(-6px); } .row .card.sel{ transform:translateY(-16px); box-shadow:0 0 0 3px var(--accent), 0 6px 12px rgba(0,0,0,.5); } .row .card.hintc{ box-shadow:0 0 0 3px var(--gold), 0 0 16px rgba(255,211,106,.8); }
+  .scoreRow{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; font-size:13px; } .scoreRow span{ padding:4px 10px; border-radius:999px; background:rgba(0,0,0,.28); border:1px solid var(--line); font-weight:700; }
+  .msgline{ text-align:center; font-weight:800; min-height:22px; color:#fff; }
+  .main{ grid-template-columns:minmax(0,1fr) 300px; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>🂭 <span>Canasta</span></h1><div class="sub">Two-player Canasta: meld sets, build a canasta, grab the pile and go out.</div></div>
+    <div class="grp">
+      <span class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span>
+      <button id="rulesBtn">Rules</button><button id="setBtn">⚙ Settings</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="scoreRow" id="scoreRow"></div>
+      <div class="table" id="table">
+        <div class="area" id="oppArea"></div>
+        <div class="piles" id="piles"></div>
+        <div class="msgline" id="msgline"></div>
+        <div class="area" id="myArea"></div>
+        <div class="over" id="over" style="border-radius:28px"><div style="text-align:center;padding:22px 26px;border-radius:16px;background:rgba(16,22,38,.96);border:1px solid rgba(255,211,106,.55);box-shadow:0 20px 50px rgba(0,0,0,.6);max-width:92%"><div class="ot" id="ot"></div><div class="os" id="os"></div><div class="row2" style="justify-content:center"><button class="primary" id="againBtn">Next hand</button></div></div></div>
+      </div>
+      <div class="actions" id="actions"></div>
+    </div>
+    <div class="side">
+      <div><h3>Status</h3><div class="status" id="status"></div></div>
+      
+      <div hidden><div class="replayBar" id="replayBar">
+        <div class="rtitle" id="replayTitle"></div>
+        <div class="row2"><button id="rFirst" title="Start">⏮</button><button id="rPrev" title="Back (←)">◀</button><button id="rAuto">▶ Play</button><button id="rNext" title="Forward (→)">▶|</button><button id="rLast" title="End">⏭</button></div>
+        <div class="row2"><button id="rContinue" class="primary">Play on from here</button><button id="rExit">Exit replay</button></div>
+      </div>
+      </div><div id="sidePanel"><h3>Moves <span class="faint">(every draw, meld and discard)</span></h3><div class="hist" id="hist"></div></div>
+      <div hidden><div class="savePanel">
+        <h3>Save &amp; load</h3>
+        <input type="text" id="saveName" maxlength="80" placeholder="Name this game (optional)" aria-label="Game name" />
+        <div class="row2"><button id="saveBtn" class="primary">💾 Save game</button><button id="copyBtn">📋 Copy notation</button><button id="replayCurBtn">⏪ Replay this game</button></div>
+        <div class="sstatus" id="saveStatus" role="status"></div>
+        <h3>Saved games <span class="faint" id="saveWhere"></span></h3>
+        <div id="saveList"></div>
+        <details><summary><h3 style="display:inline">Import notation</h3></summary>
+          <textarea id="gameIn" placeholder="Paste a saved game here" aria-label="Notation text"></textarea>
+          <div class="row2" style="margin-top:6px"><button id="gameReplay">▶ Replay</button><button id="gameSave">💾 Save</button></div>
+        </details>
+      </div>
+      
+    </div>
+
+
+  </div>
+</div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Canasta rules (two players)</h2>
+  <p>Two decks plus four jokers (108 cards). 15 cards each; the top of the stock is turned up to start the discard pile.</p>
+  <ul><li><b>Your turn:</b> draw the top card of the stock <i>or</i> take the whole discard pile; then meld if you want; then discard one card.</li>
+  <li><b>Melds</b> are 3+ cards of one rank. <b>2s and jokers are wild</b> (a meld needs more naturals than wilds and at most 3 wilds). <b>3s</b> can't be melded: red 3s are bonus cards (100 each, 800 for all four) placed automatically; black 3s are only for going out and block the pile when discarded.</li>
+  <li><b>Canasta</b> = 7+ cards of a rank: 500 bonus if natural, 300 if mixed.</li><li><b>The pile:</b> you can take it if the top card is a natural (not a 3) and you hold two cards to meld it with (two naturals, or a natural and a wild) or already have that meld. If a wild card was discarded onto the pile (or you haven't melded yet) it is <b>frozen</b>: you need two natural matches from your hand.</li>
+  <li><b>First meld:</b> must reach 15 / 50 / 90 / 120 points depending on your total score (under 0 / 0–1495 / 1500–2995 / 3000+).</li><li><b>Going out:</b> you need a canasta. Discard (or meld) your last card for a 100 bonus. Card values: joker 50, 2 and A 20, K–8 10, 7–4 and black 3 5.</li>
+  <li>Select cards, then press <b>Meld</b> (cards join a meld of the same rank or start a new one; selected wilds go to the highlighted meld), <b>Take pile</b> or <b>Discard</b>. First to the target score wins.</li></ul>
+  <button class="primary" id="rulesOk">Got it</button></div></div>
+<div class="overlay" id="setBox"><div class="box" role="dialog" aria-modal="true" aria-label="Settings"><h2>Settings</h2><div class="set"><label>Play to (points)<select id="toSel"><option value="1500">1500</option><option value="3000">3000</option><option value="5000">5000</option></select></label></div>
+  <div class="grp"><button class="primary" id="setApply">Save</button><button id="setClose">Cancel</button></div></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const prefs = KIT.prefs("canasta_prefs", { diff:"medium", to:3000 });
+const LEVELS = { easy:"Easy", medium:"Medium", hard:"Hard" }, NAMES = ["You", "Computer"], SYM = { S:"♠", H:"♥", D:"♦", C:"♣", J:"★" };
+const RANKS = "A23456789TJQKX";
+const rank = c => c[0], suit = c => c[1], isWild = c => c[0] === "2" || c[0] === "X", isRed3 = c => c[0] === "3" && (c[1] === "H" || c[1] === "D"), isBlack3 = c => c[0] === "3" && (c[1] === "S" || c[1] === "C"), isRed = c => c[1] === "H" || c[1] === "D";
+const val = c => c[0] === "X" ? 50 : c[0] === "2" || c[0] === "A" ? 20 : "KQJT98".includes(c[0]) ? 10 : isRed3(c) ? 100 : 5;
+const lbl = c => c[0] === "X" ? "Jkr" : c[0] === "T" ? "10" : c[0], cname = c => lbl(c) + SYM[suit(c)];
+const clone = o => JSON.parse(JSON.stringify(o));
+const fullDeck = () => { const d = []; for(let k = 0; k < 2; k++){ for(const s of "SHDC") for(const r of "A23456789TJQK") d.push(r + s + k); } for(let i = 0; i < 4; i++) d.push("XJ" + i); return d; };
+const shuffle = a => { const d = a.slice(); for(let i = d.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; };
+const minMeld = s => s < 0 ? 15 : s < 1500 ? 50 : s < 3000 ? 90 : 120;
+// ---------- engine ----------
+function deal(deck, first, scores){
+  const st = { deck:deck.slice(), first, hands:[deck.slice(0, 15), deck.slice(15, 30)], stock:deck.slice(30), pile:[], frozen:false, block:false, melds:[{}, {}], reds:[[], []], melded:[false, false], turn:first, phase:"draw", scores:scores.slice(), log:[], text:[], result:null, taken:false };
+  // starter: first natural non-3 card; set aside others under the pile (frozen if wild)
+  let top = null; while(!top){ top = st.stock.pop(); if(isRed3(top)){ st.stock.unshift(top); top = null; } } st.pile.push(top); if(isWild(top)) st.frozen = true; if(isBlack3(top)) st.block = true;
+  // red 3 among the dealt hands: place them aside and replace
+  for(const p of [0, 1]){ let i; while((i = st.hands[p].findIndex(isRed3)) >= 0){ st.reds[p].push(st.hands[p].splice(i, 1)[0]); if(st.stock.length) st.hands[p].push(st.stock.pop()); } }
+  return st;
+}
+const natCount = (m) => m.filter(c => !isWild(c)).length, wildCount = m => m.filter(isWild).length, isCanasta = m => m.length >= 7, isNatCanasta = m => m.length >= 7 && wildCount(m) === 0;
+const hasCanasta = (st, p) => Object.values(st.melds[p]).some(isCanasta);
+function drawOne(st, p){ // draw with automatic red-3 replacement; returns false if stock ran out
+  while(true){ if(!st.stock.length) return false; const c = st.stock.pop(); if(isRed3(c)){ st.reds[p].push(c); continue; } st.hands[p].push(c); return c; }
+}
+function parseGroups(arg){ return arg ? arg.split(";").filter(Boolean).map(g => g.split(",").filter(Boolean)) : []; }
+function applyGroups(st, p, groups, topCard){       // validates & performs melds; returns error or ""
+  const hand = st.hands[p].slice(), melds = clone(st.melds[p]); let pts = topCard ? val(topCard) : 0; const used = new Set();
+  for(const g of groups){
+    const nat = g.filter(c => !isWild(c)); if(!nat.length) return "A meld needs natural cards."; const r = rank(nat[0]); if(nat.some(c => rank(c) !== r)) return "A meld holds cards of one rank only.";
+    for(const c of g){ if(topCard && c === topCard) continue; if(!hand.includes(c) || used.has(c)) return "Card not in your hand."; used.add(c); }
+    if(r === "3"){ if(!isBlack3(nat[0]) || nat.some(isRed3) || g.some(isWild)) return "Only black 3s can be melded, and only to go out."; if(g.length < 3) return "Need three or more black 3s."; if(hand.length - used.size > 1) return "Black 3s can only be melded when going out."; }
+    const m = melds[r] ? melds[r].concat(g) : g.slice(); if(wildCount(m) > 3 || wildCount(m) >= natCount(m) && r !== "3") return "Wild cards must be outnumbered by naturals (max 3).";
+    if(!melds[r] && g.length < 3) return "A new meld needs at least three cards."; if(!melds[r] && nat.length < 2) return "A new meld needs two natural cards."; melds[r] = m; for(const c of g) pts += (topCard && c === topCard) ? 0 : val(c);
+  }
+  if(!st.melded[p]){ const need = minMeld(st.scores[p]); if(pts < need) return `Your first meld must total ${need} points (this is ${pts}).`; }
+  const rest = hand.filter(c => !used.has(c)); const canasta = Object.values(melds).some(isCanasta); if(rest.length <= 1 && !canasta) return rest.length ? "Keep at least two cards unless you have a canasta (you need one to go out)." : "You need a canasta to go out."; 
+  st.hands[p] = rest; st.melds[p] = melds; st.melded[p] = true; return "";
+}
+function canTake(st, p, g1, extraTop){
+  const top = st.pile[st.pile.length - 1]; if(!top) return "The pile is empty."; if(isWild(top) || isBlack3(top) || isRed3(top)) return "You can't take the pile on that card."; if(st.block) return "The pile is blocked by a black 3.";
+  const r = rank(top), frozenFor = st.frozen || !st.melded[p]; const nats = g1.filter(c => rank(c) === r && !isWild(c)), wilds = g1.filter(isWild);
+  if(frozenFor){ if(nats.length < 2 || wilds.length) { if(!(st.melded[p] === true && !st.frozen && false)) return "While the pile is frozen you need two natural " + lbl(top) + "s from your hand."; } }
+  else if(!(st.melds[p][r] && !g1.length) && (g1.length < 2 || nats.length < 1)) return "You need two cards to meld with the top card (or an existing meld of that rank).";
+  if(g1.some(c => rank(c) !== r && !isWild(c))) return "Those cards don't match the top card."; return "";
+}
+function apply(st, act){
+  const p = st.turn, [k, arg] = act.split(":"); if(st.phase === "done") return "The hand is over.";
+  if(st.phase === "draw"){
+    if(k === "D"){ if(!st.stock.length){ endHand(st, -1); return ""; } const c = drawOne(st, p); if(c === false){ endHand(st, -1); return ""; } st.block = false; st.phase = "play"; }
+    else if(k === "T"){ const groups = parseGroups(arg), top = st.pile[st.pile.length - 1]; if(!groups.length) groups.push([]); const err = canTake(st, p, groups[0], top); if(err) return err;
+      const g1 = groups[0].concat([top]); const save = { hand:st.hands[p].slice(), melds:clone(st.melds[p]), melded:st.melded[p] }; const pileRest = st.pile.slice(0, -1);
+      st.hands[p] = st.hands[p].concat(pileRest); // so added cards exist; remove after on failure
+      const err2 = applyGroups(st, p, [g1].concat(groups.slice(1)), top); if(err2){ st.hands[p] = save.hand; st.melds[p] = save.melds; st.melded[p] = save.melded; return err2; }
+      st.pile = []; st.frozen = false; st.block = false; st.phase = "play"; st.taken = true; }
+    else return "Draw a card or take the pile.";
+  } else if(st.phase === "play"){
+    if(k === "M"){ const groups = parseGroups(arg); if(!groups.length) return "Select cards to meld."; const err = applyGroups(st, p, groups); if(err) return err; if(st.hands[p].length === 0){ endHand(st, p); st.log.push(act); return ""; } }
+    else if(k === "X"){ if(!st.hands[p].includes(arg)) return "That card isn't in your hand."; if(st.hands[p].length === 1 && !hasCanasta(st, p)) return "You need a canasta to go out."; st.hands[p] = st.hands[p].filter(c => c !== arg); st.pile.push(arg); st.taken = false;
+      if(isWild(arg)) st.frozen = true; st.block = isBlack3(arg); if(st.hands[p].length === 0){ st.log.push(act); endHand(st, p); return ""; } st.turn = 1 - p; st.phase = "draw"; }
+    else return "Meld or discard.";
+  }
+  st.log.push(act); return "";
+}
+function handScore(st, p, out){
+  let s = 0, details = []; const melds = st.melds[p]; let cards = 0; for(const r in melds){ const m = melds[r]; cards += m.reduce((a, c) => a + val(c), 0); if(isCanasta(m)){ const b = isNatCanasta(m) ? 500 : 300; s += b; details.push(`${isNatCanasta(m) ? "Natural" : "Mixed"} canasta ${b}`); } }
+  s += cards; const reds = st.reds[p].length; if(reds){ const b = st.melded[p] || Object.keys(melds).length ? (reds === 4 ? 800 : reds * 100) : -(reds === 4 ? 800 : reds * 100); s += b; details.push(`Red 3s ${b}`); } const left = st.hands[p].reduce((a, c) => a + val(c), 0); s -= left; if(out === p){ s += 100; details.push("Going out 100"); }
+  return { total:s, cards, left, details };
+}
+function endHand(st, out){ st.phase = "done"; const sc = [0, 1].map(p => handScore(st, p, out)); st.result = { out, sc }; }
+function describe(b, a, after){
+  const who = NAMES[b.turn], [k, arg] = a.split(":"); let t;
+  if(k === "D") t = `${who} draws`; else if(k === "T") t = `${who} takes the pile (${b.pile.length} cards)`; else if(k === "M") t = `${who} melds ${parseGroups(arg).map(g => g.map(cname).join(" ")).join(" | ")}`; else t = `${who} discards ${cname(arg)}`; return t;
+}
+
+// ---------- bot ----------
+function planMelds(st, p, level){
+  const hand = st.hands[p], melds = st.melds[p], groups = []; const nats = {}; for(const c of hand) if(!isWild(c) && rank(c) !== "3") (nats[rank(c)] = nats[rank(c)] || []).push(c); let wilds = hand.filter(isWild); const need = !st.melded[p] ? minMeld(st.scores[p]) : 0; let pts = 0;
+  for(const r in nats){ if(melds[r]) groups.push(nats[r].slice()); }
+  for(const r in nats){ if(melds[r]) continue; if(nats[r].length >= 3){ groups.push(nats[r].slice()); } }
+  const useWilds = () => { for(const r in nats){ if(melds[r] || nats[r].length !== 2 || !wilds.length) continue; const spare = wilds.length >= 2 || need; if(spare){ groups.push(nats[r].concat([wilds.pop()])); } } };
+  const sumPts = () => groups.flat().reduce((a, c) => a + val(c), 0);
+  if(need){ if(sumPts() < need) useWilds(); if(sumPts() < need) return []; } else if(level !== "easy") useWilds();
+  // wilds to complete a canasta
+  for(const r in melds){ const m = melds[r]; const add = groups.find(g => !isWild(g[0]) && rank(g[0]) === r) || []; const size = m.length + add.length; if(size === 6 && wildCount(m) + add.filter(isWild).length < 3 && wilds.length && level !== "easy"){ if(add.length) add.push(wilds.pop()); else groups.push([wilds.pop(), ...[]].concat([])); } }
+  const flat = groups.filter(g => g.length && g.some(c => !isWild(c)));
+  // keep at least one card to discard unless going out is possible
+  const left = hand.length - flat.flat().length; const willCanasta = hasCanasta(st, p) || flat.some(g => { const r = rank(g.find(c => !isWild(c))); return (melds[r] ? melds[r].length : 0) + g.length >= 7; });
+  if(left < 2 && !willCanasta){ let guard = 20; while(guard-- > 0 && hand.length - flat.flat().length < 2 && flat.length){ const g = flat[flat.length - 1]; g.pop(); const nr = g.find(c => !isWild(c)); if(!g.length || !nr || (!melds[rank(nr)] && g.length < 3)) flat.pop(); } }
+  return flat.filter(g => g.length && g.some(c => !isWild(c)));
+}
+function chooseDiscard(st, p, level){
+  const hand = st.hands[p], opp = st.melds[1 - p], mine = st.melds[p]; let best = null;
+  for(const c of hand){ if(hand.length === 1 && !hasCanasta(st, p)) continue; let v = val(c) * (level === "easy" ? 0.4 : 1); const r = rank(c);
+    if(isWild(c)) v += 60; if(mine[r] && !isWild(c)) v += 40; const same = hand.filter(x => rank(x) === r).length; v += (same - 1) * 14; if(opp[r] && level !== "easy") v -= 10; else if(!isWild(c) && Object.keys(opp).length && st.pile.length > 4 && level === "hard") v += 3;
+    if(isBlack3(c)){ v = -5 - (st.pile.length > 5 ? 6 : 0); } if(level === "easy") v += Math.random() * 12; if(!best || v < best.v) best = { c, v }; }
+  return best ? best.c : hand[0];
+}
+function takeOption(st, p, level){ const r0 = takeOption0(st, p, level); if(!r0) return null; const left = st.hands[p].length + st.pile.length - 1 - r0.flat().length; if(left < 2 && !hasCanasta(st, p)) return null; return r0; }
+function takeOption0(st, p, level){
+  const top = st.pile[st.pile.length - 1]; if(!top || isWild(top) || isBlack3(top) || st.block) return null; const hand = st.hands[p], r = rank(top), frozenFor = st.frozen || !st.melded[p], nats = hand.filter(c => rank(c) === r && !isWild(c)), wilds = hand.filter(isWild);
+  let g1 = null; if(frozenFor){ if(nats.length >= 2) g1 = nats.slice(0, 2); } else if(st.melds[p][r]) g1 = []; else if(nats.length >= 2) g1 = nats.slice(0, 2); else if(nats.length >= 1 && wilds.length && level !== "easy") g1 = [nats[0], wilds[0]];
+  if(!g1) return null; if(!st.melded[p]){ const total = g1.concat([top]).reduce((a, c) => a + val(c), 0) + 0; const need = minMeld(st.scores[p]); if(total < need){ // try extra groups from hand
+      const extra = []; const used = new Set(g1); const nat2 = {}; for(const c of hand) if(!used.has(c) && !isWild(c) && rank(c) !== "3" && rank(c) !== r) (nat2[rank(c)] = nat2[rank(c)] || []).push(c); let t = total; for(const k in nat2) if(nat2[k].length >= 3){ extra.push(nat2[k]); t += nat2[k].reduce((a, c) => a + val(c), 0); } if(t < need) return null; return [g1].concat(extra); } }
+  const worth = st.pile.length >= 3 || val(top) >= 10 || level === "hard"; if(!worth && level !== "easy" && !st.melds[p][r]) return null; return [g1];
+}
+function botAction(st, level){
+  const p = st.turn;
+  if(st.phase === "draw"){ const opt = takeOption(st, p, level); if(opt && (level !== "easy" || Math.random() < 0.7)){ const t = "T:" + opt.map(g => g.join(",")).join(";"); return t; } return "D"; }
+  const groups = planMelds(st, p, level); if(groups.length) return "M:" + groups.map(g => g.join(",")).join(";");
+  return "X:" + chooseDiscard(st, p, level);
+}
+function hintFor(st){ if(st.turn !== 0) return null; const a = botAction(st, "hard"), [k, arg] = a.split(":"); const cards = k === "X" ? [arg] : k === "M" ? parseGroups(arg).flat() : k === "T" ? parseGroups(arg).flat() : [];
+  return { act:a, cards, text:k === "D" ? "Draw from the stock." : k === "T" ? "Take the pile with the highlighted cards." : k === "M" ? "Meld the highlighted cards." : `Discard ${cname(arg)}.` }; }
+
+// ---------- match ----------
+let M = null, st = null, busy = false, token = 0, sel = [], hintInfo = null, hintsUsed = 0, takebacks = 0, target = null;
+function newMatch(){ M = { scores:[0, 0], first:Math.floor(Math.random() * 2), hands:0, target:Number(prefs.to), over:false, wins:[0, 0] }; hintsUsed = 0; takebacks = 0; startHand(); }
+function startHand(){ token++; busy = false; sel = []; hintInfo = null; target = null; st = deal(shuffle(fullDeck()), M.first, M.scores); $("over").classList.remove("show"); $("saveName") && ($("saveName").value = ""); M.hands++; render(); next(); }
+function act(a){ const before = clone(st), err = apply(st, a); if(err){ KIT.status(err); return false; } st.text.push(describe(before, a, st)); FX.sound("click"); sel = []; hintInfo = null; target = null; render(); next(); return true; }
+function next(){ if(st.phase === "done"){ endHandUi(); return; } if(st.turn === 1){ busy = true; render(); const tok = ++token; setTimeout(() => { if(tok !== token) return; busy = false; act(botAction(st, prefs.diff)); }, st.phase === "draw" ? 800 : 650); return; } busy = false; render(); }
+function endHandUi(){
+  const r = st.result; M.scores[0] += r.sc[0].total; M.scores[1] += r.sc[1].total; M.first = 1 - M.first; const youOut = r.out === 0; if(r.sc[0].total > r.sc[1].total) M.wins[0]++; else M.wins[1]++;
+  const line = (p) => `${NAMES[p]}: ${r.sc[p].cards} in melds${r.sc[p].details.length ? " + " + r.sc[p].details.join(", ") : ""} − ${r.sc[p].left} in hand = <b>${r.sc[p].total}</b>`;
+  let ttl = r.out < 0 ? "Stock exhausted" : youOut ? "You went out!" : "Computer went out"; let msg = `${line(0)}<br>${line(1)}<br><small>Match: You ${M.scores[0]} – Computer ${M.scores[1]} (to ${M.target})</small>`; let over = false;
+  if(M.scores[0] >= M.target || M.scores[1] >= M.target){ over = true; M.over = true; M.winner = M.scores[0] >= M.scores[1] ? 0 : 1; ttl = M.winner === 0 ? "You win the match!" : "You lose the match"; msg += `<br><b>${ttl}</b>`; }
+  $("ot").textContent = ttl; $("os").innerHTML = msg; $("againBtn").textContent = over ? "New match" : "Next hand"; $("over").classList.add("show");
+  if(over && M.winner === 0){ FX.sound("bigwin"); FX.confetti({ count:200 }); } else if(over) FX.sound("lose"); else FX.sound(r.sc[0].total > r.sc[1].total ? "win" : "lose");
+  if(over && M.winner === 0) rgReport("canasta", `${LEVELS[prefs.diff]} · to ${M.target}`, "Best margin", M.scores[0] - M.scores[1], { unit:"pts", better:"high", detail:`final ${M.scores[0]}–${M.scores[1]} after ${M.hands} hands`, info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Result"], ["Final score", `${M.scores[0]} – ${M.scores[1]}`], ["Hands played", String(M.hands)], ["Hands won", String(M.wins[0])], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
+  render();
+}
+function undo(){
+  if(!st) return; const log = st.log.slice(); let s2 = deal(st.deck, st.first, st.scores), cut = -1; const marks = []; for(let i = 0; i < log.length; i++){ marks.push(s2.turn); apply(s2, log[i]); } for(let i = marks.length - 1; i >= 0; i--) if(marks[i] === 0){ cut = i; break; } if(cut < 0) return;
+  // step back to the start of that turn: remove consecutive human actions at the end
+  let k = cut; while(k > 0 && marks[k - 1] === 0) k--; token++; busy = false; const s3 = deal(st.deck, st.first, st.scores); for(let i = 0; i < k; i++){ const b = clone(s3); apply(s3, log[i]); s3.text.push(describe(b, log[i], s3)); } st = s3; sel = []; hintInfo = null; takebacks++; $("over").classList.remove("show"); render(); next();
+}
+
+// ---------- rendering ----------
+const cardHtml = (c, cls = "", extra = "") => c[0] === "X" ? `<div class="card joker wild ${cls}" ${extra}><i class="tl">Jkr</i><b class="mid">🃏</b></div>` : `<div class="card ${isRed(c) ? "red" : ""} ${isWild(c) ? "wild" : ""} ${cls}" ${extra}><i class="tl">${lbl(c)}<br>${SYM[suit(c)]}</i><b class="mid">${SYM[suit(c)]}</b></div>`;
+const backHtml = (cls = "") => `<div class="card down ${cls}"></div>`;
+const ORDER = "XA2KQJT98765"; const sortHand = h => h.slice().sort((a, b) => { const ra = isWild(a) ? 99 : "KQJT98765432A".indexOf(rank(a)), rb = isWild(b) ? 99 : "KQJT98765432A".indexOf(rank(b)); return ra - rb || (suit(a) < suit(b) ? -1 : 1); });
+function meldsHtml(p, clickable){ const ms = st.melds[p]; const ranks = Object.keys(ms).sort((a, b) => "AKQJT98765432".indexOf(a) - "AKQJT98765432".indexOf(b)); if(!ranks.length && !st.reds[p].length) return `<span style="color:#9cb;font-size:12px">no melds yet</span>`;
+  return ranks.map(r => { const m = ms[r], can = isCanasta(m); const cards = m.slice(0, 8); return `<div class="mg ${can ? "canasta " + (isNatCanasta(m) ? "nat" : "mix") : ""} ${clickable ? "can" : ""} ${target === r && clickable ? "tgt" : ""}" data-r="${r}">${can ? `<span class="tag">${isNatCanasta(m) ? "NATURAL" : "CANASTA"}</span>` : ""}${cards.map(c => cardHtml(c, "sm")).join("")}${m.length > 8 ? `<span style="align-self:center;margin-left:4px;font-size:11px">+${m.length - 8}</span>` : ""}</div>`; }).join("") + (st.reds[p].length ? `<div class="mg">${st.reds[p].map(c => cardHtml(c, "sm")).join("")}</div>` : ""); }
+function render(){
+  const s = st, myTurn = s.turn === 0 && !busy && s.phase !== "done", hs = hintInfo ? hintInfo.cards : [];
+  $("scoreRow").innerHTML = `<span>You <b>${M.scores[0]}</b></span><span>Computer <b>${M.scores[1]}</b></span><span>To ${M.target}</span><span>Stock ${s.stock.length}</span><span>First meld: ${minMeld(s.scores[0])} / ${minMeld(s.scores[1])}</span>`;
+  $("oppArea").innerHTML = `<div class="nm">Computer <i>${s.hands[1].length} cards · ${Object.values(s.melds[1]).filter(isCanasta).length} canasta${s.reds[1].length ? " · " + s.reds[1].length + " red 3" : ""}</i></div><div class="melds">${meldsHtml(1, false)}</div>` + (s.phase === "done" ? `<div class="melds">${sortHand(s.hands[1]).map(c => cardHtml(c, "sm")).join("")}</div>` : "");
+  const top = s.pile[s.pile.length - 1], canDraw = myTurn && s.phase === "draw", takeOk = canDraw && top && !s.block;
+  $("piles").innerHTML = `<div class="pile">${s.stock.length ? backHtml(canDraw ? "can" : "") : '<div class="empty"></div>'}<span>Stock (${s.stock.length})</span></div><div class="pile">${top ? cardHtml(top, takeOk ? "can" : "") : '<div class="empty"></div>'}<span>Pile (${s.pile.length})${s.frozen ? ' <span class="frz">❄ frozen</span>' : ""}${s.block ? ' <span class="frz">⛔ blocked</span>' : ""}</span></div>`;
+  $("myArea").innerHTML = `<div class="melds">${meldsHtml(0, myTurn && s.phase === "play")}</div><div class="row" id="myRow">${sortHand(s.hands[0]).map(c => cardHtml(c, `${sel.includes(c) ? "sel" : ""} ${hs.includes(c) ? "hintc" : ""}`, `data-id="${c}"`)).join("")}</div><div class="nm">You <i>${s.hands[0].length} cards${s.reds[0].length ? " · " + s.reds[0].length + " red 3" : ""}${s.melded[0] ? "" : " · first meld needs " + minMeld(s.scores[0])}</i></div>`;
+  const a = $("actions"); a.innerHTML = ""; const mk = (t, id, cls, fn, dis) => { const b = document.createElement("button"); b.innerHTML = t; b.id = id; if(cls) b.className = cls; b.disabled = !!dis; b.addEventListener("click", fn); a.appendChild(b); return b; };
+  if(s.phase === "draw"){ mk("Draw from stock", "aD", "primary", () => myTurn && act("D"), !myTurn); mk(`Take pile${sel.length ? " with selected" : ""}`, "aT", "", () => myTurn && takePile(), !myTurn || !top); }
+  else if(s.phase === "play"){ mk("Meld selected", "aM", "primary", () => myTurn && meldSel(), !myTurn || !sel.length); mk("Discard selected", "aX", "", () => myTurn && sel.length === 1 && act("X:" + sel[0]), !myTurn || sel.length !== 1); }
+  mk("💡 Hint", "aH", "", () => { if(!myTurn) return; hintsUsed++; hintInfo = hintFor(st); render(); KIT.status("💡 " + hintInfo.text); }, !myTurn); mk("↩ Undo", "aUn", "", undo, !st.log.length); mk("New match", "aN", "primary", async () => { if(!M.over && (M.scores[0] + M.scores[1] !== 0 || st.log.length > 6) && !(await KIT.confirmDlg("Start a new match? The current one will be lost."))) return; newMatch(); });
+  $("msgline").textContent = s.phase === "done" ? "Hand over." : busy ? "Computer is thinking…" : s.turn !== 0 ? "" : s.phase === "draw" ? "Draw from the stock, or select cards and take the pile." : "Select cards to meld, then discard one card to end your turn.";
+  KIT.renderHist(st.text, null); dseg.sync(); KIT.status(s.phase === "done" ? "Hand over." : busy ? "Computer is thinking…" : (st.text.length ? st.text[st.text.length - 1] : "Your turn."));
+}
+function groupsFromSel(cards){ // naturals by rank; wilds to target / the group that needs them
+  const nat = {}; const wilds = []; for(const c of cards){ if(isWild(c)) wilds.push(c); else (nat[rank(c)] = nat[rank(c)] || []).push(c); } const groups = Object.keys(nat).map(r => nat[r].slice());
+  for(const w of wilds){ let g = target ? groups.find(x => rank(x[0]) === target) : null; if(!g && target){ g = []; groups.push(g); }
+    if(!g) g = groups.find(x => x.filter(c => !isWild(c)).length >= 2 && x.filter(isWild).length < x.filter(c => !isWild(c)).length) || groups[0]; if(g) g.push(w); } return groups.filter(g => g.length);
+}
+function meldSel(){ const groups = groupsFromSel(sel); if(!groups.length) return; act("M:" + groups.map(g => g.join(",")).join(";")); }
+function takePile(){ const top = st.pile[st.pile.length - 1]; if(!top) return; const groups = groupsFromSel(sel); const r = rank(top); const idx = groups.findIndex(g => g.some(c => !isWild(c) && rank(c) === r)); let g1 = []; if(idx >= 0) g1 = groups.splice(idx, 1)[0]; else if(sel.length && sel.every(isWild)) g1 = sel.slice(); if(sel.some(isWild) && idx < 0 && g1.length === 0) g1 = sel.filter(isWild);
+  act("T:" + [g1].concat(groups).map(g => g.join(",")).join(";")); }
+$("myArea").addEventListener("click", e => { const m = e.target.closest(".mg.can"); if(m && st.phase === "play" && st.turn === 0){ target = target === m.dataset.r ? null : m.dataset.r; render(); return; } const c = e.target.closest(".card"); if(!c || !c.dataset.id || st.turn !== 0 || busy || st.phase === "done") return; const id = c.dataset.id; sel = sel.includes(id) ? sel.filter(x => x !== id) : sel.concat([id]); render(); });
+$("piles").addEventListener("click", e => { if(st.turn !== 0 || busy) return; const t = e.target.closest(".card"); if(!t || st.phase !== "draw") return; if(t.classList.contains("down")) act("D"); else takePile(); });
+const dseg = KIT.seg("diffSeg", () => prefs.diff, async v => { if(M && (M.scores[0] + M.scores[1] !== 0 || st.log.length > 6) && !M.over && !(await KIT.confirmDlg("Change the difficulty and start a new match?"))) return; prefs.diff = v; prefs.save(); newMatch(); });
+$("againBtn").addEventListener("click", () => { if(M.over) newMatch(); else startHand(); });
+const rules = KIT.box("rulesBox"), set = KIT.box("setBox"); $("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close);
+$("setBtn").addEventListener("click", () => { $("toSel").value = String(prefs.to); set.open(); }); $("setClose").addEventListener("click", set.close); $("setApply").addEventListener("click", () => { const nt = Number($("toSel").value); set.close(); if(nt !== Number(prefs.to)){ prefs.to = nt; prefs.save(); newMatch(); } });
+KIT.wireOverlays(["rulesBox", "setBox"]);
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
+newMatch();
+window.__cn = { get st(){ return st; }, get M(){ return M; }, prefs, deal, apply, botAction, hintFor, planMelds, minMeld, fullDeck, shuffle, act, get busy(){ return busy; }, undo, clone, handScore, canTake, applyGroups, isCanasta };
+})();
+</script>
+</body>
+</html>

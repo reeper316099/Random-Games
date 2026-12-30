@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Blackjack Variants</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  #overReplay{ display:none !important; }
+
+  :root{ --bgA:#5a1d2b; --bgB:#210d16; --cw:clamp(44px, 10vw, 62px); }
+  .main{ grid-template-columns:1fr !important; justify-items:center; } .boardShell{ width:min(760px,100%); }
+  .table{ width:100%; border-radius:28px; padding:16px 12px 18px; display:grid; gap:12px; background:radial-gradient(ellipse at 50% 30%, #1e8a5c 0%, #0f5a3a 55%, #083323 100%); box-shadow:0 0 0 9px #5b3516, 0 0 0 11px #2b1707, 0 22px 50px rgba(0,0,0,.55), inset 0 0 70px rgba(0,0,0,.45); position:relative; }
+  .card{ position:relative; width:var(--cw); height:calc(var(--cw) * 1.4); border-radius:8%/6%; flex:none; background:linear-gradient(160deg,#fff,#eef0f7); color:#1b1c23; border:1px solid rgba(0,0,0,.35); box-shadow:0 3px 8px rgba(0,0,0,.45); font-weight:800; display:block; animation:deal .25s ease; }
+  @keyframes deal{ from{ transform:translateY(-24px) scale(.9); opacity:0; } to{ transform:none; opacity:1; } }
+  .card.red{ color:#c92a3e; } .card .tl{ position:absolute; left:8%; top:5%; font-style:normal; font-size:calc(var(--cw) * .27); line-height:1.05; text-align:center; } .card .mid{ position:absolute; inset:0; display:grid; place-items:center; font-size:calc(var(--cw) * .52); font-weight:400; }
+  .card.down{ background:repeating-linear-gradient(45deg,#3b4a9a 0 6px,#2a3578 6px 12px); border:2px solid #fff; } .card.down .tl,.card.down .mid{ display:none; }
+  .cards{ display:flex; justify-content:center; min-height:calc(var(--cw) * 1.4 + 4px); } .cards .card{ margin:0 calc(var(--cw) * -.16); }
+  .zone{ display:grid; gap:6px; justify-items:center; } .zone .lbl{ font-size:12px; font-weight:800; color:#fff; display:flex; gap:8px; align-items:center; } .zone .lbl i{ font-style:normal; font-weight:700; background:rgba(0,0,0,.4); padding:2px 8px; border-radius:999px; }
+  .hands{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center; } .hand{ padding:8px 10px; border-radius:14px; border:2px solid transparent; display:grid; gap:4px; justify-items:center; background:rgba(0,0,0,.14); } .hand.active{ border-color:var(--gold); box-shadow:0 0 16px rgba(255,211,106,.35); } .hand .res{ font-weight:900; font-size:13px; } .hand .res.w{ color:#6affb6; } .hand .res.l{ color:#ff8a8a; } .hand .res.p{ color:#ffd36a; }
+  .chips{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; } .chip{ width:46px; height:46px; border-radius:50%; border:4px dashed rgba(255,255,255,.85); font-weight:900; font-size:13px; color:#fff; cursor:pointer; box-shadow:0 3px 6px rgba(0,0,0,.5); padding:0; } .chip.c5{ background:#c0392b; } .chip.c25{ background:#1e8449; } .chip.c100{ background:#222; } .chip.c500{ background:#6c3483; }
+  .bank{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; font-size:14px; } .bank span{ padding:4px 12px; border-radius:999px; background:rgba(0,0,0,.3); border:1px solid var(--line); font-weight:800; font-variant-numeric:tabular-nums; }
+  .vrule{ font-size:12px; color:var(--muted); text-align:center; max-width:640px; line-height:1.45; }
+  .msgline{ text-align:center; font-weight:800; min-height:22px; color:#fff; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>🃏 <span>Blackjack Variants</span></h1><div class="sub">Spanish 21, Blackjack Switch, Free Bet and Double Exposure — play money only.</div></div>
+    <div class="grp">
+      <span class="seg" id="varSeg" role="group" aria-label="Variant"><button data-v="spanish">Spanish 21</button><button data-v="switch">Switch</button><button data-v="freebet">Free Bet</button><button data-v="exposure">Double Exposure</button></span>
+      <button id="rulesBtn">Rules</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="bank"><span id="bkChips">Chips 1000</span><span id="bkBet">Bet 0</span><span id="bkNet">Session +0</span></div>
+      <div class="vrule" id="vrule"></div>
+      <div class="table" id="table">
+        <div class="zone" id="dealerZone"></div>
+        <div class="msgline" id="msgline"></div>
+        <div class="hands" id="hands"></div>
+      </div>
+      <div class="chips" id="chips"><button class="chip c5" data-v="5">5</button><button class="chip c25" data-v="25">25</button><button class="chip c100" data-v="100">100</button><button class="chip c500" data-v="500">500</button><button id="clearBet">Clear</button><button id="rebet">Rebet</button></div>
+      <div class="actions" id="actions"></div>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Variant rules</h2><div id="rulesBody"></div><button class="primary" id="rulesOk">Got it</button></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, floatText(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const prefs = KIT.prefs("bjv_prefs", { variant:"spanish", bet:25 });
+const START = 1000, SYM = { S:"♠", H:"♥", D:"♦", C:"♣" };
+const VARS = {
+  spanish:  { name:"Spanish 21", decks:6, noTens:true, h17:true, peek:true, push22:false, bjPay:1.5, double:"any", split:true, surrender:true, bonus21:true, tieLose:false, p21wins:true, short:"48-card decks (no 10s). Player 21 always wins, blackjack always wins 3:2, bonus payouts for 5+ card 21s, 6-7-8 and 7-7-7. Double any number of cards, late surrender.",
+    rules:["Decks have the four 10s removed (J, Q, K remain). Dealer hits soft 17 and peeks for blackjack.","A player 21 <b>always wins</b> (even against dealer 21); a player blackjack always wins 3:2, even against a dealer blackjack.","A player 21 made of 5 cards pays 3:2, 6 cards 2:1, 7 or more 3:1; 6-7-8 pays 3:2 (suited 2:1, spades 3:1); 7-7-7 pays 3:2 (suited 2:1, spades 3:1). Bonuses pay on your original bet.","Double down on any number of cards, double after split, split up to 4 hands, late surrender (get half back)."] },
+  switch:   { name:"Blackjack Switch", decks:6, h17:true, peek:true, push22:true, bjPay:1, double:"two", split:true, surrender:false, twoHands:true, tieLose:false, short:"Two hands, and you may swap the top two cards between them. Blackjack pays even money; dealer 22 pushes.",
+    rules:["You play <b>two hands</b> of equal bets and may <b>switch</b> the second card of each hand once, before playing.","A blackjack pays only <b>1:1</b>. A dealer total of <b>22 pushes</b> against any hand that hasn't busted.","Dealer hits soft 17 and peeks for blackjack. Double on any two cards, split once, double after split."] },
+  freebet:  { name:"Free Bet Blackjack", decks:6, h17:false, peek:true, push22:true, bjPay:1.5, double:"free", split:true, freeSplit:true, surrender:false, tieLose:false, short:"The casino pays for your doubles on 9, 10, 11 and for splits (except 10s). Dealer 22 pushes.",
+    rules:["<b>Free double</b> on a hard 9, 10 or 11 (two cards) and <b>free split</b> of any pair except 10-valued cards: the casino fronts the extra bet. You win it if the hand wins, but lose nothing extra if it loses.","A dealer total of <b>22 pushes</b> against any hand that hasn't busted. Blackjack pays 3:2. Dealer stands on all 17s.","Split aces get one card each."] },
+  exposure: { name:"Double Exposure", decks:4, h17:false, peek:false, push22:false, bjPay:1, double:"two", split:true, surrender:false, tieLose:true, exposed:true, short:"Both dealer cards face up. Blackjack pays even money and the dealer wins all ties (except blackjack vs blackjack).",
+    rules:["Both of the dealer's cards are <b>dealt face up</b>.","Blackjack pays only <b>1:1</b>. The dealer <b>wins all ties</b> except blackjack against blackjack, which pushes.","Double on any two cards, split once, no surrender. Dealer stands on all 17s."] }
+};
+// ---------- cards ----------
+const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+const rv = r => r === "A" ? 11 : ["10", "J", "Q", "K"].includes(r) ? 10 : Number(r);
+function newShoe(v){ const s = []; for(let d = 0; d < v.decks; d++) for(const su of "SHDC") for(const r of RANKS){ if(v.noTens && r === "10") continue; s.push({ r, s:su }); } for(let i = s.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [s[i], s[j]] = [s[j], s[i]]; } return s; }
+function total(cards){ let t = 0, a = 0; for(const c of cards){ t += rv(c.r) === 11 ? 1 : rv(c.r); if(c.r === "A") a++; } if(a && t + 10 <= 21){ return { t:t + 10, soft:true }; } return { t, soft:false }; }
+const isBJ = (h) => h.cards.length === 2 && total(h.cards).t === 21 && !h.fromSplit;
+const cardHtml = (c, down) => down ? `<div class="card down"></div>` : `<div class="card ${c.s === "H" || c.s === "D" ? "red" : ""}"><i class="tl">${c.r}<br>${SYM[c.s]}</i><b class="mid">${SYM[c.s]}</b></div>`;
+// ---------- state ----------
+let chips = Number(localStorage.getItem("bjv_chips") || START), shoe = [], V, phase = "bet", dealer = [], hands = [], cur = 0, bet = 0, lastBet = Number(prefs.bet) || 25, busy = false, session = 0, hintText = "", peakChips = chips, sessionRecorded = 0;
+const bestWinKey = () => "bjv_bestwin_" + prefs.variant;
+const saveChips = () => { try{ localStorage.setItem("bjv_chips", String(chips)); }catch(e){} };
+function draw(){ if(shoe.length < 20) shoe = newShoe(V); return shoe.pop(); }
+function setVariant(v){ prefs.variant = v; prefs.save(); V = VARS[v]; shoe = newShoe(V); phase = "bet"; dealer = []; hands = []; bet = 0; hintText = ""; render(); }
+function addBet(n){ if(phase !== "bet" || busy) return; const per = V.twoHands ? 2 : 1; if(chips - (bet + n) * per < 0){ KIT.status("Not enough chips for that bet."); return; } if(bet + n > 1000) return; bet += n; FX.sound("click"); render(); }
+function deal(){
+  if(phase !== "bet" || busy || bet < 5) return; const per = V.twoHands ? 2 : 1; if(chips < bet * per){ KIT.status("Not enough chips."); return; } lastBet = bet; prefs.bet = bet; prefs.save(); chips -= bet * per; saveChips(); busy = true;
+  dealer = []; hands = []; for(let i = 0; i < per; i++) hands.push({ cards:[], bet, paid:bet, win:bet, lose:bet, doubled:false, fromSplit:false, done:false, res:null, free:false, surrendered:false, splitAces:false });
+  const seq = []; for(let r = 0; r < 2; r++){ hands.forEach((h, i) => seq.push(() => h.cards.push(draw()))); seq.push(() => dealer.push(draw())); }
+  phase = "deal"; render(); let k = 0; const step = () => { if(k < seq.length){ seq[k++](); FX.sound("click"); render(); setTimeout(step, 180); } else { busy = false; afterDeal(); } }; step();
+}
+function afterDeal(){
+  hints(); phase = "play"; cur = 0;
+  const dBJ = total(dealer).t === 21 && dealer.length === 2, up = dealer[0];
+  if(V.peek && (rv(up.r) >= 10) && dBJ || (V.exposed && dBJ)){ phase = "dealer"; finishRound(true); return; }
+  if(V.twoHands){ phase = "switch"; render(); KIT.status("Switch the second cards, or keep your hands."); return; }
+  nextHand(true);
+}
+function hints(){ hintText = ""; }
+function nextHand(first){
+  while(cur < hands.length && hands[cur].done) cur++; if(cur >= hands.length){ dealerPlay(); return; }
+  const h = hands[cur]; const t = total(h.cards).t; if(t >= 21 || h.splitAces && h.cards.length >= 2 && !V.name.includes("Spanish") || (isBJ(h))){ h.done = true; cur++; return nextHand(); } phase = "play"; render();
+}
+const canDouble = h => { if(h.cards.length < 2 || h.doubled || h.splitAces) return false; if(V.double === "any") return true; const t = total(h.cards); if(h.cards.length !== 2) return false; if(V.double === "free") return !t.soft && t.t >= 9 && t.t <= 11; return true; };
+const canSplit = h => h.cards.length === 2 && rv(h.cards[0].r) === rv(h.cards[1].r) && (V.freeSplit ? rv(h.cards[0].r) !== 10 : (h.cards[0].r === h.cards[1].r || rv(h.cards[0].r) === 10 && rv(h.cards[1].r) === 10)) && hands.length < (V.name.includes("Spanish") ? 4 : (V.twoHands ? 4 : 2)) && (V.twoHands ? hands.filter(x => x.fromSplit).length < 2 : true) && chipsAfford(h);
+const chipsAfford = h => V.freeSplit || chips >= h.bet;
+function act(a){
+  if(busy || phase !== "play") return; const h = hands[cur]; if(!h) return; hintText = "";
+  if(a === "hit"){ h.cards.push(draw()); FX.sound("click"); const t = total(h.cards).t; if(t >= 21 || false){ h.done = true; } render(); if(h.done){ setTimeout(() => { cur++; nextHand(); }, 450); } return; }
+  if(a === "stand"){ h.done = true; cur++; nextHand(); return; }
+  if(a === "double"){ if(!canDouble(h)) return; const free = V.double === "free"; if(!free){ if(chips < h.bet){ KIT.status("Not enough chips to double."); return; } chips -= h.bet; h.paid += h.bet; h.lose += h.bet; } h.win += h.bet; h.doubled = true; h.cards.push(draw()); h.done = true; saveChips(); FX.sound("click"); render(); setTimeout(() => { cur++; nextHand(); }, 500); return; }
+  if(a === "split"){ if(!canSplit(h)) return; const free = V.freeSplit; if(!free){ chips -= h.bet; } const second = { cards:[h.cards.pop()], bet:h.bet, paid:free ? 0 : h.bet, win:h.bet, lose:free ? 0 : h.bet, doubled:false, fromSplit:true, done:false, res:null, free, surrendered:false, splitAces:h.cards[0].r === "A" && !V.name.includes("Spanish") };
+    h.fromSplit = true; h.splitAces = h.cards[0].r === "A" && !V.name.includes("Spanish"); hands.splice(cur + 1, 0, second); h.cards.push(draw()); second.cards.push(draw()); saveChips(); FX.sound("click"); render(); if(h.splitAces || total(h.cards).t === 21){ h.done = true; setTimeout(() => { cur++; nextHand(); }, 400); } return; }
+  if(a === "surrender"){ if(!V.surrender || h.cards.length !== 2 || h.fromSplit) return; h.surrendered = true; h.done = true; cur++; nextHand(); return; }
+}
+function switchCards(){ if(phase !== "switch") return; const a = hands[0].cards, b = hands[1].cards; [a[1], b[1]] = [b[1], a[1]]; FX.sound("click"); phase = "play"; cur = 0; render(); setTimeout(() => nextHand(true), 300); }
+function keepCards(){ if(phase !== "switch") return; phase = "play"; cur = 0; nextHand(true); }
+function dealerPlay(){
+  phase = "dealer"; render(); const live = hands.some(h => !h.surrendered && total(h.cards).t <= 21); const dBJ = dealer.length === 2 && total(dealer).t === 21;
+  const step = () => { const t = total(dealer); const need = live && !dBJ && (t.t < 17 || (t.t === 17 && t.soft && V.h17)); if(need){ dealer.push(draw()); FX.sound("click"); render(); setTimeout(step, 520); } else finishRound(false); };
+  if(V.exposed) setTimeout(step, 400); else setTimeout(() => { render(); setTimeout(step, 500); }, 400);
+}
+function bonusFor(h){
+  if(!V.bonus21 || total(h.cards).t !== 21 || isBJ(h)) return 1; const n = h.cards.length, ranks = h.cards.map(c => c.r).sort().join(","); let f = 1;
+  if(n >= 7) f = 3; else if(n === 6) f = 2; else if(n === 5) f = 1.5;
+  if(n === 3 && ranks === "6,7,8"){ const su = h.cards.map(c => c.s); const same = su.every(s => s === su[0]); f = Math.max(f, same ? (su[0] === "S" ? 3 : 2) : 1.5); }
+  if(n === 3 && ranks === "7,7,7"){ const su = h.cards.map(c => c.s); const same = su.every(s => s === su[0]); f = Math.max(f, same ? (su[0] === "S" ? 3 : 2) : 1.5); } return f;
+}
+function finishRound(peeked){
+  const dt = total(dealer).t, dBJ = dealer.length === 2 && dt === 21, dbust = dt > 21; let net = 0, ret = 0;
+  for(const h of hands){
+    const pt = total(h.cards).t, pbj = isBJ(h); let n = 0, label = "", cls = "";
+    if(h.surrendered){ n = -h.paid / 2; label = "Surrendered"; cls = "p"; ret += h.paid / 2; net += n; h.res = { label, cls, n }; continue; }
+    if(pt > 21){ n = -h.lose; label = "Bust"; cls = "l"; }
+    else if(pbj && dBJ){ if(V.name.includes("Spanish")){ n = h.win * V.bjPay; label = "Blackjack wins!"; cls = "w"; } else { n = 0; label = "Push (both blackjack)"; cls = "p"; } }
+    else if(pbj){ n = h.win * V.bjPay; label = V.bjPay === 1 ? "Blackjack (1:1)" : "Blackjack 3:2"; cls = "w"; }
+    else if(dBJ){ n = -h.lose; label = "Dealer blackjack"; cls = "l"; }
+    else if(dbust){ if(V.push22 && dt === 22){ n = 0; label = "Push (dealer 22)"; cls = "p"; } else { n = h.win; label = "Dealer busts"; cls = "w"; } }
+    else if(pt > dt){ const f = bonusFor(h); n = f > 1 ? h.bet * f + (h.win - h.bet) : h.win; label = f > 1 ? `21 bonus ${f}:1` : "Win"; cls = "w"; }
+    else if(pt === dt){ if(V.p21wins && pt === 21){ const f = bonusFor(h); n = f > 1 ? h.bet * f + (h.win - h.bet) : h.win; label = f > 1 ? `21 bonus ${f}:1` : "21 wins"; cls = "w"; } else if(V.tieLose){ n = -h.lose; label = "Tie: dealer wins"; cls = "l"; } else { n = 0; label = "Push"; cls = "p"; } }
+    else { n = -h.lose; label = "Lose"; cls = "l"; }
+    h.res = { label, cls, n }; net += n; ret += h.paid + n;
+  }
+  chips += ret; session += net; saveChips(); phase = "result"; busy = false; render();
+  FX.sound(net > 0 ? "win" : net < 0 ? "lose" : "push"); if(net > 0 && net >= bet * 2) FX.confetti({ count:70 });
+  const bw = Number(localStorage.getItem(bestWinKey()) || 0); if(net > bw){ try{ localStorage.setItem(bestWinKey(), String(net)); }catch(e){} if(net >= 25) rgReport("blackjack-variants", V.name, "Biggest win", net, { unit:"chips", better:"high", detail:`${hands.length} hand${hands.length > 1 ? "s" : ""}, bet ${bet}`, info:[["Variant", V.name], ["Result"], ["Net win", String(net)], ["Bet", String(bet)], ["Hands", String(hands.length)]] }); }
+  if(chips > peakChips){ peakChips = chips; }
+  if(chips < 5) KIT.status("You're out of chips — press Reset chips.");
+}
+function flushPeak(){ if(peakChips > START && peakChips > Number(localStorage.getItem("bjv_peak") || 0)){ try{ localStorage.setItem("bjv_peak", String(peakChips)); }catch(e){} rgReport("blackjack-variants", "All variants", "Highest balance", peakChips, { unit:"chips", better:"high", detail:"play money", info:[["Highest balance", String(peakChips)]] }); } }
+window.addEventListener("pagehide", flushPeak);
+function newRound(){ phase = "bet"; dealer = []; hands = []; bet = Math.min(lastBet, Math.floor(chips / (V.twoHands ? 2 : 1))); hintText = ""; if(chips < 5){ bet = 0; } render(); }
+
+// ---------- hint: infinite-deck EV ----------
+function probs(){ const p = {}; const n = V.noTens ? 12 : 13; for(const r of RANKS){ if(V.noTens && r === "10") continue; const v = rv(r) === 11 ? 1 : rv(r); p[v] = (p[v] || 0) + 1 / n; } return p; }
+function dealerDist(up, hole){
+  const P = probs(); const memo = new Map();
+  const go = (t, soft) => { if(t > 21) return { bust:1, t22:t === 22 ? 1 : 0 }; if(t > 17 || (t === 17 && !(soft && V.h17)) ) return { [t]:1 }; const key = t + (soft ? "s" : ""); if(memo.has(key)) return memo.get(key); const out = {}; for(const [v, pr] of Object.entries(P)){ let nt = t + Number(v), ns = soft; if(Number(v) === 1 && nt + 10 <= 21){ nt += 10; ns = true; } if(nt > 21 && ns){ nt -= 10; ns = false; } const d = go(nt, ns); for(const k in d) out[k] = (out[k] || 0) + pr * d[k]; } memo.set(key, out); return out; };
+  const start = (upV, holeV) => { let t = upV + holeV, soft = false; if(upV === 11 || holeV === 11){ t = (upV === 11 ? 11 : upV) + (holeV === 11 ? 11 : holeV); if(t > 21){ t -= 10; } soft = true; if(t > 21) soft = false; } return go(t, soft && t <= 21); };
+  if(hole !== undefined) return start(up, hole);
+  const out = {}; let tot = 0; for(const [v, pr] of Object.entries(P)){ const hv = Number(v) === 1 ? 11 : Number(v); const bj = (up === 11 && hv === 10) || (up === 10 && hv === 11); if(V.peek && bj) continue; const d = start(up, hv); tot += pr; for(const k in d) out[k] = (out[k] || 0) + pr * d[k]; } for(const k in out) out[k] /= tot; return out;
+}
+function standEV(pt, dist, winM, loseM){
+  if(pt > 21) return -loseM; let e = 0; for(const [k, pr] of Object.entries(dist)){ if(k === "bust"){ e += pr * winM; continue; } if(k === "t22"){ continue; } const d = Number(k); let r = 0; if(pt > d) r = winM; else if(pt === d) r = V.p21wins && pt === 21 ? winM : V.tieLose ? -loseM : 0; else r = -loseM; e += pr * r; }
+  // dealer 22 handled: dist.bust includes 22; subtract the push share
+  if(V.push22 && dist.t22) e -= dist.t22 * winM; return e;
+}
+function advise(h){
+  const upc = dealer[0], upV = rv(upc.r); const dist = V.exposed ? dealerDist(upV, rv(dealer[1].r)) : dealerDist(upV); const P = probs(); const memoH = new Map();
+  const play = (cards) => { const t = total(cards); const key = t.t + (t.soft ? "s" : "h"); if(memoH.has(key)) return memoH.get(key); const s = standEV(t.t, dist, 1, 1); let hit = 0; for(const [v, pr] of Object.entries(P)){ const nc = cards.concat([{ r:Number(v) === 1 ? "A" : v === "10" ? "10" : String(v), s:"S" }]); const nt = total(nc); hit += pr * (nt.t > 21 ? -1 : play(nc)); } const r = Math.max(s, hit); memoH.set(key, r); return r; };
+  const opts = {}; const t = total(h.cards); opts.stand = standEV(t.t, dist, 1, 1);
+  let hit = 0; for(const [v, pr] of Object.entries(P)){ const nc = h.cards.concat([{ r:Number(v) === 1 ? "A" : String(v), s:"S" }]); const nt = total(nc); hit += pr * (nt.t > 21 ? -1 : play(nc)); } opts.hit = hit;
+  if(canDouble(h)){ const free = V.double === "free"; let d = 0; for(const [v, pr] of Object.entries(P)){ const nc = h.cards.concat([{ r:Number(v) === 1 ? "A" : String(v), s:"S" }]); const nt = total(nc); d += pr * standEV(nt.t, dist, 2, free ? 1 : 2); } opts.double = d / (free ? 1 : 1); if(!free) opts.double = d / 2 * 1; if(!free) opts.double = d / 1; }
+  if(canSplit(h)){ const c0 = h.cards[0]; let e = 0; for(const [v, pr] of Object.entries(P)){ const nc = [c0, { r:Number(v) === 1 ? "A" : String(v), s:"S" }]; const nt = total(nc); e += pr * (c0.r === "A" && !V.name.includes("Spanish") ? standEV(nt.t, dist, 1, V.freeSplit ? 0 : 1) : Math.max(play(nc), standEV(nt.t, dist, 1, V.freeSplit ? 0 : 1))); } opts.split = e + (V.freeSplit ? e : e); if(V.freeSplit){ let e2 = 0; for(const [v, pr] of Object.entries(P)){ const nc = [c0, { r:Number(v) === 1 ? "A" : String(v), s:"S" }]; const nt = total(nc); e2 += pr * Math.max(play(nc), standEV(nt.t, dist, 1, 1)); } opts.split = e2 + e * 1; } }
+  if(V.surrender && h.cards.length === 2 && !h.fromSplit) opts.surrender = -0.5;
+  let best = null; for(const [k, v] of Object.entries(opts)) if(!best || v > best.v) best = { k, v }; return { best, opts };
+}
+function hintNow(){ if(phase !== "play" || busy) return; const h = hands[cur]; if(!h) return; const a = advise(h); hintText = `Hint: <b>${a.best.k === "double" && V.double === "free" ? "free double" : a.best.k === "split" && V.freeSplit ? "free split" : a.best.k}</b> (expected ${a.best.v >= 0 ? "+" : ""}${a.best.v.toFixed(2)} per unit)`; render(); KIT.status(hintText); }
+
+// ---------- rendering ----------
+function render(){
+  $("varSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === prefs.variant)); $("vrule").textContent = V.short;
+  $("bkChips").textContent = "Chips " + chips; $("bkBet").textContent = "Bet " + (phase === "bet" ? bet : hands.reduce((a, h) => a + h.paid, 0)); $("bkNet").textContent = `Session ${session >= 0 ? "+" : ""}${session}`;
+  const hideHole = !V.exposed && (phase === "deal" || phase === "play" || phase === "switch"); const dt = total(dealer);
+  $("dealerZone").innerHTML = dealer.length ? `<div class="lbl">Dealer <i>${hideHole ? (dealer.length ? rv(dealer[0].r) === 11 ? "A" : rv(dealer[0].r) : "") : dt.t + (dt.soft ? " (soft)" : "")}</i></div><div class="cards">${dealer.map((c, i) => cardHtml(c, hideHole && i === 1)).join("")}</div>` : `<div class="lbl">Dealer</div><div class="cards"></div>`;
+  $("hands").innerHTML = hands.map((h, i) => { const t = total(h.cards); const b = isBJ(h); return `<div class="hand ${phase === "play" && i === cur ? "active" : ""}"><div class="lbl" style="font-size:12px;font-weight:800;color:#fff;display:flex;gap:8px;align-items:center">${hands.length > 1 ? "Hand " + (i + 1) : "You"} <i style="font-style:normal;background:rgba(0,0,0,.4);padding:2px 8px;border-radius:999px">${h.cards.length ? (b ? "Blackjack" : t.t + (t.soft && t.t < 21 ? " (soft)" : "")) : ""}</i></div><div class="cards">${h.cards.map(c => cardHtml(c)).join("")}</div><div style="font-size:12px;color:#cfe">Bet ${h.paid}${h.free ? " + free" : ""}${h.doubled ? " (doubled)" : ""}</div>${h.res ? `<div class="res ${h.res.cls}">${h.res.label} ${h.res.n ? (h.res.n > 0 ? "+" : "") + h.res.n : ""}</div>` : ""}</div>`; }).join("");
+  const a = $("actions"); a.innerHTML = ""; const mk = (t, id, cls, fn, dis) => { const b = document.createElement("button"); b.innerHTML = t; b.id = id; if(cls) b.className = cls; b.disabled = !!dis; b.addEventListener("click", fn); a.appendChild(b); return b; };
+  const play = phase === "play" && !busy, h = hands[cur];
+  if(phase === "bet" || phase === "result"){ if(phase === "result") mk("Next hand", "aNext", "primary gold", newRound); else mk(`Deal (${bet}${V.twoHands ? " ×2" : ""})`, "aDeal", "primary gold", deal, bet < 5); if(chips < 5) mk("Reset chips", "aReset", "primary", () => { chips = START; saveChips(); session = 0; peakChips = chips; newRound(); }); }
+  else if(phase === "switch"){ mk("🔄 Switch second cards", "aSwitch", "primary gold", switchCards); mk("Keep hands", "aKeep", "", keepCards); }
+  else { mk("Hit", "aHit", "primary", () => act("hit"), !play); mk("Stand", "aStand", "", () => act("stand"), !play); mk(V.double === "free" ? "Free double" : "Double", "aDbl", "", () => act("double"), !play || !h || !canDouble(h) || (V.double !== "free" && chips < h.bet)); if(V.split) mk(V.freeSplit ? "Free split" : "Split", "aSplit", "", () => act("split"), !play || !h || !canSplit(h)); if(V.surrender) mk("Surrender", "aSur", "", () => act("surrender"), !play || !h || h.cards.length !== 2 || h.fromSplit); mk("💡 Hint", "aHint", "", hintNow, !play); }
+  $("chips").style.display = phase === "bet" ? "" : "none"; $("msgline").textContent = phase === "bet" ? (chips < 5 ? "Out of chips!" : "Place your bet.") : phase === "play" ? (hands.length > 1 ? `Playing hand ${cur + 1}` : "Your move.") : phase === "dealer" ? "Dealer plays…" : phase === "result" ? (hands.reduce((x, y) => x + (y.res ? y.res.n : 0), 0) > 0 ? "You win!" : hands.reduce((x, y) => x + (y.res ? y.res.n : 0), 0) < 0 ? "Dealer wins." : "Push.") : "";
+}
+$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if(b) addBet(Number(b.dataset.v)); });
+$("clearBet").addEventListener("click", () => { if(phase === "bet"){ bet = 0; render(); } }); $("rebet").addEventListener("click", () => { if(phase === "bet"){ bet = 0; addBet(Math.min(lastBet, Math.floor(chips / (V.twoHands ? 2 : 1)))); } });
+$("varSeg").addEventListener("click", async e => { const b = e.target.closest("button"); if(!b || b.dataset.v === prefs.variant) return; if(phase === "play" && !(await KIT.confirmDlg("Change variant? The current hand will be forfeited."))) return; if(phase === "play" || phase === "dealer" || phase === "switch"){ session -= hands.reduce((a, h) => a + h.paid, 0); } token = 0; setVariant(b.dataset.v); newRound(); });
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; const k = e.key.toLowerCase(); if(phase === "play"){ if(k === "h") act("hit"); else if(k === "s") act("stand"); else if(k === "d") act("double"); else if(k === "p") act("split"); } else if((k === " " || k === "enter") && document.activeElement.tagName !== "BUTTON"){ if(phase === "bet") deal(); else if(phase === "result") newRound(); } });
+let token = 0;
+const rules = KIT.box("rulesBox"); $("rulesBtn").addEventListener("click", () => { $("rulesBody").innerHTML = `<h3 style="margin:6px 0">${V.name}</h3><ul>${V.rules.map(r => `<li>${r}</li>`).join("")}</ul><p class="faint">Keys: H hit, S stand, D double, P split, Space deal. Everything is play money.</p>`; rules.open(); }); $("rulesOk").addEventListener("click", rules.close); KIT.wireOverlays(["rulesBox"]);
+V = VARS[prefs.variant] || VARS.spanish; if(!VARS[prefs.variant]) prefs.variant = "spanish"; shoe = newShoe(V); newRound();
+window.__bjv = { get hands(){ return hands; }, get dealer(){ return dealer; }, get chips(){ return chips; }, set chips(v){ chips = v; }, get phase(){ return phase; }, VARS, setVariant, act, deal, addBet, advise, total, isBJ, canSplit, canDouble, get shoe(){ return shoe; }, set shoe(v){ shoe = v; }, finishRound, set bet(v){ bet = v; }, get V(){ return V; }, newRound, dealerDist, standEV, bonusFor, get busy(){ return busy; }, switchCards, keepCards, set dealer(v){ dealer = v; }, set hands(v){ hands = v; }, set phase(v){ phase = v; }, hintNow };
+})();
+</script>
+</body>
+</html>

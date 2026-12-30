@@ -14,11 +14,11 @@ No build step, no installs, no internet needed once you have it.
 ## ✨ Highlights
 
 - **A searchable launcher**: search by name or idea, filter by category or by how you want to play (vs computer, hot-seat, solo, play-money), sort A–Z, newest, recently or most played, star favorites, grid or list view, light and dark, `/` to search, `R` for a random game
-- **34 games**, each a self-contained page
+- **41 games**, each a self-contained page
 - **Play-money casino** with chips and credits (nothing real is ever at stake)
 - **Bots at three skill levels** for the board and card games, or play a friend
 - **High scores** for every game, with click-through details: bets, dice rolls, rule settings, engine strength
-- **Save and replay games**: chess, Remorse Chess and Crazyhouse in PGN, Go in SGF, Shogi in USI notation, and readable text saves for Reversi, Gomoku, Xiangqi, Backgammon, 2048, Sudoku, Battleship, Gin Rummy and Euchre
+- **Save and replay games**: chess, Remorse Chess and Crazyhouse in PGN, Go in SGF, Shogi in USI notation, and readable text saves for Reversi, Gomoku, Xiangqi and Backgammon
 - **Seasonal themes** that re-skin every game, with sound effects and confetti
 - **Works offline**: nothing is loaded from the internet
 
@@ -41,7 +41,7 @@ No build step, no installs, no internet needed once you have it.
 | [**Xiangqi**](One%20File%20Games/xiangqi.html) | Chinese chess: palace, river, cannons, flying generals, perpetual-check rule. Characters or letters on the pieces, three bot levels, hints, undo and saves |
 | [**Crazyhouse**](One%20File%20Games/crazyhouse.html) | Chess where captured pieces go to your pocket and can be dropped back. Three bot levels, hints, undo and PGN saves |
 | [**Backgammon**](One%20File%20Games/backgammon.html) | Full rules with a doubling cube, gammons and backgammons, match lengths 1–7. Three bot levels, hints, step and turn undo, saves |
-| [**Battleship**](One%20File%20Games/battleship.html) | Manual or random fleet placement, three bot levels (the hardest uses probability density), optional shoot-again rule, hot-seat 2-player mode, hints, undo and replayable battles |
+| [**Battleship**](One%20File%20Games/battleship.html) | Manual or random fleet placement, three bot levels (the hardest uses probability density), optional shoot-again rule, hot-seat 2-player mode, hints and undo |
 | [**Mancala**](One%20File%20Games/mancala.html) | Kalah rules: extra turns, captures, 3–6 stones per pit, easy / medium / hard bot, optional hints |
 | [**Ultimate Tic-Tac-Toe**](One%20File%20Games/ultimate-ttt.html) | Nine boards in one, versus the computer (three skill levels) or a friend |
 
@@ -55,8 +55,8 @@ No build step, no installs, no internet needed once you have it.
 | [**Spades**](One%20File%20Games/spades.html) | Partnership bidding (you and Max against two bots), Nil bids, bags, play to 250 or 500 |
 | [**BS (Cheat)**](One%20File%20Games/bs.html) | Bluff your cards away against 1–4 bots and call out their lies |
 | [**Solitaire**](One%20File%20Games/solitaire.html) | Klondike, Spider and FreeCell (pick the game in Settings), drag-and-drop or tap |
-| [**Gin Rummy**](One%20File%20Games/gin-rummy.html) | Knock, gin and undercut with lay-offs, auto-highlighted melds, a first-to-100 match, three bot levels, hints, undo and replayable hands |
-| [**Euchre**](One%20File%20Games/euchre.html) | Four-player partnerships with bowers, stick-the-dealer and going alone. Computer partner and opponents at three levels, hints, undo and saves |
+| [**Gin Rummy**](One%20File%20Games/gin-rummy.html) | Knock, gin and undercut with lay-offs, auto-highlighted melds, a first-to-100 match, three bot levels, hints and undo |
+| [**Euchre**](One%20File%20Games/euchre.html) | Four-player partnerships with bowers, stick-the-dealer and going alone. Computer partner and opponents at three levels, hints and undo |
 
 ### 🎰 Casino (play money)
 
@@ -76,8 +76,15 @@ No build step, no installs, no internet needed once you have it.
 | Game | What it is |
 |---|---|
 | [**Minesweeper Ultra Deluxe**](One%20File%20Games/minesweeper.html) | Ripple reveals, hints, custom boards, best times |
-| [**Sudoku**](One%20File%20Games/sudoku.html) | Four difficulties (every puzzle has one solution), pencil notes, a logical hint that explains itself, custom puzzles, replayable saves |
-| [**2048**](One%20File%20Games/2048.html) | 3×3 to 6×6 boards, swipe or keys, expectimax hint, auto-play, unlimited undo, replayable saves |
+| [**Sudoku**](One%20File%20Games/sudoku.html) | Four difficulties (every puzzle has one solution), pencil notes, a logical hint that explains itself, custom puzzles |
+| [**2048**](One%20File%20Games/2048.html) | 3×3 to 6×6 boards, swipe or keys, expectimax hint, auto-play, unlimited undo |
+| [**Connect Four**](One%20File%20Games/connect-four.html) | Seven by six, against a negamax bot (three levels, the hardest searches 16 moves) or a friend. Hints, undo, resign and keys 1–7 |
+| [**Yahtzee**](One%20File%20Games/yahtzee.html) | Solo, against the computer or hot-seat. Full scorecard with joker rules and the Yahtzee bonus, an expected-value hint and three bot levels |
+| [**Snake**](One%20File%20Games/snake.html) | Three board sizes and speeds, solid or wrap-around walls, swipe or on-screen D-pad, best score per setting |
+| [**Tetris**](One%20File%20Games/tetris.html) | SRS rotation with kicks, hold, three-piece preview, ghost piece, Marathon levels and a 40-line Sprint |
+| [**Pinochle**](One%20File%20Games/pinochle.html) | Four-player partnership auction pinochle with a 48-card deck, automatic meld, card passing, three bot levels, hints and undo |
+| [**Blackjack Variants**](One%20File%20Games/blackjack-variants.html) | Spanish 21, Blackjack Switch, Free Bet and Double Exposure with their own payouts and a strategy hint (play money) |
+| [**Canasta**](One%20File%20Games/canasta.html) | Two-player Canasta with wild cards, red 3s, frozen piles, natural and mixed canastas, three bot levels, hints and undo |
 | [**Pandemic: Hot Zone NA**](Multi-File%20Games/hotzone-na/index.html) | A multi-file strategy game |
 | **Risk** | Work in progress, currently empty |
 

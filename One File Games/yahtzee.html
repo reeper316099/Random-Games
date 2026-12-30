@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Yahtzee</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  #overReplay{ display:none !important; }
+
+  :root{ --bgA:#5a1f1f; --bgB:#1d0b0b; }
+  .diceRow{ display:flex; gap:clamp(6px,2vw,14px); justify-content:center; padding:14px 8px; border-radius:18px; background:radial-gradient(ellipse at 50% 30%, #1e8a5c, #0f5a3a 60%, #083323); box-shadow:inset 0 0 40px rgba(0,0,0,.5), 0 0 0 6px #5b3516; width:min(560px,100%); }
+  .die{ box-sizing:border-box; --s:clamp(44px,12vw,74px); width:var(--s); height:var(--s); border-radius:16%; background:linear-gradient(160deg,#fff,#e6e8f0); box-shadow:0 4px 8px rgba(0,0,0,.5); display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); padding:clamp(5px,1.6vw,9px); cursor:default; position:relative; border:3px solid transparent; transition:transform .12s; }
+  .diceRow .die{ flex:1 1 0; min-width:0; max-width:74px; width:auto; height:auto; aspect-ratio:1/1; }
+  .die.can{ cursor:pointer; } .die.can:hover{ transform:translateY(-3px); }
+  .die.held{ border-color:#ffd36a; transform:translateY(-8px); box-shadow:0 0 0 2px #7a5a00, 0 10px 14px rgba(0,0,0,.5); } .die.held::after{ content:"HELD"; position:absolute; bottom:-18px; left:0; right:0; text-align:center; font-size:10px; font-weight:800; color:#ffd36a; }
+  .die.hintD{ box-shadow:0 0 0 4px #7bf, 0 0 16px #7bf; } .die.blank{ background:rgba(255,255,255,.12); box-shadow:none; }
+  .die.roll{ animation:shake .35s ease; } @keyframes shake{ 0%{ transform:rotate(0) } 25%{ transform:rotate(-14deg) translateY(-4px) } 50%{ transform:rotate(12deg) } 75%{ transform:rotate(-8deg) } 100%{ transform:rotate(0) } }
+  .pip{ width:70%; height:70%; border-radius:50%; background:#1b1c23; place-self:center; box-shadow:inset 0 2px 3px rgba(255,255,255,.2); } .die .pip.red{ background:#c92a3e; }
+  table.card{ border-collapse:collapse; width:min(560px,100%); font-size:13px; background:rgba(0,0,0,.22); border-radius:12px; overflow:hidden; }
+  table.card th, table.card td{ padding:5px 8px; border-bottom:1px solid rgba(255,255,255,.08); text-align:center; } table.card th:first-child, table.card td:first-child{ text-align:left; }
+  table.card thead th{ background:rgba(0,0,0,.3); font-size:12px; } table.card th.cur{ color:var(--gold); }
+  table.card td.open{ color:rgba(255,255,255,.45); } table.card td.pot{ color:#9fe8b8; cursor:pointer; font-weight:800; background:rgba(106,255,182,.07); } table.card td.pot:hover{ background:rgba(106,255,182,.2); }
+  table.card td.hintR{ outline:3px solid #7bf; outline-offset:-3px; } table.card tr.sum td{ background:rgba(255,255,255,.05); font-weight:800; } table.card tr.tot td{ background:rgba(255,211,106,.12); font-weight:900; font-size:14px; }
+  table.card td.fill{ font-weight:800; } table.card td.zero{ color:#ff9a9a; }
+  .rollInfo{ font-weight:800; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>🎲 <span>Yahtzee</span></h1><div class="sub">Roll five dice up to three times a turn and fill all thirteen boxes with the best score.</div></div>
+    <div class="grp">
+      <span class="seg" id="modeSeg" role="group" aria-label="Mode"><button data-v="solo">Solo</button><button data-v="cpu">vs Computer</button><button data-v="two">2 Players</button></span>
+      <span class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span>
+      <button id="rulesBtn">Rules</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="strip" id="topStrip"></div>
+      <div class="bwrap"><div class="diceRow" id="dice"></div>
+        <div class="over" id="over"><div class="card"><div class="ot" id="ot"></div><div class="os" id="os"></div><div class="row2" style="justify-content:center"><button class="primary" id="againBtn">Play again</button><button id="overReplay">⏪ Replay</button></div></div></div></div>
+      <div class="actions"><button id="rollBtn" class="primary gold">🎲 Roll</button><span class="rollInfo" id="rollInfo"></span><button id="hintBtn">💡 Hint</button><button id="undoBtn" title="Take back your last scored box (Ctrl/Cmd+Z)">↩ Undo</button><button id="newBtn">New game</button></div>
+      <table class="card" id="card"></table>
+    </div>
+    <div class="side">
+      <div><h3>Status</h3><div class="status" id="status"></div></div>
+      
+      <div hidden><div class="replayBar" id="replayBar">
+        <div class="rtitle" id="replayTitle"></div>
+        <div class="row2"><button id="rFirst" title="Start">⏮</button><button id="rPrev" title="Back (←)">◀</button><button id="rAuto">▶ Play</button><button id="rNext" title="Forward (→)">▶|</button><button id="rLast" title="End">⏭</button></div>
+        <div class="row2"><button id="rContinue" class="primary">Play on from here</button><button id="rExit">Exit replay</button></div>
+      </div>
+      </div><div id="sidePanel"><h3>Moves <span class="faint">(every roll, hold and score)</span></h3><div class="hist" id="hist"></div></div>
+      <div hidden><div class="savePanel">
+        <h3>Save &amp; load</h3>
+        <input type="text" id="saveName" maxlength="80" placeholder="Name this game (optional)" aria-label="Game name" />
+        <div class="row2"><button id="saveBtn" class="primary">💾 Save game</button><button id="copyBtn">📋 Copy notation</button><button id="replayCurBtn">⏪ Replay this game</button></div>
+        <div class="sstatus" id="saveStatus" role="status"></div>
+        <h3>Saved games <span class="faint" id="saveWhere"></span></h3>
+        <div id="saveList"></div>
+        <details><summary><h3 style="display:inline">Import notation</h3></summary>
+          <textarea id="gameIn" placeholder="Paste a saved game here" aria-label="Notation text"></textarea>
+          <div class="row2" style="margin-top:6px"><button id="gameReplay">▶ Replay</button><button id="gameSave">💾 Save</button></div>
+        </details>
+      </div>
+      
+    </div>
+
+
+  </div>
+</div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Yahtzee rules</h2>
+  <p>13 turns. Each turn you roll five dice, then may hold any and re-roll the rest, up to <b>three rolls</b>. Then write the result in one open box.</p>
+  <ul><li><b>Upper section:</b> total of the matching face (aces to sixes). 63 or more earns a <b>35 bonus</b>.</li><li><b>Lower:</b> 3 / 4 of a kind = sum of all dice; Full House 25; Small Straight 30; Large Straight 40; Yahtzee (five of a kind) 50; Chance = sum.</li>
+  <li><b>Extra Yahtzees:</b> +100 each if the Yahtzee box holds 50. Joker rules then apply: fill the matching upper box if open, else any lower box (Full House / straights score in full).</li><li>If nothing fits, you must take a zero somewhere. Click dice to hold them; click a green score to take it. 💡 shows the best hold or box.</li></ul>
+  <button class="primary" id="rulesOk">Got it</button></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const prefs = KIT.prefs("yahtzee_prefs", { mode:"solo", diff:"medium" });
+const LEVELS = { easy:"Easy", medium:"Medium", hard:"Hard" };
+const CATS = [
+  { id:"ones", n:"Aces", f:1 }, { id:"twos", n:"Twos", f:2 }, { id:"threes", n:"Threes", f:3 }, { id:"fours", n:"Fours", f:4 }, { id:"fives", n:"Fives", f:5 }, { id:"sixes", n:"Sixes", f:6 },
+  { id:"3k", n:"Three of a kind" }, { id:"4k", n:"Four of a kind" }, { id:"fh", n:"Full house" }, { id:"ss", n:"Small straight" }, { id:"ls", n:"Large straight" }, { id:"yz", n:"YAHTZEE" }, { id:"ch", n:"Chance" } ];
+const IDX = Object.fromEntries(CATS.map((c, i) => [c.id, i]));
+const AVG = [2.1, 5.3, 8.6, 12.2, 15.7, 19.2, 21.7, 13.1, 22.6, 29.5, 32.7, 16.9, 22];
+// ---------- scoring ----------
+const counts = d => { const c = [0, 0, 0, 0, 0, 0, 0]; d.forEach(v => c[v]++); return c; }, sum = d => d.reduce((a, b) => a + b, 0), isYz = d => d.every(v => v === d[0]);
+function rawScore(ci, d){
+  const c = counts(d), s = sum(d), mx = Math.max(...c.slice(1)), has = (a) => a.every(v => c[v] > 0);
+  switch(CATS[ci].id){ case "3k": return mx >= 3 ? s : 0; case "4k": return mx >= 4 ? s : 0; case "fh": return c.includes(3) && c.includes(2) ? 25 : 0;
+    case "ss": return has([1, 2, 3, 4]) || has([2, 3, 4, 5]) || has([3, 4, 5, 6]) ? 30 : 0; case "ls": return has([1, 2, 3, 4, 5]) || has([2, 3, 4, 5, 6]) ? 40 : 0; case "yz": return isYz(d) ? 50 : 0; case "ch": return s; default: return c[CATS[ci].f] * CATS[ci].f; }
+}
+const jokerOn = (card, d) => isYz(d) && card[IDX.yz] !== null;
+function legalCats(card, d){
+  const open = CATS.map((_, i) => i).filter(i => card[i] === null);
+  if(jokerOn(card, d)){ const up = d[0] - 1; if(card[up] === null) return [up]; const low = open.filter(i => i >= 6); return low.length ? low : open; }
+  return open;
+}
+function scoreFor(card, ci, d){ if(jokerOn(card, d) && ci >= 6 && CATS[ci].id !== "3k" && CATS[ci].id !== "4k" && CATS[ci].id !== "ch"){ return CATS[ci].id === "fh" ? 25 : CATS[ci].id === "ss" ? 30 : CATS[ci].id === "ls" ? 40 : 0; } return rawScore(ci, d); }
+const upperSum = card => card.slice(0, 6).reduce((a, v) => a + (v || 0), 0);
+const bonusOf = card => upperSum(card) >= 63 ? 35 : 0;
+const totalOf = (card, yb) => card.reduce((a, v) => a + (v || 0), 0) + bonusOf(card) + yb * 100;
+
+// ---------- state machine ----------
+function newState(mode){ const n = mode === "solo" ? 1 : 2; return { mode, n, cur:0, cards:Array.from({ length:n }, () => Array(13).fill(null)), yb:Array(n).fill(0), dice:null, held:[0, 0, 0, 0, 0], rolls:3, over:false, log:[], text:[] }; }
+const pname = (s, p) => s.mode === "solo" ? "You" : s.mode === "cpu" ? (p === 0 ? "You" : "Computer") : "Player " + (p + 1);
+function apply(s, ev){
+  const [k, arg] = ev.split(":"); if(s.over) return "The game is over.";
+  if(k === "R"){ if(s.rolls <= 0) return "No rolls left."; const v = arg.split("").map(Number); if(v.length !== 5 || v.some(x => !(x >= 1 && x <= 6))) return "Bad dice."; if(s.dice){ for(let i = 0; i < 5; i++) if(s.held[i] && s.dice[i] !== v[i]) return "A held die changed."; } s.dice = v; s.rolls--; s.text.push(`${pname(s, s.cur)} rolls ${v.join(" ")}`); }
+  else if(k === "H"){ if(!s.dice || s.rolls <= 0) return "Can't hold now."; s.held = arg.split("").map(Number); if(s.held.length !== 5) return "Bad hold."; s.text.push(`${pname(s, s.cur)} holds ${s.dice.filter((_, i) => s.held[i]).join(" ") || "nothing"}`); }
+  else if(k === "S"){ if(!s.dice) return "Roll first."; const ci = IDX[arg]; if(ci === undefined) return "Unknown box."; const card = s.cards[s.cur]; if(!legalCats(card, s.dice).includes(ci)) return "That box isn't available."; const pts = scoreFor(card, ci, s.dice);
+    if(isYz(s.dice) && card[IDX.yz] === 50) s.yb[s.cur]++; card[ci] = pts; s.text.push(`${pname(s, s.cur)} scores ${pts} in ${CATS[ci].n}`); s.cur = (s.cur + 1) % s.n; s.dice = null; s.held = [0, 0, 0, 0, 0]; s.rolls = 3;
+    if(s.cards.every(c => c.every(v => v !== null))) s.over = true; }
+  else return "Unknown event."; s.log.push(ev); return "";
+}
+// ---------- advisor (expected-value) ----------
+const OUT = []; (function(){ for(let k = 0; k <= 5; k++){ const list = []; (function rec(face, left, cnt){ if(face === 7){ if(left === 0){ let p = 1; let f = 1; for(let i = 2; i <= k; i++) f *= i; let den = 1; for(let i = 1; i <= 6; i++) for(let j = 2; j <= cnt[i]; j++) den *= j; const d = []; for(let i = 1; i <= 6; i++) for(let j = 0; j < cnt[i]; j++) d.push(i); list.push({ d, p:f / den / Math.pow(6, k) }); } return; } for(let c = 0; c <= left; c++){ cnt[face] = c; rec(face + 1, left - c, cnt); } cnt[face] = 0; })(1, k, [0, 0, 0, 0, 0, 0, 0]); OUT[k] = list; } })();
+const TUNE = { avg:0.8, up:1.0, bon:10 };
+function makeAdvisor(card, yb){
+  const open = CATS.map((_, i) => i).filter(i => card[i] === null), memo = new Map(), upNow = upperSum(card);
+  const adj = (ci, d, pts) => { let v = pts - AVG[ci] * TUNE.avg; if(ci < 6){ const par = 3 * CATS[ci].f; v += (pts - par) * TUNE.up; if(upNow + pts >= 63 && upNow < 63) v += TUNE.bon; } if(ci === IDX.yz && pts === 50) v += 18; return v; };
+  const V0 = d => { const key = "0" + d.join(""); let m = memo.get(key); if(m !== undefined) return m; let best = -1e9; for(const ci of legalCats(card, d)){ const v = adj(ci, d, scoreFor(card, ci, d)); if(v > best) best = v; } memo.set(key, best); return best; };
+  const keeps = d => { const seen = new Map(); for(let m = 0; m < 32; m++){ const kept = []; for(let i = 0; i < 5; i++) if(m >> i & 1) kept.push(d[i]); const key = kept.join(""); if(!seen.has(key)) seen.set(key, { mask:m, kept }); } return [...seen.values()]; };
+  const holdEV = (kept, r) => { let t = 0; for(const o of OUT[5 - kept.length]){ t += o.p * V(kept.concat(o.d).sort((a, b) => a - b), r); } return t; };
+  const V = (d, r) => { if(r === 0) return V0(d); const key = r + d.join(""); let m = memo.get(key); if(m !== undefined) return m; let best = -1e9; for(const k of keeps(d)){ const v = holdEV(k.kept, r - 1); if(v > best) best = v; } memo.set(key, best); return best; };
+  return {
+    bestCat(d){ let best = null; for(const ci of legalCats(card, d)){ const v = adj(ci, d, scoreFor(card, ci, d)); if(!best || v > best.v) best = { ci, v }; } return best.ci; },
+    bestHold(d, rollsLeft){ let best = null; for(const k of keeps(d)){ const v = holdEV(k.kept, rollsLeft - 1); if(!best || v > best.v) best = { mask:k.mask, v, kept:k.kept }; } const cur = V0(d); return { mask:best.mask, v:best.v, stop:cur >= best.v - 1e-9 }; }
+  };
+}
+function advise(s, level){
+  const card = s.cards[s.cur], ad = makeAdvisor(card, s.yb[s.cur]), d = s.dice;
+  if(level === "easy"){
+    if(s.rolls > 0 && Math.random() < 0.8){ const c = counts(d); let face = 6, bc = 0; for(let f = 1; f <= 6; f++) if(c[f] > bc || (c[f] === bc && f > face)){ bc = c[f]; face = f; } const mask = d.map(v => v === face ? 1 : 0); if(bc >= 2 || Math.random() < 0.5) return { hold:mask }; return { hold:[0, 0, 0, 0, 0] }; }
+    let bestC = null; for(const ci of legalCats(card, d)){ const sc = scoreFor(card, ci, d) - (ci === IDX.yz && 0); const v = sc + Math.random() * 3; if(!bestC || v > bestC.v) bestC = { ci, v }; } return { cat:bestC.ci }; }
+  if(s.rolls > 0){ const r = level === "medium" ? 1 : s.rolls; const h = ad.bestHold(d, Math.min(r, s.rolls)); if(h.stop && sum(d) > 0 && level !== "medium" || h.stop) return { cat:ad.bestCat(d) }; return { hold:[0, 1, 2, 3, 4].map(i => h.mask >> i & 1) }; }
+  return { cat:ad.bestCat(d) };
+}
+
+// ---------- game ----------
+let S, replay = null, busy = false, token = 0, hint = null, hintsUsed = 0, takebacks = 0, rolling = false;
+const humanTurn = () => !S.over && !replay && (S.mode !== "cpu" || S.cur === 0);
+function newGame(){ token++; busy = false; rolling = false; replay = null; hint = null; hintsUsed = 0; takebacks = 0; S = newState(prefs.mode); $("over").classList.remove("show"); $("saveName").value = ""; render(); }
+function doEv(ev){ const err = apply(S, ev); if(err){ KIT.status(err); return false; } hint = null; return true; }
+function roll(){
+  if(!humanTurn() || busy || S.rolls <= 0 || rolling) return; if(S.dice){ doEv("H:" + S.held.join("")); } const nv = S.dice ? S.dice.map((v, i) => S.held[i] ? v : 1 + Math.floor(Math.random() * 6)) : [0, 0, 0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6));
+  rolling = true; FX.sound("click"); render(); setTimeout(() => { rolling = false; doEv("R:" + nv.join("")); render(); }, FX.reducedMotion ? 0 : 380);
+}
+function score(ci){
+  if(!humanTurn() || busy || !S.dice || rolling) return; if(!legalCats(S.cards[S.cur], S.dice).includes(ci)) return; const pts = scoreFor(S.cards[S.cur], ci, S.dice); if(!doEv("S:" + CATS[ci].id)) return; FX.sound(pts ? "win" : "click"); afterScore();
+}
+function afterScore(){ render(); if(S.over){ finish(); return; } if(S.mode === "cpu" && S.cur === 1) botTurn(); }
+function botTurn(){
+  busy = true; const tok = ++token; render();
+  const step = () => { if(tok !== token || replay) return;
+    if(!S.dice){ doEv("R:" + [0, 0, 0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6)).join("")); rolling = false; render(); return setTimeout(step, 750); }
+    const a = advise(S, prefs.diff);
+    if(a.hold && S.rolls > 0){ const hold = a.hold; S.held = hold.slice(); render(); setTimeout(() => { if(tok !== token || replay) return; doEv("H:" + hold.join("")); const nv = S.dice.map((v, i) => hold[i] ? v : 1 + Math.floor(Math.random() * 6)); doEv("R:" + nv.join("")); render(); setTimeout(step, 750); }, 650); return; }
+    const ci = a.cat !== undefined ? a.cat : advise(Object.assign({}, S, { rolls:0 }), "hard").cat; doEv("S:" + CATS[ci].id); busy = false; afterScore(); };
+  setTimeout(step, 600);
+}
+function finish(){
+  const tot = S.cards.map((c, p) => totalOf(c, S.yb[p])); let title, msg = tot.map((t, p) => `${pname(S, p)} ${t}`).join(" · ");
+  if(S.mode === "solo"){ title = tot[0] >= 300 ? "Great game!" : "Game over"; msg = `Final score <b>${tot[0]}</b>` + (S.yb[0] ? ` (${S.yb[0]} Yahtzee bonus)` : ""); }
+  else { const w = tot[0] === tot[1] ? -1 : tot[0] > tot[1] ? 0 : 1; title = w < 0 ? "Tie game" : S.mode === "cpu" ? (w === 0 ? "You win!" : "Computer wins") : `${pname(S, w)} wins!`; msg = tot.map((t, p) => `${pname(S, p)}: <b>${t}</b>`).join("<br>"); }
+  $("ot").textContent = title; $("os").innerHTML = msg; $("over").classList.add("show"); const good = S.mode === "solo" ? tot[0] >= 250 : S.mode !== "cpu" || tot[0] > tot[1]; if(good){ FX.sound("bigwin"); FX.confetti({ count:130 }); } else FX.sound("lose");
+  if(S.mode !== "two"){ const c = S.cards[0]; rgReport("yahtzee", S.mode === "solo" ? "Solo" : "vs " + LEVELS[prefs.diff], "Best score", tot[0], { unit:"pts", better:"high", detail:`${S.mode === "cpu" ? (tot[0] > tot[1] ? "won" : tot[0] < tot[1] ? "lost" : "tied") + " " + tot[0] + "–" + tot[1] : "solo"}${S.yb[0] ? ", " + S.yb[0] + " bonus Yahtzee" : ""}`,
+    info:[["Mode"], ["Type", S.mode === "solo" ? "Solo" : "vs Computer"], ["Level", S.mode === "cpu" ? LEVELS[prefs.diff] : "–"], ["Score"], ["Upper section", String(upperSum(c))], ["Upper bonus", String(bonusOf(c))], ["Yahtzee bonus", String(S.yb[0] * 100)], ["Total", String(tot[0])], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] }); }
+}
+function hintNow(){
+  if(!humanTurn() || busy || rolling) return; hintsUsed++; if(!S.dice){ KIT.status("Roll the dice first."); return; } const a = advise(S, "hard");
+  if(a.hold && S.rolls > 0){ hint = { hold:a.hold }; const kept = S.dice.filter((_, i) => a.hold[i]); KIT.status(kept.length ? `Hint: keep <b>${kept.join(" ")}</b> and re-roll the rest.` : "Hint: re-roll all five dice."); }
+  else { const ci = a.cat !== undefined ? a.cat : makeAdvisor(S.cards[S.cur], 0).bestCat(S.dice); hint = { cat:ci }; KIT.status(`Hint: take <b>${CATS[ci].n}</b> (${scoreFor(S.cards[S.cur], ci, S.dice)}).`); }
+  render();
+}
+function undo(){
+  if(replay || busy && false) return; const log = S.log.slice(); let cut = -1, s2 = newState(S.mode); const marks = []; for(let i = 0; i < log.length; i++){ marks.push(s2.cur); apply(s2, log[i]); }
+  for(let i = log.length - 1; i >= 0; i--) if(log[i][0] === "S" && (S.mode !== "cpu" || marks[i] === 0)){ cut = i; break; } if(cut < 0) return;
+  token++; busy = false; const s3 = newState(S.mode); for(let i = 0; i < cut; i++) apply(s3, log[i]); S = s3; takebacks++; hint = null; $("over").classList.remove("show"); render();
+}
+
+// ---------- rendering ----------
+const PIPS = { 1:[4], 2:[0, 8], 3:[0, 4, 8], 4:[0, 2, 6, 8], 5:[0, 2, 4, 6, 8], 6:[0, 2, 3, 5, 6, 8] };
+function dieHtml(v, cls, i){ let h = `<div class="die ${cls}" data-i="${i}">`; if(v) for(let c = 0; c < 9; c++) h += PIPS[v].includes(c) ? `<span class="pip ${v === 1 ? "red" : ""}" style="grid-area:${(c / 3 | 0) + 1}/${c % 3 + 1}"></span>` : ""; return h + "</div>"; }
+function render(){
+  const s = replay ? replay.states[replay.idx] : S, rep = !!replay, can = humanTurn() && !busy && !rolling;
+  $("dice").innerHTML = [0, 1, 2, 3, 4].map(i => { const v = rolling && !s.held[i] ? 1 + Math.floor(Math.random() * 6) : s.dice ? s.dice[i] : 0; return dieHtml(v, (s.dice || rolling ? "" : "blank") + (s.held[i] && s.dice ? " held" : "") + (can && s.dice && s.rolls > 0 ? " can" : "") + (rolling && !s.held[i] ? " roll" : "") + (hint && hint.hold && hint.hold[i] && !rep ? " hintD" : ""), i); }).join("");
+  const card = s.cards[s.cur], pot = s.dice && !rep && humanTurn() && !busy ? legalCats(card, s.dice) : [];
+  let h = `<thead><tr><th></th>${s.cards.map((_, p) => `<th class="${p === s.cur && !s.over ? "cur" : ""}">${pname(s, p)}</th>`).join("")}</tr></thead><tbody>`;
+  const cell = (p, ci) => { const v = s.cards[p][ci]; if(v !== null) return `<td class="fill ${v === 0 ? "zero" : ""}">${v}</td>`; if(p === s.cur && pot.includes(ci)) return `<td class="pot ${hint && hint.cat === ci && !rep ? "hintR" : ""}" data-c="${ci}">${scoreFor(card, ci, s.dice)}</td>`; return `<td class="open">·</td>`; };
+  const row = ci => `<tr><td>${CATS[ci].n}</td>${s.cards.map((_, p) => cell(p, ci)).join("")}</tr>`;
+  for(let i = 0; i < 6; i++) h += row(i);
+  h += `<tr class="sum"><td>Upper bonus <small>(63 → 35)</small></td>${s.cards.map(c => `<td>${upperSum(c)}/63${bonusOf(c) ? " ✓ +35" : ""}</td>`).join("")}</tr>`; for(let i = 6; i < 13; i++) h += row(i);
+  h += `<tr class="sum"><td>Yahtzee bonus</td>${s.cards.map((_, p) => `<td>${s.yb[p] ? "+" + s.yb[p] * 100 : "–"}</td>`).join("")}</tr><tr class="tot"><td>Total</td>${s.cards.map((c, p) => `<td>${totalOf(c, s.yb[p])}</td>`).join("")}</tr></tbody>`; $("card").innerHTML = h;
+  const done = s.cards[0].filter(v => v !== null).length; $("topStrip").className = "strip active"; $("topStrip").innerHTML = rep ? `<span>Replay</span>` : s.over ? `<span>Game over</span>` : `<span>${pname(s, s.cur)}</span><i>turn ${Math.min(13, s.cards[s.cur].filter(v => v !== null).length + 1)} of 13</i>`;
+  $("rollInfo").textContent = rep || s.over ? "" : s.rolls === 3 ? "3 rolls left" : s.rolls > 0 ? s.rolls + (s.rolls === 1 ? " roll left" : " rolls left") : "Pick a box";
+  $("rollBtn").disabled = !can || s.rolls <= 0; $("rollBtn").textContent = s.dice ? "🎲 Re-roll held" : "🎲 Roll"; if(s.dice) $("rollBtn").textContent = "🎲 Roll again"; $("hintBtn").disabled = !can || !s.dice; $("undoBtn").disabled = rep || !S.log.some(e => e[0] === "S");
+  KIT.renderHist(rep ? replay.texts : s.text, rep ? replay.idx : null); $("replayBar").classList.toggle("on", rep); document.body.classList.toggle("replaying", rep); segs.forEach(x => x.sync()); $("diffSeg").style.display = prefs.mode === "cpu" ? "" : "none";
+  if(!rep && !s.over && !busy && !rolling && !hint) KIT.status(humanTurn() ? (s.dice ? (s.rolls > 0 ? "Click dice to hold, then roll again — or pick a box." : "Pick a box to score.") : "Roll the dice.") : "…");
+}
+$("dice").addEventListener("click", e => { const d = e.target.closest(".die"); if(!d || !humanTurn() || busy || rolling || !S.dice || S.rolls <= 0) return; const i = Number(d.dataset.i); S.held[i] = S.held[i] ? 0 : 1; hint = null; FX.sound("click"); render(); });
+$("card").addEventListener("click", e => { const c = e.target.closest("td.pot"); if(c) score(Number(c.dataset.c)); });
+$("rollBtn").addEventListener("click", roll); $("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo);
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if(e.key === " " || e.key === "Enter"){ if(!replay && document.activeElement.tagName !== "BUTTON"){ e.preventDefault(); roll(); } } else if(/^[1-5]$/.test(e.key) && humanTurn() && S.dice && S.rolls > 0 && !busy){ const i = Number(e.key) - 1; S.held[i] = S.held[i] ? 0 : 1; hint = null; render(); } else if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
+
+// ---------- notation, replay, saves ----------
+function toText(name){ return `[Game "Yahtzee"]\n[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, ".")}"]\n` + (name ? `[Name "${name.replace(/"/g, "'")}"]\n` : "") + `[Mode "${S.mode}"]\n[Result "${S.over ? S.cards.map((c, p) => totalOf(c, S.yb[p])).join("-") : "*"}"]\n\n${S.log.join(" ")}\n`; }
+function parseText(text){
+  const out = { mode:"solo", evs:[], result:"*", name:"", error:"" };
+  for(const line of String(text || "").split(/\r?\n/)){ const m = /^\s*\[(\w+)\s+"(.*)"\]\s*$/.exec(line); if(m){ const k = m[1].toLowerCase(); if(k === "name") out.name = m[2]; else if(k === "mode") out.mode = ["solo", "cpu", "two"].includes(m[2]) ? m[2] : "solo"; else if(k === "result") out.result = m[2]; continue; }
+    for(const t of line.split(/\s+/)){ if(!t) continue; if(/^(R:[1-6]{5}|H:[01]{5}|S:(ones|twos|threes|fours|fives|sixes|3k|4k|fh|ss|ls|yz|ch))$/.test(t)) out.evs.push(t); else { out.error = `Can't read “${t}”.`; return out; } } }
+  if(!out.evs.length) out.error = "No moves found in that text."; return out;
+}
+function buildGame(rec){ const s = newState(rec.mode), states = [JSON.parse(JSON.stringify(s))], texts = []; for(let i = 0; i < rec.evs.length; i++){ const n = s.text.length, err = apply(s, rec.evs[i]); if(err) return { error:`Event ${i + 1} (${rec.evs[i]}): ${err}` }; texts.push(s.text[s.text.length - 1]); states.push(JSON.parse(JSON.stringify(s))); } return { states, texts }; }
+function startReplay(rec, name){ const b = buildGame(rec); if(b.error) return b.error; token++; busy = false; rolling = false; $("over").classList.remove("show"); replay = { states:b.states, texts:b.texts, idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game"); showPly(0); return ""; }
+function showPly(i){ if(!replay) return; replay.idx = Math.max(0, Math.min(replay.texts.length, i)); render(); KIT.status(`Step ${replay.idx} of ${replay.texts.length}`); }
+function exitReplay(){ replay = null; render(); if(S.over) $("over").classList.add("show"); else if(S.mode === "cpu" && S.cur === 1) botTurn(); }
+function continueReplay(){ if(!replay) return; const k = replay.idx, rec = replay.rec; const s = newState(rec.mode); for(let i = 0; i < k; i++) apply(s, rec.evs[i]); replay = null; prefs.mode = rec.mode; prefs.save(); S = s; hint = null; token++; busy = false; render(); if(S.over) finish(); else if(S.mode === "cpu" && S.cur === 1) botTurn(); }
+KIT.replayBar({ count:() => replay ? replay.texts.length : 0, idx:() => replay ? replay.idx : 0, show:showPly, exit:exitReplay, cont:continueReplay, active:() => !!replay, speed:550 });
+KIT.saves({ id:"yahtzee", localKey:"yahtzee_saves", parse:parseText, replay:startReplay, validate:rec => buildGame(rec).error || "", describe:rec => `${rec.mode === "solo" ? "Solo" : rec.mode === "cpu" ? "vs computer" : "2 players"} · ${rec.evs.length} events${rec.result !== "*" ? " · " + rec.result : ""}`,
+  isReplay:() => !!replay, hasMoves:() => S.log.length > 0, defaultName:() => `${KIT.dateStr()} · ${S.mode}`, liveText:name => toText(name) });
+
+// ---------- wiring ----------
+async function change(k, v){ if(prefs[k] === v) return; if(!replay && !S.over && S.log.length > 4 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = v; prefs.save(); newGame(); }
+const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v))];
+$("newBtn").addEventListener("click", async () => { if(!replay && !S.over && S.log.length > 4 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; newGame(); });
+$("againBtn").addEventListener("click", newGame);
+$("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(null)), "This game"); if(err) KIT.status(err); });
+const rules = KIT.box("rulesBox"); $("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close); KIT.wireOverlays(["rulesBox"]);
+newGame();
+window.__yz = { TUNE, get S(){ return S; }, prefs, CATS, IDX, rawScore, scoreFor, legalCats, newState, apply, advise, makeAdvisor, totalOf, parseText, toText, buildGame, startReplay, roll, score, get replay(){ return replay; }, get busy(){ return busy; }, undo, newGame, doEv, finish };
+})();
+</script>
+</body>
+</html>

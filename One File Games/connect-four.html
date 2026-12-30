@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Connect Four</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  #overReplay{ display:none !important; }
+
+  :root{ --bgA:#1d2f66; --bgB:#0b1230; }
+  .board{ position:relative; display:grid; grid-template-columns:repeat(7,1fr); gap:0; width:100%; aspect-ratio:7/6; background:linear-gradient(160deg,#2457d6,#173a96); border-radius:16px; padding:8px; box-shadow:0 14px 40px rgba(0,0,0,.55), inset 0 0 0 4px #0f2c78; user-select:none; -webkit-user-select:none; }
+  .col{ display:grid; grid-template-rows:repeat(6,1fr); cursor:default; border-radius:12px; position:relative; } .col.can{ cursor:pointer; } .col.can:hover{ background:rgba(255,255,255,.12); }
+  .slot{ position:relative; padding:6%; } .slot::before{ content:""; display:block; width:100%; aspect-ratio:1; border-radius:50%; background:#0a1a4a; box-shadow:inset 0 4px 8px rgba(0,0,0,.6); }
+  .chip{ position:absolute; inset:6%; border-radius:50%; box-shadow:inset 0 -4px 6px rgba(0,0,0,.35), inset 0 3px 5px rgba(255,255,255,.35), 0 2px 4px rgba(0,0,0,.5); }
+  .chip.r{ background:radial-gradient(circle at 35% 30%, #ff7a7a, #d11 70%); } .chip.y{ background:radial-gradient(circle at 35% 30%, #fff3a0, #f2b705 70%); }
+  .chip.drop{ animation:drop var(--dur,.4s) cubic-bezier(.5,0,.9,.5); } @keyframes drop{ from{ transform:translateY(calc(var(--fall) * -100%)); } to{ transform:none; } }
+  .chip.win{ box-shadow:0 0 0 4px #fff, 0 0 16px 4px #fff; animation:pulse 1s ease-in-out infinite; }
+  .chip.last::after{ content:""; position:absolute; left:50%; top:50%; width:22%; height:22%; transform:translate(-50%,-50%); border-radius:50%; background:rgba(0,0,0,.35); }
+  .slot.hintS::after{ content:""; position:absolute; inset:6%; border-radius:50%; border:4px solid #7bf; background:rgba(110,190,255,.3); animation:pulse 1s ease-in-out infinite; }
+  .cnt{ display:inline-block; width:18px; height:18px; border-radius:50%; border:1px solid rgba(0,0,0,.5); } .cnt.r{ background:radial-gradient(circle at 35% 30%, #ff7a7a, #d11 70%); } .cnt.y{ background:radial-gradient(circle at 35% 30%, #fff3a0, #f2b705 70%); }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>🔴 <span>Connect Four</span></h1><div class="sub">Drop discs and line up four in a row — across, up and down or diagonally.</div></div>
+    <div class="grp">
+      <span class="seg" id="modeSeg" role="group" aria-label="Opponent"><button data-v="cpu">vs Computer</button><button data-v="two">2 Players</button></span>
+      <span class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span>
+      <span class="seg" id="sideSeg" role="group" aria-label="You play"><button data-v="1">Red (first)</button><button data-v="2">Yellow</button></span>
+      <button id="rulesBtn">Rules</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="strip" id="topStrip"></div>
+      <div class="bwrap"><div class="board" id="board"></div>
+        <div class="over" id="over"><div class="card"><div class="ot" id="ot"></div><div class="os" id="os"></div><div class="row2" style="justify-content:center"><button class="primary" id="againBtn">Play again</button><button id="overReplay">⏪ Replay</button></div></div></div></div>
+      <div class="strip" id="botStrip"></div>
+      <div class="actions"><button id="hintBtn">💡 Hint</button><button id="undoBtn" title="Take back your last move (Ctrl/Cmd+Z)">↩ Undo</button><button id="resignBtn">🏳 Resign</button><button id="newBtn" class="primary">New game</button></div>
+    </div>
+    <div class="side">
+      <div><h3>Status</h3><div class="status" id="status"></div></div>
+      
+      <div hidden><div class="replayBar" id="replayBar">
+        <div class="rtitle" id="replayTitle"></div>
+        <div class="row2"><button id="rFirst" title="Start">⏮</button><button id="rPrev" title="Back (←)">◀</button><button id="rAuto">▶ Play</button><button id="rNext" title="Forward (→)">▶|</button><button id="rLast" title="End">⏭</button></div>
+        <div class="row2"><button id="rContinue" class="primary">Play on from here</button><button id="rExit">Exit replay</button></div>
+      </div>
+      </div><div id="sidePanel"><h3>Moves <span class="faint">(columns 1–7, left to right)</span></h3><div class="hist" id="hist"></div></div>
+      <div hidden><div class="savePanel">
+        <h3>Save &amp; load</h3>
+        <input type="text" id="saveName" maxlength="80" placeholder="Name this game (optional)" aria-label="Game name" />
+        <div class="row2"><button id="saveBtn" class="primary">💾 Save game</button><button id="copyBtn">📋 Copy notation</button><button id="replayCurBtn">⏪ Replay this game</button></div>
+        <div class="sstatus" id="saveStatus" role="status"></div>
+        <h3>Saved games <span class="faint" id="saveWhere"></span></h3>
+        <div id="saveList"></div>
+        <details><summary><h3 style="display:inline">Import notation</h3></summary>
+          <textarea id="gameIn" placeholder="Paste a saved game here" aria-label="Notation text"></textarea>
+          <div class="row2" style="margin-top:6px"><button id="gameReplay">▶ Replay</button><button id="gameSave">💾 Save</button></div>
+        </details>
+      </div>
+      
+    </div>
+
+
+  </div>
+</div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Connect Four rules</h2>
+  <p>Red and Yellow take turns dropping a disc into one of the seven columns; it falls to the lowest free spot. The first player to get <b>four in a row</b> (horizontally, vertically or diagonally) wins. A full board with no line is a draw.</p>
+  <ul><li>Click a column (or press <b>1–7</b>) to drop. 💡 Hint shows the best column; ↩ Undo takes back your last move (and the reply).</li></ul>
+  <button class="primary" id="rulesOk">Got it</button></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const prefs = KIT.prefs("c4_prefs", { mode:"cpu", diff:"medium", side:1 });
+const LEVELS = { easy:"Easy", medium:"Medium", hard:"Hard" }, W = 7, H = 6, CN = { 1:"Red", 2:"Yellow" };
+const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+// ---------- engine: g[r*W+c], r=0 is the bottom row ----------
+const newPos = () => ({ g:new Int8Array(W * H), h:new Int8Array(W), turn:1, n:0 });
+function wins(g, r, c, p){ for(const [dr, dc] of DIRS){ let k = 1; for(const s of [1, -1]){ let rr = r + dr * s, cc = c + dc * s; while(rr >= 0 && rr < H && cc >= 0 && cc < W && g[rr * W + cc] === p){ k++; rr += dr * s; cc += dc * s; } } if(k >= 4) return true; } return false; }
+function winLine(g, r, c, p){ for(const [dr, dc] of DIRS){ const cells = [[r, c]]; for(const s of [1, -1]){ let rr = r + dr * s, cc = c + dc * s; while(rr >= 0 && rr < H && cc >= 0 && cc < W && g[rr * W + cc] === p){ cells.push([rr, cc]); rr += dr * s; cc += dc * s; } } if(cells.length >= 4) return cells; } return []; }
+function drop(pos, c){ const r = pos.h[c]; pos.g[r * W + c] = pos.turn; pos.h[c]++; pos.n++; const w = wins(pos.g, r, c, pos.turn); const p = pos.turn; pos.turn = 3 - pos.turn; return { r, w, p }; }
+function undrop(pos, c){ pos.h[c]--; pos.g[pos.h[c] * W + c] = 0; pos.n--; pos.turn = 3 - pos.turn; }
+const ORDER = [3, 2, 4, 1, 5, 0, 6];
+const WINDOWS = []; for(let r = 0; r < H; r++) for(let c = 0; c < W; c++) for(const [dr, dc] of DIRS){ const er = r + 3 * dr, ec = c + 3 * dc; if(er < 0 || er >= H || ec < 0 || ec >= W) continue; WINDOWS.push([0, 1, 2, 3].map(k => (r + dr * k) * W + c + dc * k)); }
+function evalPos(pos, me){      // from the point of view of `me`
+  const g = pos.g, opp = 3 - me; let s = 0; for(let r = 0; r < H; r++) if(g[r * W + 3] === me) s += 3; else if(g[r * W + 3] === opp) s -= 3;
+  for(const w of WINDOWS){ let a = 0, b = 0; for(const i of w){ const v = g[i]; if(v === me) a++; else if(v === opp) b++; } if(a && b) continue; if(a === 3) s += 5; else if(a === 2) s += 2; else if(b === 3) s -= 5; else if(b === 2) s -= 2; }
+  return s;
+}
+let nodes = 0, deadline = 0, aborted = false;
+function negamax(pos, depth, alpha, beta, ply){
+  if(pos.n === W * H) return 0; if((++nodes & 2047) === 0 && Date.now() > deadline){ aborted = true; return 0; } if(aborted) return 0;
+  if(depth === 0) return evalPos(pos, pos.turn);
+  let best = -1e9;
+  for(const c of ORDER){ if(pos.h[c] >= H) continue; const r = pos.h[c]; pos.g[r * W + c] = pos.turn; if(wins(pos.g, r, c, pos.turn)){ pos.g[r * W + c] = 0; return 100000 - ply; } pos.g[r * W + c] = 0; }
+  for(const c of ORDER){ if(pos.h[c] >= H) continue; drop(pos, c); const v = -negamax(pos, depth - 1, -beta, -alpha, ply + 1); undrop(pos, c); if(aborted) return 0; if(v > best) best = v; if(v > alpha) alpha = v; if(alpha >= beta) break; }
+  return best === -1e9 ? 0 : best;
+}
+function search(pos, maxDepth, ms){
+  deadline = Date.now() + ms; let best = null; const legal = ORDER.filter(c => pos.h[c] < H); if(legal.length === 1) return { col:legal[0], score:0 };
+  for(let d = 1; d <= maxDepth; d++){
+    aborted = false; nodes = 0; let bc = legal[0], bv = -1e9, scores = {}; const p2 = { g:pos.g.slice(), h:pos.h.slice(), turn:pos.turn, n:pos.n };
+    for(const c of (best ? [best.col, ...legal.filter(x => x !== best.col)] : legal)){ const r = p2.h[c]; p2.g[r * W + c] = p2.turn; let v; if(wins(p2.g, r, c, p2.turn)){ p2.g[r * W + c] = 0; v = 100000; } else { p2.g[r * W + c] = 0; drop(p2, c); v = -negamax(p2, d - 1, -1e9, 1e9, 1); undrop(p2, c); } if(aborted) break; scores[c] = v; if(v > bv){ bv = v; bc = c; } }
+    if(aborted){ break; } best = { col:bc, score:bv, scores }; if(Math.abs(bv) > 50000) break;
+  }
+  return best || { col:legal[0], score:0 };
+}
+function botMove(pos, level){
+  const legal = ORDER.filter(c => pos.h[c] < H);
+  if(level === "easy"){ // win/block if obvious sometimes, else depth-2 with noise
+    const r = search(pos, 2, 150); if(Math.random() < 0.28) return legal[Math.floor(Math.random() * legal.length)]; return r.col; }
+  if(level === "medium") return search(pos, 6, 500).col; return search(pos, 16, 1800).col;
+}
+
+// ---------- game ----------
+let pos, log, res = null, lastWin = [], replay = null, busy = false, token = 0, hint = -1, hintsUsed = 0, takebacks = 0, hoverCol = -1, lastDrop = -1;
+const human = () => prefs.mode === "cpu" ? Number(prefs.side) : 0;
+function newGame(){
+  token++; busy = false; replay = null; res = null; lastWin = []; hint = -1; hintsUsed = 0; takebacks = 0; lastDrop = -1; pos = newPos(); log = []; $("over").classList.remove("show"); $("saveName").value = ""; render(); maybeBot();
+}
+const isHumanTurn = () => !res && !replay && (prefs.mode === "two" || pos.turn === human());
+function play(c){
+  if(res || pos.h[c] >= H) return false; const p = pos.turn, d = drop(pos, c); log.push(c); lastDrop = log.length - 1; hint = -1; FX.sound("click");
+  if(d.w){ res = { win:p, how:"four" }; lastWin = winLine(pos.g, d.r, c, p); } else if(pos.n === W * H) res = { win:0, how:"full" }; render(); if(res) finish(); else maybeBot(); return true;
+}
+function maybeBot(){ if(prefs.mode !== "cpu" || res || replay || pos.turn === human()) return; busy = true; const tok = ++token; render(); setTimeout(() => { if(tok !== token) return; const c = botMove(pos, prefs.diff); busy = false; play(c); }, 350); }
+function finish(){
+  const h = human(), w = res.win, cpu = prefs.mode === "cpu", youWon = cpu && w === h; const mine = log.filter((_, i) => (i % 2 === 0) === (h === 1)).length;
+  $("ot").textContent = !w ? "Draw" : cpu ? (youWon ? "You win!" : "You lose") : `${CN[w]} wins!`; $("os").textContent = !w ? "The board is full." : res.how === "resign" ? `${CN[3 - w]} resigned.` : `Four in a row in ${log.length} moves.`;
+  $("over").classList.add("show"); if(!w) FX.sound("push"); else if(!cpu || youWon){ FX.sound("bigwin"); FX.confetti({ count:150 }); } else FX.sound("lose");
+  if(youWon && res.how === "four") rgReport("connect-four", LEVELS[prefs.diff], "Fewest moves to win", mine, { unit:"moves", better:"low", detail:`as ${CN[h]}`, info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Game"], ["You played", CN[h]], ["Result"], ["Your moves", String(mine)], ["Total moves", String(log.length)], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
+}
+function hintNow(){
+  if(!isHumanTurn() || busy) return; busy = true; const tok = ++token; hintsUsed++; render(); KIT.status("Thinking…", true);
+  setTimeout(() => { if(tok !== token) return; const r = search(pos, 14, 1200); busy = false; hint = r.col; render(); KIT.status(`Hint: column <b>${r.col + 1}</b>.`); }, 30);
+}
+function undo(){
+  if(replay || !log.length) return; token++; busy = false; const cpu = prefs.mode === "cpu"; const keep = log.slice(); keep.pop(); if(cpu && keep.length && ((keep.length % 2 === 0 ? 1 : 2) !== human())) keep.pop();
+  res = null; lastWin = []; rebuild(keep); takebacks++; $("over").classList.remove("show"); hint = -1; lastDrop = -1; render(); maybeBot();
+}
+function rebuild(moves){ pos = newPos(); log = []; for(const c of moves){ const d = drop(pos, c); log.push(c); if(d.w){ res = { win:d.p, how:"four" }; lastWin = winLine(pos.g, d.r, c, d.p); } else if(pos.n === W * H) res = { win:0, how:"full" }; } }
+async function resign(){ if(res || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; token++; busy = false; const loser = prefs.mode === "cpu" ? human() : pos.turn; res = { win:3 - loser, how:"resign" }; render(); finish(); }
+
+// ---------- rendering ----------
+function render(){
+  const P = replay ? replay.pos : pos, L = replay ? replay.log : log, R = replay ? replay.res : res, WL = replay ? replay.win : lastWin; const bd = $("board");
+  const can = isHumanTurn() && !busy; bd.innerHTML = "";
+  for(let c = 0; c < W; c++){ const col = document.createElement("div"); col.className = "col" + (can && P.h[c] < H ? " can" : ""); col.dataset.c = c;
+    for(let r = H - 1; r >= 0; r--){ const s = document.createElement("div"); s.className = "slot" + (hint === c && r === P.h[c] && !replay ? " hintS" : ""); const v = P.g[r * W + c];
+      if(v){ const ch = document.createElement("div"); ch.className = "chip " + (v === 1 ? "r" : "y"); if(WL.some(x => x[0] === r && x[1] === c)) ch.classList.add("win"); const idx = L.length - 1; if(lastDrop >= 0 && !replay && L[idx] === c && r === P.h[c] - 1 && idx === lastDrop){ ch.classList.add("last"); if(!FX.reducedMotion){ ch.classList.add("drop"); ch.style.setProperty("--fall", String(H - r)); ch.style.setProperty("--dur", (0.22 + 0.05 * (H - r)) + "s"); } } else if(replay && L[replay.idx - 1] === c && r === P.h[c] - 1) ch.classList.add("last"); s.appendChild(ch); }
+      col.appendChild(s); }
+    bd.appendChild(col); }
+  const cpu = prefs.mode === "cpu", h = human(); const name = p => cpu ? (p === h ? "You" : "Computer") : CN[p];
+  const strip = (id, p) => { const el = $(id); el.className = "strip" + (!R && P.turn === p && !replay ? " active" : ""); el.innerHTML = `<span class="cnt ${p === 1 ? "r" : "y"}"></span><span>${name(p)}</span><i>(${CN[p]})</i><span class="grow"></span><i>${P.g.reduce((a, v) => a + (v === p ? 1 : 0), 0)} discs</i>`; };
+  const top = cpu ? 3 - h : 2, bot = 3 - top; strip("topStrip", top); strip("botStrip", bot);
+  KIT.renderHist(L.map((c, i) => `${CN[i % 2 + 1][0]}${c + 1}`), replay ? replay.idx : null);
+  $("hintBtn").disabled = !(can); $("undoBtn").disabled = !!replay || !log.length; $("resignBtn").disabled = !!R || !!replay; $("replayBar").classList.toggle("on", !!replay); document.body.classList.toggle("replaying", !!replay);
+  segs.forEach(s => s.sync()); $("sideSeg").style.display = cpu ? "" : "none"; $("diffSeg").style.display = cpu ? "" : "none";
+  if(!replay && !busy) KIT.status(R ? (R.win ? `${CN[R.win]} wins.` : "Draw.") : (cpu ? (pos.turn === h ? "Your turn: pick a column." : "…") : `${CN[pos.turn]} to move.`));
+}
+$("board").addEventListener("click", e => { const c = e.target.closest(".col"); if(c && isHumanTurn() && !busy) play(Number(c.dataset.c)); });
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if(/^[1-7]$/.test(e.key) && isHumanTurn() && !busy) play(Number(e.key) - 1); else if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
+
+// ---------- notation, replay, saves ----------
+function toText(name){
+  const rs = res ? (res.win === 1 ? "1-0" : res.win === 2 ? "0-1" : "1/2-1/2") : "*", cpu = prefs.mode === "cpu";
+  return `[Game "ConnectFour"]\n[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, ".")}"]\n` + (name ? `[Name "${name.replace(/"/g, "'")}"]\n` : "") + `[Red "${cpu ? (human() === 1 ? "You" : "Computer (" + LEVELS[prefs.diff] + ")") : "Player 1"}"]\n[Yellow "${cpu ? (human() === 2 ? "You" : "Computer (" + LEVELS[prefs.diff] + ")") : "Player 2"}"]\n[Result "${rs}"]\n\n${log.map(c => c + 1).join(" ")} ${rs}\n`;
+}
+function parseText(text){
+  const out = { moves:[], result:"*", name:"", error:"" };
+  for(const line of String(text || "").split(/\r?\n/)){ const m = /^\s*\[(\w+)\s+"(.*)"\]\s*$/.exec(line); if(m){ if(m[1].toLowerCase() === "name") out.name = m[2]; else if(m[1].toLowerCase() === "result") out.result = m[2]; continue; }
+    for(const t of line.split(/\s+/)){ if(!t) continue; if(/^[1-7]$/.test(t)) out.moves.push(Number(t) - 1); else if(/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t)){ if(out.result === "*") out.result = t; } else { out.error = `Can't read “${t}”.`; return out; } } }
+  if(!out.moves.length) out.error = "No moves found in that text."; return out;
+}
+function buildGame(rec){ const p = newPos(), states = [], lg = []; let rr = null, wl = []; for(let i = 0; i < rec.moves.length; i++){ const c = rec.moves[i]; if(rr) return { error:`Moves continue after the game ended (move ${i + 1}).` }; if(p.h[c] >= H) return { error:`Move ${i + 1}: column ${c + 1} is full.` }; const d = drop(p, c); lg.push(c); if(d.w){ rr = { win:d.p, how:"four" }; wl = winLine(p.g, d.r, c, d.p); } else if(p.n === W * H) rr = { win:0, how:"full" }; states.push({ g:p.g.slice(), h:p.h.slice(), turn:p.turn, n:p.n, res:rr, win:wl }); } return { states, log:lg, res:rr, win:wl }; }
+function showPly(i){ if(!replay) return; replay.idx = Math.max(0, Math.min(replay.log.length, i)); const s = replay.idx ? replay.states[replay.idx - 1] : newPos(); replay.pos = { g:s.g, h:s.h, turn:s.turn, n:s.n }; replay.res = replay.idx === replay.log.length ? replay.fres : null; replay.win = replay.res ? replay.fwin : []; const l = replay.log.slice(0, replay.idx); const cur = replay; render(); KIT.status(`Move ${replay.idx} of ${replay.log.length}`); }
+function startReplay(rec, name){ const b = buildGame(rec); if(b.error) return b.error; token++; busy = false; $("over").classList.remove("show"); replay = { states:b.states, log:b.log, fres:b.res, fwin:b.win, idx:0, rec, pos:newPos(), res:null, win:[] }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return ""; }
+function exitReplay(){ replay = null; render(); if(res) $("over").classList.add("show"); else maybeBot(); }
+function continueReplay(){ if(!replay) return; const k = replay.idx, mv = replay.log.slice(0, k); replay = null; token++; busy = false; res = null; lastWin = []; rebuild(mv); hint = -1; lastDrop = -1; $("over").classList.remove("show"); render(); if(res) finish(); else maybeBot(); }
+KIT.replayBar({ count:() => replay ? replay.log.length : 0, idx:() => replay ? replay.idx : 0, show:showPly, exit:exitReplay, cont:continueReplay, active:() => !!replay, speed:600 });
+KIT.saves({ id:"connect-four", localKey:"c4_saves", parse:parseText, replay:startReplay, validate:rec => buildGame(rec).error || "", describe:rec => `${rec.moves.length} moves · ${rec.result === "*" ? "unfinished" : rec.result}`,
+  isReplay:() => !!replay, hasMoves:() => log.length > 0, defaultName:() => `${KIT.dateStr()} · ${log.length} moves`, liveText:name => toText(name) });
+
+// ---------- wiring ----------
+async function change(k, v){ if(String(prefs[k]) === String(v)) return; if(!replay && !res && log.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = k === "side" ? Number(v) : v; prefs.save(); newGame(); }
+const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, v => change("side", v))];
+$("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
+$("newBtn").addEventListener("click", async () => { if(!replay && !res && log.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; newGame(); });
+$("againBtn").addEventListener("click", newGame);
+$("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(null)), "This game"); if(err) KIT.status(err); });
+const rules = KIT.box("rulesBox"); $("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close); KIT.wireOverlays(["rulesBox"]);
+newGame();
+window.__c4 = { get pos(){ return pos; }, get log(){ return log; }, get res(){ return res; }, prefs, newPos, drop, wins, search, botMove, play, parseText, toText, buildGame, startReplay, get replay(){ return replay; }, get busy(){ return busy; }, undo, rebuild, newGame, evalPos };
+})();
+</script>
+</body>
+</html>
