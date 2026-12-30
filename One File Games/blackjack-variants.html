@@ -329,6 +329,7 @@ function finishRound(peeked){
     h.res = { label, cls, n }; net += n; ret += h.paid + n;
   }
   chips += ret; session += net; saveChips(); phase = "result"; busy = false; render();
+  window.RGStats && RGStats.result(net > 0 ? "win" : net < 0 ? "loss" : "draw");
   FX.sound(net > 0 ? "win" : net < 0 ? "lose" : "push"); if(net > 0 && net >= bet * 2) FX.confetti({ count:70 });
   const bw = Number(localStorage.getItem(bestWinKey()) || 0); if(net > bw){ try{ localStorage.setItem(bestWinKey(), String(net)); }catch(e){} if(net >= 25) rgReport("blackjack-variants", V.name, "Biggest win", net, { unit:"chips", better:"high", detail:`${hands.length} hand${hands.length > 1 ? "s" : ""}, bet ${bet}`, info:[["Variant", V.name], ["Result"], ["Net win", String(net)], ["Bet", String(bet)], ["Hands", String(hands.length)]] }); }
   if(chips > peakChips){ peakChips = chips; }

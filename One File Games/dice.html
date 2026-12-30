@@ -454,9 +454,10 @@
       rgReport("dice", "", "Biggest single win", profit, { unit:"chips", better:"high", detail:`rolled ${d1}+${d2}`, info:[
         ["The roll"], ["Dice", `${d1} + ${d2} = ${t}`], ["Point before the roll", wasPoint === null ? "none (come-out roll)" : String(wasPoint)], ["Point after", point === null ? "none" : String(point)],
         ["Bets on the table"], ...betRows, ["Totals"], ["Staked", FX.fmt(staked)], ["Paid back", FX.fmt(paid)], ["Profit", "+" + FX.fmt(profit)], ["Chip balance after", FX.fmt(bank)], ["Rolls this session", String(stats.rolls)] ] });
+      window.RGStats && RGStats.result("win");
       FX.sound(profit >= staked * 5 ? "bigwin" : "win");
       if(profit >= Math.max(200, staked * 10)) FX.confetti();
-    } else if(profit < 0) FX.sound("lose");
+    } else if(profit < 0){ window.RGStats && RGStats.result("loss"); FX.sound("lose"); }
     setBank(profit > 0);
     rolling = false;
     if(bank <= 0 && tableTotal() === 0) endRun();

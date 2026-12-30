@@ -694,6 +694,7 @@
     const human = humanSide(), r = game.result, draw = r === "1/2-1/2", winner = r === "1-0" ? 0 : 1, youWon = human >= 0 && !draw && winner === human;
     $("ot").textContent = draw ? "Draw" : human >= 0 ? (youWon ? "You win!" : "You lose") : SIDE[winner] + " wins";
     $("os").textContent = resultText(); $("over").classList.add("show");
+    if(human >= 0) window.RGStats && RGStats.result(draw ? "draw" : youWon ? "win" : "loss");
     if(draw) setTimeout(() => FX.sound("push"), 150);
     else if(human < 0 || youWon){ setTimeout(() => { FX.sound("bigwin"); FX.confetti({ count:160 }); }, 150);
       if(youWon){ const lv = LEVELS[prefs.diff];

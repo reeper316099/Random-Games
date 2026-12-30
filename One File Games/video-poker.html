@@ -230,6 +230,7 @@
     render({ flip }); await wait(250);
     const pay = payout(lastEv, bet);
     if(pay > 0){
+      window.RGStats && RGStats.result("win");
       wins++; win = pay; FX.sound(lastEv.idx <= 3 ? "bigwin" : "win");
       if(lastEv.idx <= 2) FX.confetti({ count:lastEv.idx === 0 ? 260 : 150 });
       setMsg(`${lastEv.name}! +${pay}`, "win");
@@ -239,7 +240,7 @@
         ["The hand"], ["Dealt", initHand.map(ct).join(" ")], ["Held", [...held].sort().map(i => ct(initHand[i])).join(" ") || "nothing (drew all five)"], ["Final hand", hand.map(ct).join(" ")], ["Hand", lastEv.name],
         ["Payout"], ["Bet", bet + " credit" + (bet > 1 ? "s" : "")], ["Paid", pay + (lastEv.idx === 0 && bet === 5 ? " (max-bet royal bonus)" : "")], ["Credits after", FX.fmt(bank)], ["Pay table", "Jacks or Better 9/6"] ] });
       phase = "gamble";
-    } else { setMsg("No win. Better luck next hand.", "lose"); FX.sound("lose"); phase = "bet"; }
+    } else { window.RGStats && RGStats.result("loss"); setMsg("No win. Better luck next hand.", "lose"); FX.sound("lose"); phase = "bet"; }
     busy = false; save(); render(); gambleUI();
     if(phase === "bet" && bank < bet){ if(bank <= 0){ setMsg("Out of credits — reset to keep playing.", "lose"); } else { bet = bank; render(); } }
   }

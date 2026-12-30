@@ -395,6 +395,7 @@ function endHand(){
   let ttl = title;
   if(M.scores[0] >= M.target || M.scores[1] >= M.target){ matchOver = true; M.over = true; M.winner = M.scores[0] >= M.target ? 0 : 1; ttl = M.winner === 0 ? "You win the match!" : "You lose the match"; msg += `<br><b>${ttl}</b>`; }
   $("ot").textContent = ttl; $("os").innerHTML = msg; $("againBtn").textContent = matchOver ? "New match" : "Next hand"; $("over").classList.add("show"); M.dealer = (M.dealer + 1) % 4;
+  if(matchOver) window.RGStats && RGStats.result((M.winner === 0) ? "win" : "loss");
   if(matchOver && M.winner === 0){ FX.sound("bigwin"); FX.confetti({ count:200 }); } else if(matchOver) FX.sound("lose"); else FX.sound(r.team === 0 ? "win" : "lose");
   if(matchOver && M.winner === 0) rgReport("euchre", `${LEVELS[prefs.diff]} · to ${M.target}`, "Best margin", M.scores[0] - M.scores[1], { unit:"pts", better:"high", detail:`final ${M.scores[0]}–${M.scores[1]} after ${M.hands} hands`,
     info:[["Partner", "North (computer)"], ["Level", LEVELS[prefs.diff]], ["Result"], ["Final score", `${M.scores[0]} – ${M.scores[1]}`], ["Hands played", String(M.hands)], ["Hands won", String(M.wins[0])], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });

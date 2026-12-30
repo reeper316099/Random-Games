@@ -358,6 +358,8 @@ function check(){
 function solved(){
   over = true; stopTimer(); const clean = hintsUsed === 0 && !checked && !custom, name = custom ? "Custom" : DIFFS[diff].name;
   $("ot").textContent = "Solved!"; $("os").innerHTML = `${name} · ${fmtT(secs)} · ${mistakes} mistake${mistakes === 1 ? "" : "s"} · ${hintsUsed} hint${hintsUsed === 1 ? "" : "s"}` + (clean ? "" : `<br><small>Not counted for High Scores${custom ? " (custom puzzle)" : " (hints or Check used)"}.</small>`); $("over").classList.add("show");
+  window.RGDaily && RGDaily.done("Solved in " + fmtT(secs));
+  window.RGStats && RGStats.result("win");
   FX.sound("bigwin"); FX.confetti({ count:140 });
   if(clean){ if(!bests[diff] || secs < bests[diff]){ bests[diff] = secs; try{ localStorage.setItem(BESTKEY, JSON.stringify(bests)); }catch(e){} }
     rgReport("sudoku", name, "Fastest solve", secs, { unit:"s", better:"low", detail:`${mistakes} mistakes`, info:[["Result"], ["Difficulty", name], ["Time", fmtT(secs)], ["Mistakes", String(mistakes)], ["Takebacks used", String(takebacks)], ["Given numbers", String(given.filter(Boolean).length)]] }); }

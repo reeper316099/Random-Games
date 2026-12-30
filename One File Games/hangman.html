@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Hangman</title>
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:#eef1fa; background:radial-gradient(900px 560px at 50% -10%, #4a2a52, transparent), #140d18; }
+  .wrap{ max-width:620px; margin:0 auto; padding:48px 12px 40px; display:grid; gap:12px; justify-items:center; grid-template-columns:minmax(0,1fr); }
+  h1{ margin:0; font-size:clamp(24px,5vw,34px); text-align:center; } .sub{ color:#b7bdd6; font-size:13px; text-align:center; }
+  button{ font:inherit; font-weight:700; color:inherit; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:8px 14px; cursor:pointer; } button:hover:not(:disabled){ background:rgba(255,255,255,.17); } button:disabled{ opacity:.45; cursor:default; } button.primary{ background:#4f8cff; border-color:#4f8cff; color:#fff; }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid rgba(255,255,255,.2); border-radius:10px; overflow:hidden; flex-wrap:wrap; } .seg button{ border:0; border-radius:0; } .seg button.on{ background:#ffd36a; color:#2a1a00; }
+  .pill{ padding:4px 12px; border-radius:999px; background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.14); font-weight:700; font-variant-numeric:tabular-nums; }
+  #msg{ min-height:24px; font-weight:800; text-align:center; }
+  details{ max-width:560px; color:#c6cbe2; font-size:13px; } summary{ cursor:pointer; font-weight:700; text-align:center; }
+  svg{ width:min(220px,60vw); stroke:#eef1fa; stroke-width:4; fill:none; stroke-linecap:round; } svg .p{ display:none; } svg .p.on{ display:inline; }
+  .word{ display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:center; } .w{ display:flex; gap:4px; } .l{ width:clamp(22px,7vw,34px); height:44px; border-bottom:3px solid #8a7f9e; display:grid; place-items:center; font-size:26px; font-weight:900; text-transform:uppercase; } .l.miss{ color:#ff8a8a; }
+  .kb{ display:grid; grid-template-columns:repeat(9,1fr); gap:6px; width:min(460px,100%); } .kb button{ padding:10px 0; text-transform:uppercase; } .kb button.g{ background:#2f9e58; } .kb button.x{ background:#5a2b34; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <header><h1>🪢 Hangman</h1><div class="sub">Guess the word one letter at a time before the drawing is finished.</div></header>
+  <span data-season-slot></span>
+  <div class="row"><span class="seg" id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></span><button id="hintBtn">💡 Hint</button><button class="primary" id="newBtn">New word</button></div>
+  <div class="row"><span class="pill" id="cat"></span><span class="pill" id="left"></span><span class="pill" id="streak"></span></div>
+  <svg viewBox="0 0 160 180"><path d="M10 172h100M40 172V12h70v18"/><circle class="p" cx="110" cy="48" r="17"/><path class="p" d="M110 65v52"/><path class="p" d="M110 78l-24 20"/><path class="p" d="M110 78l24 20"/><path class="p" d="M110 117l-20 32"/><path class="p" d="M110 117l20 32"/><path class="p" d="M90 149l-10 3"/><path class="p" d="M130 149l10 3"/></svg>
+  <div class="word" id="word"></div><div id="msg"></div><div class="kb" id="kb"></div>
+  <details><summary>How to play</summary><p>Pick letters. Each wrong one adds a part to the drawing; the round ends when the figure is complete. <b>Easy</b> allows 8 mistakes, <b>Normal</b> 6, <b>Hard</b> 5 and hides the category. A hint reveals a letter and costs one mistake.</p></details>
+</div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id), FX = window.RGFx || { sound(){}, confetti(){} };
+const report = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const store = { get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const stat = o => window.RGStats && RGStats.result(o), daily = window.RGDaily || null, dailyDone = t => daily && daily.done(t);
+function seg(id, value, pick){ const el = $(id); const sync = v => el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(v))); sync(value); el.addEventListener("click", e => { const b = e.target.closest("button"); if(b){ sync(b.dataset.v); pick(b.dataset.v); } }); }
+const CATS = {
+  Animals:"giraffe|elephant|kangaroo|penguin|dolphin|hedgehog|flamingo|crocodile|chimpanzee|porcupine|octopus|jellyfish|squirrel|armadillo|cheetah|walrus|buffalo|platypus|chameleon|pelican|rhinoceros|raccoon|otter|lobster|peacock",
+  Food:"spaghetti|pineapple|avocado|pancake|broccoli|lasagna|cinnamon|blueberry|pretzel|omelette|mushroom|zucchini|croissant|watermelon|guacamole|dumpling|marshmallow|pistachio|sandwich|asparagus|quesadilla|meatball|cucumber|raspberry",
+  Places:"library|lighthouse|volcano|glacier|cathedral|aquarium|airport|museum|castle|harbor|canyon|island|desert|rainforest|stadium|bakery|observatory|vineyard|waterfall|pyramid|subway station|amusement park|botanical garden",
+  Objects:"umbrella|telescope|backpack|compass|typewriter|lantern|keyboard|scissors|envelope|ladder|microscope|suitcase|hammock|teapot|binoculars|calculator|headphones|skateboard|wheelbarrow|chandelier|thermometer|paperclip",
+  Science:"gravity|molecule|electron|galaxy|asteroid|chemistry|eclipse|magnet|fossil|oxygen|neutron|photosynthesis|evolution|friction|velocity|nebula|enzyme|crystal|quantum|algorithm|black hole|solar system",
+  Activities:"gardening|juggling|snorkeling|knitting|archery|fencing|surfing|origami|camping|kayaking|skiing|pottery|calligraphy|bowling|yodeling|sculpting|stargazing|rock climbing|horse riding|ice skating",
+  Phrases:"break the ice|piece of cake|under the weather|once in a blue moon|hit the books|spill the beans|better late than never|out of the blue|costs an arm and a leg|the last straw|call it a day|on cloud nine"
+};
+const MAX = { easy:8, normal:6, hard:5 };
+let level = store.get("hm_level", "normal"), word, cat, got, wrong, penalty, over, hinted, st = store.get("hm_stats", { streak:0, best:0 });
+const misses = () => wrong.length + penalty;
+function fresh(){ const keys = Object.keys(CATS); cat = keys[Math.floor(Math.random() * keys.length)]; const list = CATS[cat].split("|"); word = list[Math.floor(Math.random() * list.length)]; got = new Set(); wrong = []; penalty = 0; over = false; hinted = false; $("msg").textContent = ""; render(); }
+function render(){
+  const max = MAX[level], parts = [...document.querySelectorAll("svg .p")], show = Math.ceil(misses() / max * parts.length); parts.forEach((p, i) => p.classList.toggle("on", i < show));
+  $("word").innerHTML = word.split(" ").map(w => `<span class="w">${[...w].map(c => `<span class="l ${over && !got.has(c) ? "miss" : ""}">${got.has(c) || over ? c : ""}</span>`).join("")}</span>`).join("");
+  $("kb").innerHTML = [..."abcdefghijklmnopqrstuvwxyz"].map(c => `<button data-k="${c}" class="${got.has(c) ? "g" : wrong.includes(c) ? "x" : ""}" ${over || got.has(c) || wrong.includes(c) ? "disabled" : ""}>${c}</button>`).join("");
+  $("cat").textContent = level === "hard" && !over ? "Category hidden" : cat; $("left").textContent = `${Math.max(0, max - misses())} mistakes left`; $("streak").textContent = `Streak ${st.streak} · best ${st.best}`; $("hintBtn").disabled = over || misses() >= max - 1;
+}
+function end(won){
+  over = true; st.streak = won ? st.streak + 1 : 0; st.best = Math.max(st.best, st.streak); store.set("hm_stats", st); stat(won ? "win" : "loss"); dailyDone(won ? `Solved with ${misses()} mistakes` : "Missed it");
+  $("msg").textContent = won ? "You got it!" : `It was “${word}”.`; if(won){ FX.sound("bigwin"); FX.confetti({ count:120 }); if(!hinted) report("hangman", level[0].toUpperCase() + level.slice(1), "Longest streak", st.streak, { unit:"words", better:"high", detail:word, info:[["Word", word], ["Category", cat], ["Mistakes", String(misses())]] }); } else FX.sound("lose");
+}
+function guess(c){ if(over || got.has(c) || wrong.includes(c)) return; if(word.includes(c)){ got.add(c); FX.sound("click"); if([...word].every(x => x === " " || got.has(x))) end(true); } else { wrong.push(c); FX.sound("error"); if(misses() >= MAX[level]) end(false); } render(); }
+$("kb").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if(b) guess(b.dataset.k); });
+document.addEventListener("keydown", e => { if(!e.ctrlKey && !e.metaKey && /^[a-z]$/i.test(e.key)) guess(e.key.toLowerCase()); });
+$("hintBtn").addEventListener("click", () => { if(over) return; const left = [...new Set(word)].filter(c => c !== " " && !got.has(c)); if(!left.length) return; hinted = true; penalty++; guess(left[Math.floor(Math.random() * left.length)]); render(); });
+$("newBtn").addEventListener("click", () => { if((got.size || wrong.length) && !over){ st.streak = 0; store.set("hm_stats", st); } fresh(); });
+seg("level", level, v => { if((got.size || wrong.length) && !over){ st.streak = 0; store.set("hm_stats", st); } level = v; store.set("hm_level", v); fresh(); });
+window.__hm = { get word(){ return word; }, guess, get over(){ return over; } };
+fresh(); if(daily) $("newBtn").hidden = true;
+
+})();
+</script>
+</body>
+</html>

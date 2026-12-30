@@ -14,11 +14,13 @@ No build step, no installs, no internet needed once you have it.
 ## ✨ Highlights
 
 - **A searchable launcher**: search by name or idea, filter by category or by how you want to play (vs computer, hot-seat, solo, play-money), sort A–Z, newest, recently or most played, star favorites, grid or list view, light and dark, `/` to search, `R` for a random game
-- **41 games**, each a self-contained page
+- **51 games**, each a self-contained page
 - **Play-money casino** with chips and credits (nothing real is ever at stake)
 - **Bots at three skill levels** for the board and card games, or play a friend
 - **High scores** for every game, with click-through details: bets, dice rolls, rule settings, engine strength
-- **Save and replay games**: chess, Remorse Chess and Crazyhouse in PGN, Go in SGF, Shogi in USI notation, and readable text saves for Reversi, Gomoku, Xiangqi and Backgammon
+- **Save and replay games**: chess, Remorse Chess and Crazyhouse in PGN, Go in SGF, Shogi in USI notation, and readable text saves for Reversi, Gomoku, Xiangqi, Backgammon, Draughts, Hex and Nine Men's Morris
+- **[Daily challenge](One%20File%20Games/daily.html)**: the same puzzle for everyone each day, with streaks
+- **[Scores & statistics](One%20File%20Games/stats.html)**: wins, losses, streaks and time played, stored in your browser
 - **Seasonal themes** that re-skin every game, with sound effects and confetti
 - **Works offline**: nothing is loaded from the internet
 
@@ -44,12 +46,16 @@ No build step, no installs, no internet needed once you have it.
 | [**Battleship**](One%20File%20Games/battleship.html) | Manual or random fleet placement, three bot levels (the hardest uses probability density), optional shoot-again rule, hot-seat 2-player mode, hints and undo |
 | [**Mancala**](One%20File%20Games/mancala.html) | Kalah rules: extra turns, captures, 3–6 stones per pit, easy / medium / hard bot, optional hints |
 | [**Ultimate Tic-Tac-Toe**](One%20File%20Games/ultimate-ttt.html) | Nine boards in one, versus the computer (three skill levels) or a friend |
+| [**Draughts Variants**](One%20File%20Games/draughts.html) | International 10×10 and Russian draughts with flying kings. Three bot levels, hints, undo and saves |
+| [**Hex**](One%20File%20Games/hex.html) | Connect your two sides on a 7×7, 9×9 or 11×11 rhombus. Three bot levels, hints, undo and saves |
+| [**Nine Men's Morris**](One%20File%20Games/nine-mens-morris.html) | Mills, removals and flying. Three bot levels, hints, undo and saves |
+| [**Dominoes**](One%20File%20Games/dominoes.html) | Draw or Block, first to 100, against one or three computer players, with hints and undo |
 
 ### 🃏 Card games
 
 | Game | What it is |
 |---|---|
-| [**Hearts**](One%20File%20Games/hearts.html) | Four players: card passing, hearts breaking, shooting the moon, play to 50 or 100 |
+| [**Hearts**](One%20File%20Games/hearts.html) | Four players: card passing, hearts breaking, shooting the moon, Classic, Omnibus and Spot Hearts variants, play to 50, 100 or 500, hints |
 | [**Crazy Eights**](One%20File%20Games/crazy-eights.html) | 2–4 players: match suit or rank, eights are wild, optional 2 / Q / A action cards, play a round or to 100 / 200 |
 | [**Cribbage**](One%20File%20Games/cribbage.html) | Six-card cribbage against a bot with a pegboard: the play, the show, the crib, skunks, and a discard hint |
 | [**Spades**](One%20File%20Games/spades.html) | Partnership bidding (you and Max against two bots), Nil bids, bags, play to 250 or 500 |
@@ -57,6 +63,8 @@ No build step, no installs, no internet needed once you have it.
 | [**Solitaire**](One%20File%20Games/solitaire.html) | Klondike, Spider and FreeCell (pick the game in Settings), drag-and-drop or tap |
 | [**Gin Rummy**](One%20File%20Games/gin-rummy.html) | Knock, gin and undercut with lay-offs, auto-highlighted melds, a first-to-100 match, three bot levels, hints and undo |
 | [**Euchre**](One%20File%20Games/euchre.html) | Four-player partnerships with bowers, stick-the-dealer and going alone. Computer partner and opponents at three levels, hints and undo |
+| [**Bridge Lite**](One%20File%20Games/bridge.html) | A simplified auction and full card play with a partner bot and dummy, over four deals, with hints |
+| [**Tile Rummy**](One%20File%20Games/rummikub.html) | Rummikub-style runs and groups with table rearranging, two to four players, three bot levels and hints |
 
 ### 🎰 Casino (play money)
 
@@ -85,6 +93,10 @@ No build step, no installs, no internet needed once you have it.
 | [**Pinochle**](One%20File%20Games/pinochle.html) | Four-player partnership auction pinochle with a 48-card deck, automatic meld, card passing, three bot levels, hints and undo |
 | [**Blackjack Variants**](One%20File%20Games/blackjack-variants.html) | Spanish 21, Blackjack Switch, Free Bet and Double Exposure with their own payouts and a strategy hint (play money) |
 | [**Canasta**](One%20File%20Games/canasta.html) | Two-player Canasta with wild cards, red 3s, frozen piles, natural and mixed canastas, three bot levels, hints and undo |
+| [**Mahjong Solitaire**](One%20File%20Games/mahjong.html) | Turtle and pyramid layouts, always solvable, with hint, undo and shuffle |
+| [**Minesweeper Variants**](One%20File%20Games/minesweeper-variants.html) | Hexagonal, wrap-around and knight's-move Minesweeper |
+| [**Word Guess**](One%20File%20Games/wordle.html) | Find the five-letter word in six tries, with hard mode and streaks |
+| [**Hangman**](One%20File%20Games/hangman.html) | Seven categories and three difficulties |
 | [**Pandemic: Hot Zone NA**](Multi-File%20Games/hotzone-na/index.html) | A multi-file strategy game |
 | **Risk** | Work in progress, currently empty |
 
@@ -123,7 +135,7 @@ Three small files sit next to the launcher and every game uses them:
 A Go + [Wails](https://wails.io) desktop version lives in [`wails-app/`](wails-app/). It adds:
 
 - a **High Scores** tab covering every game, saved to a file on your computer
-- **saved chess and Remorse Chess games**, replayable move by move
+- **saved games** for the board games, replayable move by move
 
 Pushing a `v*` tag builds it for Windows, macOS and Linux and publishes a GitHub Release. See [`wails-app/README.md`](wails-app/README.md).
 

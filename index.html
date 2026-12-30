@@ -43,9 +43,10 @@ button,input,select{font:inherit;color:inherit}
   background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:var(--shadow)}
 h1{margin:0;font-size:1.45rem;letter-spacing:-.4px;line-height:1.1}
 .tag{margin:.15rem 0 0;color:var(--muted);font-size:.88rem}
-.top-actions{display:flex;gap:.5rem}
+.top-actions{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:.5rem .8rem;cursor:pointer;
   font-weight:600;font-size:.88rem;transition:background .15s,border-color .15s,transform .15s}
+a.btn{color:inherit;text-decoration:none}
 .btn:hover{background:var(--panel2);border-color:var(--accent)}
 .btn:active{transform:scale(.97)}
 .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff}
@@ -158,6 +159,8 @@ footer a{color:var(--accent);text-decoration:none}
       <div><h1>Random Games</h1><p class="tag" id="tagline">A pocket arcade of browser games</p></div>
     </div>
     <div class="top-actions">
+      <a class="btn" href="One%20File%20Games/daily.html" style="text-decoration:none">📅 Daily</a>
+      <a class="btn" href="One%20File%20Games/stats.html" style="text-decoration:none">🏆 Scores &amp; stats</a>
       <button class="btn primary" id="random" title="Open a random game (R)">🎲 Surprise me</button>
       <button class="btn" id="theme" title="Toggle light / dark" aria-label="Toggle light or dark theme">🌓</button>
     </div>
@@ -201,21 +204,21 @@ const GAMES = [
     desc:"Your king is secretly one of your pawns. Lose it and you lose instantly.", credit:"bardelo_bardalini", tags:"variant hidden pawn" },
   { id:"checkers", n:2, name:"Checkers", icon:"🔴", cat:"Board", href:F+"checkers.html", players:"1–2", bot:true, two:true, scores:true,
     desc:"Play the computer at three levels or a friend, with hints and undo.", tags:"draughts classic" },
-  { id:"go", n:22, name:"Go", icon:"⚫", cat:"Board", href:F+"go.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+  { id:"go", n:22, name:"Go", icon:"⚫", cat:"Board", href:F+"go.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-29",
     desc:"The ancient territory game on 9×9, 13×13 or 19×19. Handicap, komi, hints, takebacks and SGF saves.", tags:"weiqi baduk stones territory sgf" },
-  { id:"shogi", n:23, name:"Shogi", icon:"☗", cat:"Board", href:F+"shogi.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+  { id:"shogi", n:23, name:"Shogi", icon:"☗", cat:"Board", href:F+"shogi.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-29",
     desc:"Japanese chess with piece drops and promotion. Kanji or icon pieces, handicaps, hints, undo and saved games.", tags:"japanese chess drops kanji" },
-  { id:"reversi", n:24, name:"Reversi", icon:"⚪", cat:"Board", href:F+"reversi.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+  { id:"reversi", n:24, name:"Reversi", icon:"⚪", cat:"Board", href:F+"reversi.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-29",
     desc:"Flip lines of discs and grab the corners. Three bot levels with an exact endgame solver, hints, undo and saved games.", tags:"othello discs flip corners" },
-  { id:"gomoku", n:25, name:"Gomoku & Renju", icon:"⚫", cat:"Board", href:F+"gomoku.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+  { id:"gomoku", n:25, name:"Gomoku & Renju", icon:"⚫", cat:"Board", href:F+"gomoku.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-29",
     desc:"Five in a row on 15×15 or 19×19. Free, standard or Renju rules with forbidden-move marks, hints, undo and saves.", tags:"five in a row renju connect" },
-  { id:"xiangqi", n:26, name:"Xiangqi", icon:"帥", cat:"Board", href:F+"xiangqi.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+  { id:"xiangqi", n:26, name:"Xiangqi", icon:"帥", cat:"Board", href:F+"xiangqi.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-29",
     desc:"Chinese chess with the river, palace, cannons and flying generals. Characters or letters, hints, undo and saves.", tags:"chinese chess cannon general river" },
-  { id:"crazyhouse", n:27, name:"Crazyhouse", icon:"♞", cat:"Board", href:F+"crazyhouse.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+  { id:"crazyhouse", n:27, name:"Crazyhouse", icon:"♞", cat:"Board", href:F+"crazyhouse.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-29",
     desc:"Chess where captured pieces join your pocket and can be dropped back onto the board. Bot levels, hints and PGN saves.", tags:"chess variant drops pocket" },
-  { id:"backgammon", n:28, name:"Backgammon", icon:"🎲", cat:"Board", href:F+"backgammon.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+  { id:"backgammon", n:28, name:"Backgammon", icon:"🎲", cat:"Board", href:F+"backgammon.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-29",
     desc:"Race your checkers home with a doubling cube, gammons and match play. Three bot levels, hints and step-by-step undo.", tags:"dice cube gammon race" },
-  { id:"mancala", n:18, name:"Mancala", icon:"🪨", cat:"Board", href:F+"mancala.html", players:"1", bot:true, scores:true, new:true,
+  { id:"mancala", n:18, name:"Mancala", icon:"🪨", cat:"Board", href:F+"mancala.html", players:"1", bot:true, scores:true, added:"2026-11-19",
     desc:"Kalah: sow stones, chain extra turns, and capture across the board.", tags:"kalah stones seeds" },
   { id:"uttt", n:4, name:"Ultimate Tic-Tac-Toe", icon:"⭕", cat:"Board", href:F+"ultimate-ttt.html", players:"1–2", bot:true, two:true, scores:true,
     desc:"Nine boards in one. Where you play decides where your opponent must go.", tags:"noughts crosses x o" },
@@ -224,9 +227,9 @@ const GAMES = [
     desc:"Pass cards, dodge hearts and the Queen of Spades, or shoot the moon.", tags:"trick taking queen" },
   { id:"spades", n:16, name:"Spades", icon:"♠️", cat:"Cards", href:F+"spades.html", players:"1", bot:true, scores:true,
     desc:"Partnership bidding with a bot teammate, Nil bids and bags.", tags:"trick taking bid partner" },
-  { id:"crazy8", n:17, name:"Crazy Eights", icon:"8️⃣", cat:"Cards", href:F+"crazy-eights.html", players:"1", bot:true, scores:true, new:true,
+  { id:"crazy8", n:17, name:"Crazy Eights", icon:"8️⃣", cat:"Cards", href:F+"crazy-eights.html", players:"1", bot:true, scores:true, added:"2026-11-19",
     desc:"Match suit or rank, eights are wild. 2–4 players with optional action cards.", tags:"uno shedding" },
-  { id:"cribbage", n:20, name:"Cribbage", icon:"📌", cat:"Cards", href:F+"cribbage.html", players:"1", bot:true, scores:true, new:true,
+  { id:"cribbage", n:20, name:"Cribbage", icon:"📌", cat:"Cards", href:F+"cribbage.html", players:"1", bot:true, scores:true, added:"2026-11-19",
     desc:"Peg round the board: fifteens, runs, pairs and the crib, with a discard hint.", tags:"pegging board crib" },
   { id:"bs", n:5, name:"BS (Cheat)", icon:"🤥", cat:"Cards", href:F+"bs.html", players:"1", bot:true, scores:true,
     desc:"Bluff your cards away against 1–4 bots and call out their lies.", tags:"bluff cheat liar" },
@@ -239,7 +242,7 @@ const GAMES = [
     desc:"No-limit hold'em against up to three bots.", tags:"holdem texas cards chips" },
   { id:"videopoker", n:9, name:"Video Poker", icon:"📺", cat:"Casino", href:F+"video-poker.html", players:"1", solo:true, money:true, scores:true,
     desc:"Jacks or Better 9/6: hold, draw, and gamble on the double-up.", tags:"jacks or better machine" },
-  { id:"baccarat", n:21, name:"Baccarat", icon:"🎴", cat:"Casino", href:F+"baccarat.html", players:"1", solo:true, money:true, scores:true, new:true,
+  { id:"baccarat", n:21, name:"Baccarat", icon:"🎴", cat:"Casino", href:F+"baccarat.html", players:"1", solo:true, money:true, scores:true, added:"2026-11-19",
     desc:"Punto Banco with real third-card rules, Player, Banker, Tie and pair bets.", tags:"punto banco shoe" },
   { id:"roulette", n:10, name:"Royal Roulette", icon:"🎡", cat:"Casino", href:F+"roulette.html", players:"1", solo:true, money:true, scores:true,
     desc:"European wheel and the full betting table.", tags:"wheel spin ball" },
@@ -253,33 +256,56 @@ const GAMES = [
 
   { id:"hotzone", n:14, name:"Pandemic: Hot Zone NA", icon:"🦠", cat:"Strategy", href:"Multi-File%20Games/hotzone-na/index.html", players:"1", solo:true,
     desc:"Cooperative disease-fighting strategy across North America.", tags:"pandemic coop disease" },
-  { id:"gin-rummy", n:29, name:"Gin Rummy", icon:"🂡", cat:"Cards", href:F+"gin-rummy.html", players:"1", bot:true, scores:true, new:true,
+  { id:"gin-rummy", n:29, name:"Gin Rummy", icon:"🂡", cat:"Cards", href:F+"gin-rummy.html", players:"1", bot:true, scores:true, added:"2026-12-29",
     desc:"Knock, go gin or undercut. Auto-grouped melds, lay-offs, a first-to-100 match, three bot levels, hints and undo.", tags:"rummy knock gin melds deadwood" },
-  { id:"euchre", n:30, name:"Euchre", icon:"♣", cat:"Cards", href:F+"euchre.html", players:"1", bot:true, scores:true, new:true,
+  { id:"euchre", n:30, name:"Euchre", icon:"♣", cat:"Cards", href:F+"euchre.html", players:"1", bot:true, scores:true, added:"2026-12-29",
     desc:"Four-player partnership trick-taking with bowers, going alone and a computer partner. Three levels, hints and undo.", tags:"bowers trump partners tricks" },
-  { id:"plinko", n:31, name:"Plinko", icon:"🔻", cat:"Casino", href:F+"plinko.html", players:"1", money:true, scores:true, new:true,
+  { id:"plinko", n:31, name:"Plinko", icon:"🔻", cat:"Casino", href:F+"plinko.html", players:"1", money:true, scores:true, added:"2026-12-29",
     desc:"Drop chips through the pegs into multiplier slots. Choose the risk and rows, auto-drop, play money only.", tags:"drop pegs multiplier chips" },
-  { id:"sudoku", n:32, name:"Sudoku", icon:"🔢", cat:"Puzzle", href:F+"sudoku.html", players:"1", solo:true, scores:true, new:true,
+  { id:"sudoku", n:32, name:"Sudoku", icon:"🔢", cat:"Puzzle", href:F+"sudoku.html", players:"1", solo:true, scores:true, added:"2026-12-29",
     desc:"Four difficulties with unique puzzles, notes, a logical hint, undo and custom puzzles.", tags:"numbers grid logic" },
-  { id:"2048", n:33, name:"2048", icon:"🔶", cat:"Puzzle", href:F+"2048.html", players:"1", solo:true, scores:true, new:true,
+  { id:"2048", n:33, name:"2048", icon:"🔶", cat:"Puzzle", href:F+"2048.html", players:"1", solo:true, scores:true, added:"2026-12-29",
     desc:"Slide and merge tiles on a 3×3 to 6×6 grid. Expectimax hint, auto-play and unlimited undo.", tags:"tiles merge slide swipe" },
-  { id:"battleship", n:34, name:"Battleship", icon:"🚢", cat:"Strategy", href:F+"battleship.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+  { id:"battleship", n:34, name:"Battleship", icon:"🚢", cat:"Strategy", href:F+"battleship.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-29",
     desc:"Hide your fleet and hunt theirs. Manual or random placement, three bot levels, hot-seat play, hints and undo.", tags:"ships fleet naval grid" },
-  { id:"connect-four", n:35, name:"Connect Four", icon:"🔴", cat:"Board", href:F+"connect-four.html", players:"1–2", bot:true, two:true, scores:true, new:true,
+  { id:"connect-four", n:35, name:"Connect Four", icon:"🔴", cat:"Board", href:F+"connect-four.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-29",
     desc:"Drop discs and line up four. A search-based bot at three levels (hard looks 16 moves deep), hints, undo and a friend mode.", tags:"discs drop four in a row grid" },
-  { id:"yahtzee", n:36, name:"Yahtzee", icon:"🎲", cat:"Board", href:F+"yahtzee.html", players:"1–2", bot:true, two:true, solo:true, scores:true, new:true,
+  { id:"yahtzee", n:36, name:"Yahtzee", icon:"🎲", cat:"Board", href:F+"yahtzee.html", players:"1–2", bot:true, two:true, solo:true, scores:true, added:"2026-12-29",
     desc:"Roll, hold and fill the scorecard with joker rules and the Yahtzee bonus. Solo, vs the computer or hot-seat, with an expected-value hint.", tags:"dice roll scorecard full house straight" },
-  { id:"snake", n:37, name:"Snake", icon:"🐍", cat:"Puzzle", href:F+"snake.html", players:"1", solo:true, scores:true, new:true,
+  { id:"snake", n:37, name:"Snake", icon:"🐍", cat:"Puzzle", href:F+"snake.html", players:"1", solo:true, scores:true, added:"2026-12-29",
     desc:"Eat, grow and don't crash. Three board sizes and speeds, solid or wrap-around walls, swipe or D-pad on phones.", tags:"arcade grow apple classic" },
-  { id:"tetris", n:38, name:"Tetris", icon:"🧱", cat:"Puzzle", href:F+"tetris.html", players:"1", solo:true, scores:true, new:true,
+  { id:"tetris", n:38, name:"Tetris", icon:"🧱", cat:"Puzzle", href:F+"tetris.html", players:"1", solo:true, scores:true, added:"2026-12-29",
     desc:"Stack and clear lines with SRS rotation, hold, next queue and ghost piece. Marathon with levels, or a 40-line Sprint.", tags:"blocks falling tetromino lines arcade" },
-  { id:"pinochle", n:39, name:"Pinochle", icon:"♠", cat:"Cards", href:F+"pinochle.html", players:"1", bot:true, scores:true, new:true,
+  { id:"pinochle", n:39, name:"Pinochle", icon:"♠", cat:"Cards", href:F+"pinochle.html", players:"1", bot:true, scores:true, added:"2026-12-29",
     desc:"Four-player partnership auction pinochle with a 48-card deck, automatic meld, card passing and a computer partner. Three levels, hints and undo.", tags:"meld bid trump partners tricks double deck" },
-  { id:"blackjack-variants", n:40, name:"Blackjack Variants", icon:"🂱", cat:"Casino", href:F+"blackjack-variants.html", players:"1", solo:true, money:true, scores:true, new:true,
+  { id:"blackjack-variants", n:40, name:"Blackjack Variants", icon:"🂱", cat:"Casino", href:F+"blackjack-variants.html", players:"1", solo:true, money:true, scores:true, added:"2026-12-29",
     desc:"Spanish 21, Blackjack Switch, Free Bet and Double Exposure, each with its own payouts and a basic-strategy hint. Play money only.", tags:"21 spanish switch free bet exposure cards chips" },
-  { id:"canasta", n:41, name:"Canasta", icon:"🂭", cat:"Cards", href:F+"canasta.html", players:"1", bot:true, scores:true, new:true,
-    desc:"Two-player Canasta: wild cards, red 3s, frozen piles, natural and mixed canastas, going out. Three bot levels, hints and undo.", tags:"rummy melds wild pile frozen" }
+  { id:"canasta", n:41, name:"Canasta", icon:"🂭", cat:"Cards", href:F+"canasta.html", players:"1", bot:true, scores:true, added:"2026-12-29",
+    desc:"Two-player Canasta: wild cards, red 3s, frozen piles, natural and mixed canastas, going out. Three bot levels, hints and undo.", tags:"rummy melds wild pile frozen" },
+  { id:"draughts", n:42, name:"Draughts Variants", icon:"⛃", cat:"Board", href:F+"draughts.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-30",
+    desc:"International 10×10 and Russian draughts with flying kings and backward captures. Three bot levels, hints, undo and saved, replayable games.", tags:"checkers international russian flying king board" },
+  { id:"hex", n:43, name:"Hex", icon:"⬡", cat:"Strategy", href:F+"hex.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-30",
+    desc:"Connect your two sides of the rhombus before your opponent connects theirs. Three board sizes, three bot levels, hints, undo and saves.", tags:"connection hexagon abstract" },
+  { id:"nine-mens-morris", n:44, name:"Nine Men's Morris", icon:"◎", cat:"Board", href:F+"nine-mens-morris.html", players:"1–2", bot:true, two:true, scores:true, added:"2026-12-30",
+    desc:"Place, move and fly: form mills to take your opponent's men. Three bot levels, hints, undo and saves.", tags:"mills merels abstract board" },
+  { id:"mahjong", n:45, name:"Mahjong Solitaire", icon:"🀄", cat:"Puzzle", href:F+"mahjong.html", players:"1", bot:false, solo:true, scores:true, added:"2026-12-30",
+    desc:"Clear the turtle or pyramid by matching free tiles. Every deal is solvable, with hint, undo, shuffle and a daily deal.", tags:"tiles matching shanghai daily" },
+  { id:"minesweeper-variants", n:46, name:"Minesweeper Variants", icon:"🧨", cat:"Puzzle", href:F+"minesweeper-variants.html", players:"1", bot:false, solo:true, scores:true, added:"2026-12-30",
+    desc:"Minesweeper on hexagons, on a wrap-around board, or with knight's-move numbers. Flags, chording and hints.", tags:"mines hex torus knight logic" },
+  { id:"wordle", n:47, name:"Word Guess", icon:"🟩", cat:"Puzzle", href:F+"wordle.html", players:"1", bot:false, solo:true, scores:true, added:"2026-12-30",
+    desc:"Find the five-letter word in six tries, with optional hard mode, streaks and a daily word.", tags:"wordle word letters daily" },
+  { id:"hangman", n:48, name:"Hangman", icon:"🪢", cat:"Puzzle", href:F+"hangman.html", players:"1", bot:false, solo:true, scores:true, added:"2026-12-30",
+    desc:"Guess the word or phrase letter by letter. Seven categories, three difficulties and a daily word.", tags:"word letters guessing daily" },
+  { id:"dominoes", n:49, name:"Dominoes", icon:"🁫", cat:"Board", href:F+"dominoes.html", players:"1", bot:true, scores:true, added:"2026-12-30",
+    desc:"Draw or Block dominoes, first to 100, against one or three computer players. Hints and undo.", tags:"tiles bones draw block" },
+  { id:"bridge", n:50, name:"Bridge Lite", icon:"🌉", cat:"Cards", href:F+"bridge.html", players:"1", bot:true, scores:true, added:"2026-12-30",
+    desc:"You and a partner bot: a simplified auction, then play the contract with dummy on the table. Four-deal matches with hints.", tags:"trick taking contract partner auction" },
+  { id:"rummikub", n:51, name:"Tile Rummy", icon:"🔢", cat:"Board", href:F+"rummikub.html", players:"1", bot:true, scores:true, added:"2026-12-30",
+    desc:"Rummikub-style: meld runs and groups and rearrange the table. Two to four players, three bot levels, hints.", tags:"rummikub tiles melds rummy" }
 ];
+// a game is "new" for two weeks after the day it was added
+const NEW_DAYS = 14;
+GAMES.forEach(g => { g.new = !!g.added && Date.now() - Date.parse(g.added) < NEW_DAYS * 864e5; });
 const CATS = ["Board","Cards","Casino","Puzzle","Strategy"];
 const CAT_ICON = { Board:"♟️", Cards:"🃏", Casino:"🎰", Puzzle:"🧩", Strategy:"🧠" };
 const CAT_VAR = c => "var(--c-" + c.toLowerCase() + ")";

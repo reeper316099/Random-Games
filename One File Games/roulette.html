@@ -517,9 +517,10 @@
           ["The spin"], ["Number", `${n} (${colorOf(n)})`], ["Bets placed"], ...betRows, ["Totals"], ["Total staked", FX.fmt(total)], ["Returned", FX.fmt(res.returned)], ["Net win", "+" + FX.fmt(net)], ["Balance after", FX.fmt(bank)], ["Spins this session", String(stats.spins)] ] });
         setMsg(`🎉 ${n} ${cname(n)}! You won ${FX.fmt(net)} chips.`);
         FX.floatText($("bank"), "+" + FX.fmt(net), "#6affb6");
+        window.RGStats && RGStats.result(res.returned >= total ? "win" : "loss");
         if(res.returned >= total * 12){ FX.sound("bigwin"); FX.confetti({ count: 200 }); pause += 800; } else FX.sound("win");
-      } else setMsg(`${n} ${cname(n)} — you got ${FX.fmt(res.returned)} back, net ${FX.fmt(net)}.`);
-    } else { setMsg(`${n} ${cname(n)} — no winning bets. You lost ${FX.fmt(total)}.`); FX.sound("lose"); }
+      } else { window.RGStats && RGStats.result("loss"); setMsg(`${n} ${cname(n)} — you got ${FX.fmt(res.returned)} back, net ${FX.fmt(net)}.`); }
+    } else { window.RGStats && RGStats.result("loss"); setMsg(`${n} ${cname(n)} — no winning bets. You lost ${FX.fmt(total)}.`); FX.sound("lose"); }
     setBank(true);
     await sleep(pause);
     bets.clear(); order = []; chipEls.forEach(e => e.remove()); chipEls.clear();

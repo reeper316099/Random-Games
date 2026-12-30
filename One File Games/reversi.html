@@ -409,6 +409,7 @@ function finish(){
   const empt = 64 - bl - wh, blF = bl + (bl > wh ? empt : 0), whF = wh + (wh > bl ? empt : 0);
   game.result = game.resigned ? `${game.resigned === 1 ? "Black" : "White"} resigned. ` + (game.resigned === 1 ? "White" : "Black") + " wins." : bl === wh ? `Draw: ${bl} – ${wh}.` : `${bl > wh ? "Black" : "White"} wins ${blF} – ${whF}.`;
   const draw = bl === wh && !game.resigned, winner = game.resigned ? 3 - game.resigned : bl > wh ? 1 : 2, youWon = human && !draw && winner === human;
+  if(human) window.RGStats && RGStats.result(draw ? "draw" : youWon ? "win" : "loss");
   $("ot").textContent = draw ? "Draw" : human ? (youWon ? "You win!" : "You lose") : (winner === 1 ? "Black wins" : "White wins"); $("os").textContent = game.result; $("over").classList.add("show");
   if(draw) setTimeout(() => FX.sound("push"), 150); else if(!human || youWon){ setTimeout(() => { FX.sound("bigwin"); FX.confetti({ count:150 }); }, 150); } else setTimeout(() => FX.sound("lose"), 150);
   if(human && !game.resigned){ const me = human === 1 ? blF : whF, them = human === 1 ? whF : blF;

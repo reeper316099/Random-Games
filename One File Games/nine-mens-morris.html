@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Nine Men's Morris</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  :root{ --bgA:#5a3a1a; --bgB:#1d1108; }
+  .cnt{ display:inline-block; width:18px; height:18px; border-radius:50%; border:1px solid rgba(0,0,0,.5); }
+
+
+  #board{ width:100%; aspect-ratio:1; border-radius:18px; background:linear-gradient(160deg,#e2b877,#c08d4a); box-shadow:0 14px 40px rgba(0,0,0,.55); position:relative; } #board svg{ width:100%; height:100%; display:block; }
+  #board .pt{ cursor:pointer; } .cnt.p1{ background:#f4efe3; } .cnt.p2{ background:#26201c; }
+
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>◎ <span>Nine Men's Morris</span></h1><div class="sub">Place nine pieces, form mills of three and strip your opponent down to two.</div></div>
+    <div class="grp">
+      <span class="seg" id="modeSeg" role="group" aria-label="Opponent"><button data-v="cpu">vs Computer</button><button data-v="two">2 Players</button></span>
+      <span class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span>
+      <span class="seg" id="sideSeg" role="group" aria-label="You play"><button data-v="1">White (first)</button><button data-v="2">Black</button></span>
+      <button id="rulesBtn">Rules</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="strip" id="topStrip"></div>
+      <div class="bwrap"><div id="board"></div>
+        <div class="over" id="over"><div class="card"><div class="ot" id="ot"></div><div class="os" id="os"></div><div class="row2" style="justify-content:center"><button class="primary" id="againBtn">Play again</button><button id="overReplay">⏪ Replay</button></div></div></div></div>
+      <div class="strip" id="botStrip"></div>
+      <div class="actions"><button id="hintBtn">💡 Hint</button><button id="undoBtn" title="Take back your last move (Ctrl/Cmd+Z)">↩ Undo</button><button id="resignBtn">🏳 Resign</button><button id="newBtn" class="primary">New game</button></div>
+    </div>
+    <div class="side">
+      <div><h3>Status</h3><div class="status" id="status"></div></div>
+      
+      <div class="replayBar" id="replayBar">
+        <div class="rtitle" id="replayTitle"></div>
+        <div class="row2"><button id="rFirst" title="Start">⏮</button><button id="rPrev" title="Back (←)">◀</button><button id="rAuto">▶ Play</button><button id="rNext" title="Forward (→)">▶|</button><button id="rLast" title="End">⏭</button></div>
+        <div class="row2"><button id="rContinue" class="primary">Play on from here</button><button id="rExit">Exit replay</button></div>
+      </div>
+      <div id="sidePanel"><h3>Moves <span class="faint">(points like a7-d7; xb4 removes a piece)</span></h3><div class="hist" id="hist"></div></div>
+      <div class="savePanel">
+        <h3>Save &amp; load</h3>
+        <input type="text" id="saveName" maxlength="80" placeholder="Name this game (optional)" aria-label="Game name" />
+        <div class="row2"><button id="saveBtn" class="primary">💾 Save game</button><button id="copyBtn">📋 Copy notation</button><button id="replayCurBtn">⏪ Replay this game</button></div>
+        <div class="sstatus" id="saveStatus" role="status"></div>
+        <h3>Saved games <span class="faint" id="saveWhere"></span></h3>
+        <div id="saveList"></div>
+        <details><summary><h3 style="display:inline">Import notation</h3></summary>
+          <textarea id="gameIn" placeholder="Paste a saved game here" aria-label="Notation text"></textarea>
+          <div class="row2" style="margin-top:6px"><button id="gameReplay">▶ Replay</button><button id="gameSave">💾 Save</button></div>
+        </details>
+      </div>
+      
+    </div>
+
+
+  </div>
+</div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Nine Men's Morris rules</h2><p>White and Black take turns <b>placing</b> nine pieces on the points. Then they <b>move</b> one piece along a line to an empty neighbour.</p><ul><li>Three in a row along a line is a <b>mill</b>: remove one enemy piece (not from a mill unless all are in mills).</li><li>A player down to three pieces may <b>fly</b> to any empty point.</li><li>You lose with two pieces or no legal move. 50 moves without a mill is a draw.</li></ul><button class="primary" id="rulesOk">Got it</button></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+/*META{"title":"Nine Men's Morris","icon":"◎","names":["White","Black"],"bg":["#5a3a1a","#1d1108"],"sub":"Place nine pieces, form mills of three and strip your opponent down to two.","movesHint":"points like a7-d7; xb4 removes a piece","rules":"<p>White and Black take turns <b>placing</b> nine pieces on the points. Then they <b>move</b> one piece along a line to an empty neighbour.</p><ul><li>Three in a row along a line is a <b>mill</b>: remove one enemy piece (not from a mill unless all are in mills).</li><li>A player down to three pieces may <b>fly</b> to any empty point.</li><li>You lose with two pieces or no legal move. 50 moves without a mill is a draw.</li></ul>"}META*/
+/*CSS
+  #board{ width:100%; aspect-ratio:1; border-radius:18px; background:linear-gradient(160deg,#e2b877,#c08d4a); box-shadow:0 14px 40px rgba(0,0,0,.55); position:relative; } #board svg{ width:100%; height:100%; display:block; }
+  #board .pt{ cursor:pointer; } .cnt.p1{ background:#f4efe3; } .cnt.p2{ background:#26201c; }
+CSS*/
+const G = (() => {
+  const XY = [[0,0],[3,0],[6,0],[1,1],[3,1],[5,1],[2,2],[3,2],[4,2],[0,3],[1,3],[2,3],[4,3],[5,3],[6,3],[2,4],[3,4],[4,4],[1,5],[3,5],[5,5],[0,6],[3,6],[6,6]];
+  const NAME = XY.map(([x, y]) => "abcdefg"[x] + (7 - y)), IDX = Object.fromEntries(NAME.map((n, i) => [n, i]));
+  const MILLS = [[0,1,2],[3,4,5],[6,7,8],[9,10,11],[12,13,14],[15,16,17],[18,19,20],[21,22,23],[0,9,21],[3,10,18],[6,11,15],[1,4,7],[16,19,22],[8,12,17],[5,13,20],[2,14,23]];
+  const ADJ = XY.map(() => new Set()); for(const [a, b, c] of MILLS){ ADJ[a].add(b); ADJ[b].add(a); ADJ[b].add(c); ADJ[c].add(b); }
+  const inMill = (b, i, p) => MILLS.some(m => m.includes(i) && m.every(j => b[j] === p));
+  const count = (b, p) => b.reduce((a, v) => a + (v === p ? 1 : 0), 0);
+  const removable = (b, p) => { const all = []; for(let i = 0; i < 24; i++) if(b[i] === p) all.push(i); const free = all.filter(i => !inMill(b, i, p)); return free.length ? free : all; };
+  function moves(s){
+    const p = s.turn, b = s.b, out = [];
+    const add = (base, nb, to) => { if(inMill(nb, to, p)){ for(const r of removable(nb, 3 - p)) out.push(base + "x" + NAME[r]); } else out.push(base); };
+    if(s.hand[p - 1] > 0){ for(let to = 0; to < 24; to++) if(!b[to]){ const nb = b.slice(); nb[to] = p; add(NAME[to], nb, to); } return out; }
+    const fly = count(b, p) === 3;
+    for(let from = 0; from < 24; from++) if(b[from] === p) for(const to of fly ? NAME.map((_, i) => i) : ADJ[from]) if(!b[to]){ const nb = b.slice(); nb[from] = 0; nb[to] = p; add(NAME[from] + "-" + NAME[to], nb, to); }
+    return out;
+  }
+  const parts = m => { const [main, rem] = m.split("x"); const [a, c] = main.split("-"); return c ? { from:IDX[a], to:IDX[c], rem:rem ? IDX[rem] : -1 } : { from:-1, to:IDX[a], rem:rem ? IDX[rem] : -1 }; };
+  function apply(s, m){ const { from, to, rem } = parts(m), b = s.b.slice(), hand = s.hand.slice(), p = s.turn; if(from >= 0) b[from] = 0; else hand[p - 1]--; b[to] = p; if(rem >= 0) b[rem] = 0; return { b, hand, turn:3 - p, quiet:rem >= 0 || from < 0 ? 0 : s.quiet + 1 }; }
+  function result(s){
+    for(const p of [1, 2]) if(!s.hand[p - 1] && count(s.b, p) < 3) return { win:3 - p, why:`${p === 1 ? "White" : "Black"} has only two pieces left.` };
+    if(s.quiet >= 50) return { win:0, why:"50 moves without a mill." };
+    if(!moves(s).length) return { win:3 - s.turn, why:`${s.turn === 1 ? "White" : "Black"} cannot move.` };
+    return null;
+  }
+  function evaluate(s, me){
+    const side = p => { let v = (count(s.b, p) + s.hand[p - 1]) * 100; for(const m of MILLS){ let mine = 0, empty = 0; for(const i of m){ if(s.b[i] === p) mine++; else if(!s.b[i]) empty++; } if(mine === 3) v += 18; else if(mine === 2 && empty === 1) v += 14; }
+      for(let i = 0; i < 24; i++) if(s.b[i] === p) for(const j of ADJ[i]) if(!s.b[j]) v += 3; return v; };
+    return side(me) - side(3 - me);
+  }
+  let sel = -1, pending = null, lastState = null;
+  function render(el, s, ctx){
+    if(lastState !== s){ sel = -1; pending = null; lastState = s; }
+    const P = 9, pos = i => [P + XY[i][0] * (82 / 6), P + XY[i][1] * (82 / 6)];
+    const h = ctx.hint ? parts(ctx.hint) : null, last = ctx.last ? parts(ctx.last) : null;
+    let b = s.b; if(pending){ b = s.b.slice(); if(pending.from >= 0) b[pending.from] = 0; b[pending.to] = s.turn; }
+    let svg = `<svg viewBox="0 0 100 100">`;
+    for(const m of MILLS){ const [a, c] = [pos(m[0]), pos(m[2])]; svg += `<line x1="${a[0]}" y1="${a[1]}" x2="${c[0]}" y2="${c[1]}" stroke="#4a2c0f" stroke-width=".8"/>`; }
+    const targets = new Set(), rems = new Set();
+    if(pending) for(const m of ctx.moves){ const q = parts(m); if(q.from === pending.from && q.to === pending.to && q.rem >= 0) rems.add(q.rem); }
+    else for(const m of ctx.moves){ const q = parts(m); if(q.from < 0) targets.add(q.to); else if(sel < 0) targets.add(q.from); else if(q.from === sel) targets.add(q.to); }
+    for(let i = 0; i < 24; i++){ const [x, y] = pos(i);
+      svg += `<g class="pt" data-i="${i}"><circle cx="${x}" cy="${y}" r="6" fill="transparent"/><circle cx="${x}" cy="${y}" r="1.4" fill="#4a2c0f"/>`;
+      if(b[i]) svg += `<circle cx="${x}" cy="${y}" r="4.6" fill="${b[i] === 1 ? "#f4efe3" : "#26201c"}" stroke="${sel === i ? "#1e6bff" : rems.has(i) ? "#d11" : "#000"}" stroke-width="${sel === i || rems.has(i) ? 1.3 : .4}"/>`;
+      if(targets.has(i) && !pending) svg += `<circle cx="${x}" cy="${y}" r="${b[i] ? 5.4 : 2.3}" fill="${b[i] ? "none" : "rgba(30,107,255,.45)"}" stroke="rgba(30,107,255,.55)" stroke-width=".6"/>`;
+      if(last && last.to === i) svg += `<circle cx="${x}" cy="${y}" r="1.2" fill="#e8801a"/>`;
+      if(h && (h.to === i || h.from === i)) svg += `<circle cx="${x}" cy="${y}" r="5.6" fill="none" stroke="#0a7" stroke-width="1.2" stroke-dasharray="2 1"/>`;
+      if(h && h.rem === i) svg += `<text x="${x}" y="${y + 2}" text-anchor="middle" font-size="6" fill="#d11" font-weight="900">✕</text>`;
+      svg += `</g>`; }
+    el.innerHTML = svg + "</svg>";
+    el.onclick = e => { const g = e.target.closest(".pt"); if(!g || !ctx.can) return; const i = Number(g.dataset.i);
+      if(pending){ const m = ctx.moves.find(m => { const q = parts(m); return q.from === pending.from && q.to === pending.to && q.rem === i; }); if(m){ pending = null; sel = -1; ctx.play(m); } else { pending = null; ctx.rerender(); } return; }
+      if(s.b[i] === s.turn && !s.hand[s.turn - 1]){ sel = sel === i ? -1 : i; ctx.rerender(); return; }
+      const from = s.hand[s.turn - 1] ? -1 : sel, opts = ctx.moves.filter(m => { const q = parts(m); return q.from === from && q.to === i; });
+      if(!opts.length) return; if(parts(opts[0]).rem >= 0){ pending = { from, to:i }; ctx.rerender(); const st = document.getElementById("status"); if(st) st.textContent = "Mill! Click an enemy piece to remove."; } else ctx.play(opts[0]); };
+  }
+  return { id:"nine-mens-morris", names:["", "White", "Black"], options:[], init:() => ({ b:Array(24).fill(0), hand:[9, 9], turn:1, quiet:0 }), turn:s => s.turn, moves, apply, result, evaluate,
+    order:(s, ms) => ms.slice().sort((a, b) => (b.includes("x") ? 1 : 0) - (a.includes("x") ? 1 : 0)), render, info:(s, p) => `${s.hand[p - 1] ? s.hand[p - 1] + " to place · " : ""}${count(s.b, p)} on board`,
+    prompt:s => s.hand[s.turn - 1] ? "Your turn: place a piece." : "Your turn: pick a piece, then where to move it." };
+})();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const LEVELS = { easy:"Easy", medium:"Medium", hard:"Hard" };
+const defs = { mode:"cpu", diff:"medium", side:1 }; for(const o of G.options || []) defs[o.key] = o.values[0][0];
+const prefs = KIT.prefs(G.id + "_prefs", defs);
+const NAMES = G.names;
+let opts = {}, states = [], log = [], res = null, replay = null, busy = false, token = 0, hint = null, hintsUsed = 0, takebacks = 0;
+const curOpts = () => Object.fromEntries((G.options || []).map(o => [o.key, String(prefs[o.key])]));
+const cur = () => replay ? replay.states[replay.idx] : states[states.length - 1];
+const human = () => prefs.mode === "cpu" ? Number(prefs.side) : 0;
+const isHumanTurn = () => !res && !replay && (prefs.mode === "two" || G.turn(cur()) === human());
+
+// ---------- generic bot: iterative-deepening alpha-beta over G.moves / G.apply / G.evaluate ----------
+let deadline = 0, aborted = false, nodes = 0;
+function negamax(s, depth, alpha, beta, ply){
+  const r = G.result(s); if(r) return r.win === 0 ? 0 : (r.win === G.turn(s) ? 100000 - ply : -100000 + ply);
+  if((++nodes & 63) === 0 && Date.now() > deadline) aborted = true; if(aborted) return 0;
+  if(depth <= 0 && !(G.noisy && depth > -6 && G.noisy(s))) return G.evaluate(s, G.turn(s));
+  let best = -1e9;
+  let ms = G.moves(s); if(G.order) ms = G.order(s, ms);
+  for(const m of ms){ const n = G.apply(s, m); const v = G.turn(n) === G.turn(s) ? negamax(n, depth - 1, alpha, beta, ply + 1) : -negamax(n, depth - 1, -beta, -alpha, ply + 1); if(aborted) return 0; if(v > best) best = v; if(v > alpha) alpha = v; if(alpha >= beta) break; }
+  return best;
+}
+function search(s, level){
+  const cfg = (G.levels || { easy:{ depth:1, ms:200 }, medium:{ depth:3, ms:700 }, hard:{ depth:8, ms:1800 } })[level];
+  let ms = G.moves(s); if(!ms.length) return null; if(ms.length === 1) return ms[0]; if(G.order) ms = G.order(s, ms);
+  if(level === "easy" && Math.random() < 0.3) return ms[Math.floor(Math.random() * ms.length)];
+  deadline = Date.now() + cfg.ms; let best = ms[0]; const me = G.turn(s);
+  for(let d = 1; d <= cfg.depth; d++){
+    aborted = false; nodes = 0; let bm = null, bv = -1e9, alpha = -1e9;
+    for(const m of [best, ...ms.filter(x => x !== best)]){ const n = G.apply(s, m); let v = G.turn(n) === me ? negamax(n, d - 1, alpha, 1e9, 1) : -negamax(n, d - 1, -1e9, -alpha + (level === "easy" ? 30 : 0), 1); if(aborted) break; v += Math.random() * (level === "easy" ? 25 : 0.5); if(v > bv){ bv = v; bm = m; } if(v > alpha) alpha = v; }
+    if(bm !== null && (!aborted || d === 1)) best = bm; if(aborted || bv > 90000) break;
+  }
+  return best;
+}
+
+// ---------- flow ----------
+function newGame(){ token++; busy = false; replay = null; res = null; hint = null; hintsUsed = 0; takebacks = 0; opts = curOpts(); states = [G.init(opts)]; log = []; $("over").classList.remove("show"); $("saveName").value = ""; render(); maybeBot(); }
+function play(m){
+  if(res || replay) return false; const s = cur(); if(!G.moves(s).includes(m)) return false;
+  const n = G.apply(s, m); states.push(n); log.push(m); hint = null; FX.sound(m.includes("x") ? "capture" : "move"); res = G.result(n); render(); if(res) finish(); else maybeBot(); return true;
+}
+function maybeBot(){ if(prefs.mode !== "cpu" || res || replay || G.turn(cur()) === human()) return; busy = true; const tok = ++token; render(); setTimeout(() => { if(tok !== token) return; const m = search(cur(), prefs.diff); busy = false; if(m !== null) play(m); }, 350); }
+function finish(){
+  const h = human(), w = res.win, cpu = prefs.mode === "cpu", youWon = cpu && w === h;
+  $("ot").textContent = !w ? "Draw" : cpu ? (youWon ? "You win!" : "You lose") : `${NAMES[w]} wins!`; $("os").textContent = res.why || ""; $("over").classList.add("show");
+  if(cpu) window.RGStats && RGStats.result(!w ? "draw" : youWon ? "win" : "loss");
+  if(!w) FX.sound("push"); else if(!cpu || youWon){ FX.sound("bigwin"); FX.confetti({ count:150 }); } else FX.sound("lose");
+  const mine = Math.ceil(log.length / 2), tag = (G.options || []).map(o => (o.values.find(v => v[0] === opts[o.key]) || [])[1]).filter(Boolean).join(" · ");
+  if(youWon && res.how !== "resign") rgReport(G.id, [tag, LEVELS[prefs.diff]].filter(Boolean).join(" · "), "Fewest moves to win", mine, { unit:"moves", better:"low", detail:`as ${NAMES[h]}`, info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Result"], ["Your moves", String(mine)], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
+}
+function hintNow(){ if(!isHumanTurn() || busy) return; busy = true; const tok = ++token; hintsUsed++; render(); KIT.status("Thinking…", true); setTimeout(() => { if(tok !== token) return; hint = search(cur(), "hard"); busy = false; render(); KIT.status(`Hint: <b>${G.label ? G.label(hint, cur()) : hint}</b>`); }, 30); }
+function rebuild(o, moves){ const st = [G.init(o)]; for(const m of moves){ const s = st[st.length - 1]; if(G.result(s) || !G.moves(s).includes(m)) return { error:`Illegal move “${m}” (move ${st.length}).` }; st.push(G.apply(s, m)); } return { states:st }; }
+function undo(){
+  if(replay || !log.length) return; token++; busy = false; let k = log.length - 1;
+  if(prefs.mode === "cpu") while(k > 0 && G.turn(states[k]) !== human()) k--;
+  states = states.slice(0, k + 1); log = log.slice(0, k); res = null; hint = null; takebacks++; $("over").classList.remove("show"); render(); maybeBot();
+}
+async function resign(){ if(res || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; token++; busy = false; const loser = prefs.mode === "cpu" ? human() : G.turn(cur()); res = { win:3 - loser, why:`${NAMES[loser]} resigned.`, how:"resign" }; render(); finish(); }
+
+// ---------- rendering ----------
+function render(){
+  const s = cur(), turn = G.turn(s), can = isHumanTurn() && !busy, lg = replay ? replay.log : log, idx = replay ? replay.idx : lg.length, R = replay ? (replay.idx === replay.log.length ? replay.fres : null) : res;
+  G.render($("board"), s, { can, moves:can ? G.moves(s) : [], hint:replay ? null : hint, last:idx ? lg[idx - 1] : null, play, opts:replay ? replay.opts : opts, rerender:render, flip:prefs.mode === "cpu" && human() === 2 });
+  const cpu = prefs.mode === "cpu", h = human(); const name = p => cpu ? (p === h ? "You" : "Computer") : NAMES[p];
+  const strip = (id, p) => { const el = $(id); el.className = "strip" + (!R && turn === p && !replay ? " active" : ""); el.innerHTML = `<span class="cnt p${p}"></span><span>${name(p)}</span><i>(${NAMES[p]})</i><span class="grow"></span><i>${G.info ? G.info(s, p) : ""}</i>`; };
+  const top = cpu ? 3 - h : 2; strip("topStrip", top); strip("botStrip", 3 - top);
+  KIT.renderHist(lg.slice(), replay ? replay.idx : null);
+  $("hintBtn").disabled = !can; $("undoBtn").disabled = !!replay || !log.length; $("resignBtn").disabled = !!R || !!replay; $("replayBar").classList.toggle("on", !!replay);
+  segs.forEach(x => x.sync()); $("sideSeg").style.display = cpu ? "" : "none"; $("diffSeg").style.display = cpu ? "" : "none";
+  if(!replay && !busy) KIT.status(R ? (R.win ? `${NAMES[R.win]} wins.` : "Draw.") : (cpu ? (turn === h ? (G.prompt ? G.prompt(s) : "Your turn.") : "…") : `${NAMES[turn]} to move.`)); else if(busy) KIT.status("Computer is thinking…", true);
+}
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
+
+// ---------- notation, replay, saves ----------
+function toText(name){
+  const o = replay ? replay.opts : opts, rs = res ? (res.win === 1 ? "1-0" : res.win === 2 ? "0-1" : "1/2-1/2") : "*";
+  return `[Game "${G.id}"]\n[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, ".")}"]\n` + (name ? `[Name "${name.replace(/"/g, "'")}"]\n` : "") + Object.entries(o).map(([k, v]) => `[${k} "${v}"]\n`).join("") + `[Result "${rs}"]\n\n${log.join(" ")} ${rs}\n`;
+}
+function parseText(text){
+  const out = { moves:[], opts:{}, result:"*", name:"", error:"" };
+  for(const o of G.options || []) out.opts[o.key] = o.values[0][0];
+  for(const line of String(text || "").split(/\r?\n/)){ const m = /^\s*\[(\w+)\s+"(.*)"\]\s*$/.exec(line); if(m){ if(m[1] === "Game" && m[2] !== G.id){ out.error = "That save belongs to another game."; return out; } if(m[1] === "Name") out.name = m[2]; else if(m[1] === "Result") out.result = m[2]; else if((G.options || []).some(o => o.key === m[1])){ if(!G.options.find(o => o.key === m[1]).values.some(v => v[0] === m[2])){ out.error = `Unknown ${m[1]}: ${m[2]}`; return out; } out.opts[m[1]] = m[2]; } continue; }
+    for(const t of line.split(/\s+/)){ if(!t || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(t)) continue; out.moves.push(t); } }
+  if(!out.moves.length) out.error = "No moves found in that text."; return out;
+}
+function showPly(i){ if(!replay) return; replay.idx = Math.max(0, Math.min(replay.log.length, i)); render(); KIT.status(`Move ${replay.idx} of ${replay.log.length}`); }
+function startReplay(rec, name){ const b = rebuild(rec.opts, rec.moves); if(b.error) return b.error; token++; busy = false; $("over").classList.remove("show"); replay = { states:b.states, log:rec.moves, opts:rec.opts, fres:G.result(b.states[b.states.length - 1]), idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return ""; }
+function exitReplay(){ replay = null; render(); if(res) $("over").classList.add("show"); else maybeBot(); }
+function continueReplay(){ if(!replay) return; const k = replay.idx, mv = replay.log.slice(0, k), o = replay.opts; const st = replay.states.slice(0, k + 1); replay = null; token++; busy = false; opts = o; Object.assign(prefs, o); prefs.save(); states = st; log = mv; hint = null; res = G.result(states[states.length - 1]); $("over").classList.remove("show"); render(); if(res) finish(); else maybeBot(); }
+KIT.replayBar({ count:() => replay ? replay.log.length : 0, idx:() => replay ? replay.idx : 0, show:showPly, exit:exitReplay, cont:continueReplay, active:() => !!replay, speed:700 });
+KIT.saves({ id:G.id, localKey:G.id + "_saves", parse:parseText, replay:startReplay, validate:rec => rebuild(rec.opts, rec.moves).error || "", describe:rec => `${rec.moves.length} moves · ${rec.result === "*" ? "unfinished" : rec.result}`,
+  isReplay:() => !!replay, hasMoves:() => log.length > 0, defaultName:() => `${KIT.dateStr()} · ${log.length} moves`, liveText:name => toText(name) });
+
+// ---------- wiring ----------
+async function change(k, v){ if(String(prefs[k]) === String(v)) return; if(!replay && !res && log.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = k === "side" ? Number(v) : v; prefs.save(); newGame(); }
+const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, v => change("side", v)), ...(G.options || []).map(o => KIT.seg(o.key + "Seg", () => prefs[o.key], v => change(o.key, v)))];
+$("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
+$("newBtn").addEventListener("click", async () => { if(!replay && !res && log.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; newGame(); });
+$("againBtn").addEventListener("click", newGame);
+$("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(null)), "This game"); if(err) KIT.status(err); });
+const rules = KIT.box("rulesBox"); $("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close); KIT.wireOverlays(["rulesBox"]);
+newGame();
+window.__bg = { G, prefs, get state(){ return cur(); }, get log(){ return log; }, get res(){ return res; }, get busy(){ return busy; }, play, search, undo, newGame, toText, parseText, startReplay, rebuild, get replay(){ return replay; } };
+
+})();
+</script>
+</body>
+</html>

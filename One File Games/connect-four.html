@@ -323,6 +323,7 @@ function maybeBot(){ if(prefs.mode !== "cpu" || res || replay || pos.turn === hu
 function finish(){
   const h = human(), w = res.win, cpu = prefs.mode === "cpu", youWon = cpu && w === h; const mine = log.filter((_, i) => (i % 2 === 0) === (h === 1)).length;
   $("ot").textContent = !w ? "Draw" : cpu ? (youWon ? "You win!" : "You lose") : `${CN[w]} wins!`; $("os").textContent = !w ? "The board is full." : res.how === "resign" ? `${CN[3 - w]} resigned.` : `Four in a row in ${log.length} moves.`;
+  if(cpu) window.RGStats && RGStats.result(!w ? "draw" : youWon ? "win" : "loss");
   $("over").classList.add("show"); if(!w) FX.sound("push"); else if(!cpu || youWon){ FX.sound("bigwin"); FX.confetti({ count:150 }); } else FX.sound("lose");
   if(youWon && res.how === "four") rgReport("connect-four", LEVELS[prefs.diff], "Fewest moves to win", mine, { unit:"moves", better:"low", detail:`as ${CN[h]}`, info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Game"], ["You played", CN[h]], ["Result"], ["Your moves", String(mine)], ["Total moves", String(log.length)], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
 }

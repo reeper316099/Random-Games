@@ -420,6 +420,7 @@
       const sym = res === 1 ? '<span class="x">X</span>' : '<span class="o">O</span>';
       const cpu = settings.mode === "cpu", youWon = cpu && res === settings.side;
       $("bannerText").innerHTML = cpu ? (youWon ? `🎉 You win as ${sym}!` : `The computer wins as ${sym}.`) : `${sym} wins the game!`;
+      if(cpu) window.RGStats && RGStats.result((youWon) ? "win" : "loss");
       if(!cpu || youWon){ FX.sound("bigwin"); FX.confetti({ count: 170, colors: res === 1 ? ["#ff6a8a","#ffd36a","#fff"] : ["#5ef0c0","#ffd36a","#fff"] }); }
       else FX.sound("lose");
       if(youWon){

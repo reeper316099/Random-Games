@@ -735,6 +735,7 @@
     game.over = true; game.phase = game.phase === "scoring" ? "scoring" : "play"; stopAi();
     const human = prefs.mode === "cpu" ? humanCol() : 0, r = game.result;
     const winner = r[0] === "B" ? 1 : 2, youWon = human && winner === human;
+    if(human) window.RGStats && RGStats.result((youWon) ? "win" : "loss");
     $("ot").textContent = human ? (youWon ? "You win!" : "You lose") : (winner === 1 ? "Black wins" : "White wins");
     $("os").textContent = resultText();
     $("over").classList.add("show");

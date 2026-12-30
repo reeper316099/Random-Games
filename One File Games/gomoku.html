@@ -455,6 +455,7 @@ function maybeBot(){
 }
 function finish(){
   const human = humanCol(), draw = !game.winner && !game.resigned, winner = game.resigned ? 3 - game.resigned : game.winner, youWon = human && winner === human;
+  if(human) window.RGStats && RGStats.result(draw ? "draw" : youWon ? "win" : "loss");
   game.result = game.resigned ? `${NAME[game.resigned]} resigned. ${NAME[winner]} wins.` : draw ? "The board is full: a draw." : `${NAME[winner]} wins with five in a row after ${game.mvs.length} moves.`;
   game.over = true; $("ot").textContent = draw ? "Draw" : human ? (youWon ? "You win!" : "You lose") : NAME[winner] + " wins"; $("os").textContent = game.result; $("over").classList.add("show");
   if(draw) setTimeout(() => FX.sound("push"), 150); else if(!human || youWon) setTimeout(() => { FX.sound("bigwin"); FX.confetti({ count:150 }); }, 150); else setTimeout(() => FX.sound("lose"), 150);

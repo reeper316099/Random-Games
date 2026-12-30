@@ -409,6 +409,7 @@
     rgReport("solitaire", cat, "Fewest moves", moves, { unit:"moves", better:"low", detail:fmt(seconds), info });
     $("bannerText").textContent = `${NAMES[V]} cleared in ${moves} moves${settings.timer ? " in " + fmt(seconds) : ""}.`;
     $("banner").classList.add("show");
+    window.RGStats && RGStats.result("win");
     FX.sound("bigwin"); FX.confetti({ count:240 });
     render();
   }

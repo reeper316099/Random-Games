@@ -105,7 +105,7 @@
   .pocket button{ padding:0 8px; min-width:44px; height:38px; display:inline-flex; align-items:center; gap:3px; font-size:24px; line-height:1; background:rgba(255,255,255,.1); }
   .pocket button b{ font-size:13px; } .pocket button.on{ outline:3px solid #6aa6ff; background:rgba(106,166,255,.3); }
   .pocket button .pc{ font-size:26px; pointer-events:none; }
-  .pocket button:disabled{ opacity:.55; }
+  .pocket button:disabled{ opacity:.55; } .pocket button.hintHp{ outline:3px solid #ffd36a; outline-offset:2px; animation:hpulse 1s ease-in-out infinite; opacity:1; } @keyframes hpulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(255,211,106,.0); } 50%{ box-shadow:0 0 12px 3px rgba(255,211,106,.85); } }
   .pocket .none{ font-size:12px; color:var(--muted); font-weight:400; }
   .promoRow{ display:flex; gap:10px; justify-content:center; } .promoRow button{ font-size:44px; padding:6px 14px; line-height:1; }
 </style>
@@ -481,7 +481,7 @@ function render(){
   const label = col => cpu ? (col === hc ? "You" : "Computer") : NAME[col];
   const strip = (col, id) => { const el = $(id); el.className = "strip" + (!replay && !g.over && st.turn === col ? " active" : "");
     let ph = `<span class="pc ${col ? "b" : "w"}" style="font-size:22px;position:static">${GLY[6]}</span><span>${label(col)} <i>(${NAME[col]})</i></span><span class="pocket" data-col="${col}">`; let any = false;
-    for(let t = 5; t >= 1; t--){ const n = st.pk[col][t]; if(!n) continue; any = true; const can = human && col === st.turn; ph += `<button data-t="${t}" class="${pocketSel === t && col === st.turn && human ? "on" : ""}" ${can ? "" : "disabled"} aria-label="${LET[t]} in pocket"><span class="pc ${col ? "b" : "w"}">${GLY[t]}</span><b>${n}</b></button>`; }
+    for(let t = 5; t >= 1; t--){ const n = st.pk[col][t]; if(!n) continue; any = true; const can = human && col === st.turn; ph += `<button data-t="${t}" class="${pocketSel === t && col === st.turn && human ? "on" : ""}${hint && !replay && hint.drop === t && col === st.turn && human ? " hintHp" : ""}" ${can ? "" : "disabled"} aria-label="${LET[t]} in pocket"><span class="pc ${col ? "b" : "w"}">${GLY[t]}</span><b>${n}</b></button>`; }
     if(!any) ph += `<span class="none">empty pocket</span>`; el.innerHTML = ph + `</span>`; };
   const bottom = fl ? 1 : 0; strip(1 - bottom, "topStrip"); strip(bottom, "botStrip");
   KIT.renderHist(g.sans.map((s, i) => (i % 2 === 0 ? "" : "") + s), replay ? replay.idx : null);
@@ -505,6 +505,7 @@ function maybeBot(){
 }
 function finish(){
   const human = humanCol(), draw = game.winner < 0 && game.resigned < 0, winner = game.resigned >= 0 ? 1 - game.resigned : game.winner, youWon = human >= 0 && winner === human;
+  if(human >= 0) window.RGStats && RGStats.result(draw ? "draw" : youWon ? "win" : "loss");
   if(game.resigned >= 0) game.result = `${NAME[game.resigned]} resigned. ${NAME[winner]} wins.`; game.over = true;
   $("ot").textContent = draw ? "Draw" : human >= 0 ? (youWon ? "You win!" : "You lose") : NAME[winner] + " wins"; $("os").textContent = game.result; $("over").classList.add("show");
   if(draw) setTimeout(() => FX.sound("push"), 150); else if(human < 0 || youWon) setTimeout(() => { FX.sound("bigwin"); FX.confetti({ count:150 }); }, 150); else setTimeout(() => FX.sound("lose"), 150);
@@ -513,7 +514,7 @@ function finish(){
   render();
 }
 function hintNow(){ if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; clearSel(); render(); KIT.status("Looking for a good move…", true);
-  setTimeout(() => { if(tok !== aiToken) return; const m = chooseMove(cur(), "hint"); busy = false; hint = { from:dropOf(m) ? -1 : fromOf(m), to:toOf(m) }; render(); const ls = legal(cur()); KIT.status(`Hint: try <b>${sanBase(cur(), m, ls)}</b>.`); }, 40); }
+  setTimeout(() => { if(tok !== aiToken) return; const m = chooseMove(cur(), "hint"); busy = false; hint = { from:dropOf(m) ? -1 : fromOf(m), to:toOf(m), drop:dropOf(m) || 0 }; render(); const ls = legal(cur()); KIT.status(`Hint: try <b>${sanBase(cur(), m, ls)}</b>.`); }, 40); }
 async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : cur().turn; game.winner = 1 - game.resigned; finish(); }
 function undo(){
   if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++;

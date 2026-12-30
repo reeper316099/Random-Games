@@ -1026,6 +1026,7 @@
   }
   function finishGame(){
     const human = settings.mode === "cpu" ? settings.side : null;
+    if(human) window.RGStats && RGStats.result(result === "1/2-1/2" ? "draw" : (result === "1-0" ? "w" : "b") === human ? "win" : "loss");
     if(result === "1/2-1/2"){ setTimeout(() => FX.sound("push"), 150); return; }
     const winner = result === "1-0" ? "w" : "b";
     if(!human || winner === human){

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Bridge Lite</title>
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:#eef1fa; background:radial-gradient(900px 560px at 50% -10%, #123f35, transparent), #07140f; }
+  .wrap{ max-width:900px; margin:0 auto; padding:48px 12px 40px; display:grid; gap:12px; justify-items:center; grid-template-columns:minmax(0,1fr); }
+  h1{ margin:0; font-size:clamp(24px,5vw,34px); text-align:center; } .sub{ color:#b7bdd6; font-size:13px; text-align:center; }
+  button{ font:inherit; font-weight:700; color:inherit; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:8px 14px; cursor:pointer; } button:hover:not(:disabled){ background:rgba(255,255,255,.17); } button:disabled{ opacity:.45; cursor:default; } button.primary{ background:#4f8cff; border-color:#4f8cff; color:#fff; }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid rgba(255,255,255,.2); border-radius:10px; overflow:hidden; flex-wrap:wrap; } .seg button{ border:0; border-radius:0; } .seg button.on{ background:#ffd36a; color:#2a1a00; }
+  .pill{ padding:4px 12px; border-radius:999px; background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.14); font-weight:700; font-variant-numeric:tabular-nums; }
+  #msg{ min-height:24px; font-weight:800; text-align:center; }
+  details{ max-width:560px; color:#c6cbe2; font-size:13px; } summary{ cursor:pointer; font-weight:700; text-align:center; }
+  .felt{ width:100%; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,240px) minmax(0,1fr); grid-template-areas:"n n n" "w c e" "s s s"; gap:8px; padding:12px; border-radius:22px; background:radial-gradient(ellipse at 50% 45%, #1f8a63, #0b4a33); align-items:center; }
+  .seat{ display:grid; grid-template-columns:minmax(0,1fr); gap:4px; justify-items:center; min-width:0; } #s0{ grid-area:s; } #s1{ grid-area:w; } #s2{ grid-area:n; } #s3{ grid-area:e; }
+  .nm{ font-size:12px; font-weight:800; padding:2px 10px; border-radius:999px; background:rgba(0,0,0,.35); } .nm.on{ background:#ffd36a; color:#2a1a00; }
+  .fan{ display:flex; flex-wrap:wrap; max-width:100%; justify-content:center; gap:3px; } .suits{ display:grid; gap:3px; }
+  .card{ width:clamp(30px,7.6vw,44px); height:clamp(42px,10.5vw,60px); padding:0; border-radius:6px; background:#fbf8ef; color:#17181d; border:1px solid #b9b29c; display:grid; place-items:center; font-weight:900; font-size:clamp(13px,3.4vw,17px); line-height:1.05; text-align:center; }
+  button.card:hover:not(:disabled){ background:#fff; transform:translateY(-3px); } button.card:disabled{ opacity:1; cursor:default; } .card.red{ color:#c0283c; } .card.no{ filter:brightness(.65); } .card.hint{ outline:3px solid #ffd36a; transform:translateY(-4px); }
+  .back{ width:16px; height:24px; border-radius:3px; background:repeating-linear-gradient(45deg,#7a2435,#7a2435 3px,#93324a 3px,#93324a 6px); border:1px solid #e8d9b0; }
+  .centre{ grid-area:c; display:grid; grid-template-areas:". n ." "w . e" ". s ."; justify-items:center; align-items:center; gap:2px; min-height:170px; }
+  .bids{ display:grid; grid-template-columns:repeat(5,1fr); gap:5px; width:min(330px,100%); } .bids button{ padding:6px 0; }
+  table{ border-collapse:collapse; font-size:13px; } td,th{ padding:3px 12px; border-bottom:1px solid rgba(255,255,255,.14); text-align:center; }
+  @media (max-width:520px){ .card{ width:27px; height:39px; font-size:12px; } .felt{ padding:6px; gap:4px; grid-template-columns:minmax(0,1fr) minmax(0,120px) minmax(0,1fr); } }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <header><h1>🌉 Bridge Lite</h1><div class="sub">You and your partner against two computer players: bid a contract, then make it.</div></header>
+  <span data-season-slot></span>
+  <div class="row"><span class="pill" id="deal"></span><span class="pill" id="contract"></span><span class="pill" id="tricks"></span><span class="pill" id="total"></span></div>
+  <div class="felt"><div class="seat" id="s2"></div><div class="seat" id="s1"></div><div class="centre" id="centre"></div><div class="seat" id="s3"></div><div class="seat" id="s0"></div></div>
+  <div id="msg"></div><div id="auction" class="row"></div>
+  <div class="row"><button id="hintBtn">💡 Hint</button><button class="primary" id="nextBtn" hidden>Next deal</button><button id="newBtn">New match</button></div>
+  <div id="history"></div>
+  <details><summary>How to play</summary><p>A trimmed-down contract bridge. <b>Auction:</b> starting with the dealer, each player passes or names a higher bid (1♣ lowest, then ♦ ♥ ♠ NT). Three passes end it. There is no doubling and no vulnerability.</p><p><b>Play:</b> the declaring side must take 6 tricks plus the bid level. You must follow suit. The declarer's partner is <b>dummy</b> and their hand is shown; if your side wins the auction you play both of your hands.</p><p><b>Score:</b> ♣♦ 20 a trick, ♥♠ 30, NT 40 then 30. Making a game (100+ trick points) adds 300, otherwise 50; a small slam adds 500 and a grand slam 1000. Each undertrick gives the defenders 50. A match is four deals.</p><p>High card points: A 4, K 3, Q 2, J 1. Opening usually needs 12; game usually needs about 25 between partners.</p></details>
+</div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id), FX = window.RGFx || { sound(){}, confetti(){} };
+const report = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const store = { get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const stat = o => window.RGStats && RGStats.result(o), daily = window.RGDaily || null, dailyDone = t => daily && daily.done(t);
+function seg(id, value, pick){ const el = $(id); const sync = v => el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(v))); sync(value); el.addEventListener("click", e => { const b = e.target.closest("button"); if(b){ sync(b.dataset.v); pick(b.dataset.v); } }); }
+const SEATS = ["You", "West", "Partner", "East"], SU = ["♣","♦","♥","♠"], STRAIN = ["♣","♦","♥","♠","NT"], RN = { 11:"J", 12:"Q", 13:"K", 14:"A" };
+const rn = r => RN[r] || String(r), cname = c => rn(c.r) + SU[c.s], side = p => p % 2, isRed = s => s === 1 || s === 2;
+const bidName = b => (Math.floor(b / 5) + 1) + STRAIN[b % 5];   // bid index 0..34
+const DEALS = 4;
+let hands, dealer = 0, dealNo, turn, phase, calls, high, contract, trick, leader, won, totals, history, timer = 0, voids, hintCard = null;
+const hcp = h => h.reduce((a, c) => a + Math.max(0, c.r - 10), 0), len = (h, s) => h.filter(c => c.s === s).length;
+const points = h => hcp(h) + [0,1,2,3].reduce((a, s) => a + Math.max(0, len(h, s) - 4), 0);
+const balanced = h => { const l = [0,1,2,3].map(s => len(h, s)); return Math.min(...l) >= 2 && l.filter(x => x === 2).length <= 1; };
+const longest = h => [3,2,1,0].reduce((b, s) => len(h, s) > len(h, b) ? s : b, 3);
+function newMatch(){ totals = [0,0]; history = []; dealNo = 0; dealer = Math.floor(Math.random() * 4); deal(); }
+function deal(){
+  clearTimeout(timer); const d = []; for(let s = 0; s < 4; s++) for(let r = 2; r <= 14; r++) d.push({ r, s }); for(let i = 51; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+  hands = [0,1,2,3].map(i => d.slice(i * 13, i * 13 + 13).sort((a, b) => b.s - a.s || b.r - a.r)); dealNo++; dealer = (dealer + 1) % 4; turn = dealer; phase = "bid"; calls = []; high = null; contract = null; trick = []; won = [0,0]; voids = [0,1,2,3].map(() => new Set()); hintCard = null; $("msg").textContent = ""; render(); step();
+}
+// ---- auction ----
+function chooseBid(p){
+  const h = hands[p], pts = points(h), mine = calls.filter(c => c.p === p && c.b !== null), pard = calls.filter(c => c.p === (p + 2) % 4 && c.b !== null), opp = calls.filter(c => side(c.p) !== side(p) && c.b !== null);
+  const floor = high ? high.b + 1 : 0, cheapest = st => { let b = st; while(b < floor) b += 5; return b < 35 ? b : null; };
+  const long = longest(h);
+  if(!pard.length){
+    if(mine.length) return null;
+    if(!opp.length){ if(pts < 12) return pts >= 7 && len(h, long) >= 7 && floor <= 10 + long ? cheapest(10 + long) : null; if(balanced(h) && hcp(h) >= 15 && hcp(h) <= 17) return cheapest(4);
+      const major = [3,2].find(s => len(h, s) >= 5); return cheapest(major !== undefined ? major : len(h, long) >= 4 && long < 2 ? long : len(h, 1) >= len(h, 0) ? 1 : 0); }
+    if(pts >= 10 && len(h, long) >= 5){ const b = cheapest(long); return b !== null && b < 10 ? b : null; }
+    return pts >= 16 && balanced(h) && cheapest(4) < 10 ? cheapest(4) : null;
+  }
+  const first = pard[0].b, ps = first % 5, opened = !calls.slice(0, calls.indexOf(pard[0])).some(c => c.b !== null && side(c.p) === side(p));
+  const theirs = ps === 4 ? 16 : opened ? (first >= 10 ? 9 : 13) : 9, total = pts + theirs;
+  const need = s => s >= 2 ? (opened ? 5 : 4) : 4, fit = s => s < 4 && len(h, s) + need(s) >= 8 && pard.some(c => c.b % 5 === s);
+  const major = [3,2].find(fit);
+  let strain, level;
+  if(major !== undefined) strain = major; else if(ps === 4) strain = len(h, 3) >= 6 ? 3 : len(h, 2) >= 6 ? 2 : 4; else if(total >= 25 && !opp.length) strain = 4; else if([1,0].some(fit)) strain = [1,0].find(fit); else if(!mine.length && len(h, long) >= 4 && long !== ps) strain = long; else strain = 4;
+  if(total >= 37) level = 7; else if(total >= 33) level = 6; else if(total >= 25) level = strain === 4 ? 3 : strain >= 2 ? 4 : 5; else if(total >= 22) level = strain >= 2 && strain < 4 ? 3 : 2; else level = 1;
+  const target = (level - 1) * 5 + strain;
+  if(total < (mine.length ? 23 : 18)) return null;
+  if(high && side(high.p) === side(p) && (high.b >= target || (total < 25 && major === undefined))) return null;
+  const min = cheapest(strain); if(min === null || min > target) return null;
+  return total >= 25 ? target : (!mine.length || Math.floor(min / 5) < 2 ? min : null);
+}
+function call(p, b){
+  calls.push({ p, b }); if(b !== null) high = { p, b }; FX.sound("click"); hintCard = null; turn = (p + 1) % 4;
+  const n = calls.length, done = high ? n >= 4 && calls.slice(-3).every(c => c.b === null) : n === 4;
+  if(done){
+    if(!high){ $("msg").textContent = "Everyone passed — redealing."; phase = "over"; dealNo--; render(); return; }
+    const strain = high.b % 5, declarer = calls.find(c => c.b !== null && side(c.p) === side(high.p) && c.b % 5 === strain).p;
+    contract = { level:Math.floor(high.b / 5) + 1, strain, declarer, dummy:(declarer + 2) % 4 }; phase = "play"; turn = leader = (declarer + 1) % 4; $("msg").textContent = `${SEATS[declarer]} declare${declarer === 0 ? "" : "s"} ${bidName(high.b)}.`;
+  }
+  render(); step();
+}
+// ---- play ----
+const trump = () => contract.strain < 4 ? contract.strain : -1;
+const beats = (a, b) => a.s === b.s ? a.r > b.r : a.s === trump();
+const winner = t => t.reduce((w, x) => beats(x.card, w.card) ? x : w, t[0]);
+const legal = p => { if(!trick.length) return hands[p]; const f = hands[p].filter(c => c.s === trick[0].card.s); return f.length ? f : hands[p]; };
+const controller = p => side(contract.declarer) === 0 ? (side(p) === 0 ? 0 : -1) : (p === 0 ? 0 : -1);
+function chooseCard(p){
+  const l = legal(p), low = a => a.slice().sort((x, y) => (x.s === trump()) - (y.s === trump()) || x.r - y.r)[0], high_ = a => a.slice().sort((x, y) => y.r - x.r)[0];
+  if(l.length === 1) return l[0];
+  if(!trick.length){
+    const declaring = side(p) === side(contract.declarer), t = trump();
+    if(declaring && t >= 0 && len(hands[p], t) && [1,3].some(k => hands[(contract.declarer + k) % 4].some(c => c.s === t))) return high_(l.filter(c => c.s === t));
+    const aces = l.filter(c => c.r === 14 && c.s !== t); if(aces.length) return aces[0];
+    const off = l.filter(c => c.s !== t), pool = off.length ? off : l, s = longest(pool), suit = pool.filter(c => c.s === s).sort((a, b) => b.r - a.r);
+    if(suit.length > 1 && suit[0].r >= 11 && suit[0].r - suit[1].r === 1) return suit[0];
+    return suit[suit.length - 1];
+  }
+  const w = winner(trick), partnerWins = side(w.p) === side(p), winners = l.filter(c => beats(c, w.card));
+  if(partnerWins && (trick.length === 3 || w.card.r >= 13)) return low(l);
+  if(!winners.length) return low(l);
+  if(partnerWins && trick.length < 3) return low(l);
+  if(trick.length === 1){ const top = high_(winners); return top.r === 14 && !l.some(c => c.r === 13 && c.s === top.s) ? low(l) : low(l.filter(c => c.r < 12).length ? l : winners); }
+  return trick.length === 3 ? low(winners) : winners.slice().sort((a, b) => (a.s === trump()) - (b.s === trump()) || b.r - a.r)[0];
+}
+function play(p, card){
+  if(trick.length && card.s !== trick[0].card.s) voids[p].add(trick[0].card.s);
+  hands[p].splice(hands[p].indexOf(card), 1); trick.push({ p, card }); hintCard = null; FX.sound("card"); $("msg").textContent = "";
+  if(trick.length < 4){ turn = (p + 1) % 4; render(); step(); return; }
+  turn = -1; render(); timer = setTimeout(() => { const w = winner(trick).p; won[side(w)]++; trick = []; turn = leader = w; if(!hands[0].length) return score(); render(); step(); }, 1100);
+}
+function score(){
+  const { level, strain, declarer } = contract, d = side(declarer), tricks = won[d], need = 6 + level; let pts, to;
+  if(tricks >= need){ const per = strain < 2 ? 20 : 30, base = level * per + (strain === 4 ? 10 : 0), over = (tricks - need) * per; pts = base + over + (base >= 100 ? 300 : 50) + (level === 6 ? 500 : level === 7 ? 1000 : 0); to = d; }
+  else { pts = (need - tricks) * 50; to = 1 - d; }
+  totals[to] += pts; history.push({ deal:dealNo, c:`${level}${STRAIN[strain]} by ${SEATS[declarer]}`, r:tricks >= need ? (tricks === need ? "made" : `made +${tricks - need}`) : `down ${need - tricks}`, pts, to }); phase = "over"; turn = -1;
+  let text = `${tricks >= need ? "Contract made" : "Contract defeated"} — ${to === 0 ? "your side" : "the opponents"} score ${pts}.`;
+  FX.sound(to === 0 ? "win" : "lose");
+  if(dealNo >= DEALS){ phase = "done"; const diff = totals[0] - totals[1]; text += diff > 0 ? " You win the match!" : diff < 0 ? " The opponents win the match." : " The match is tied."; stat(diff > 0 ? "win" : diff < 0 ? "loss" : "draw"); if(diff > 0){ FX.confetti({ count:150 }); report("bridge", "4-deal match", "Best winning margin", diff, { unit:"pts", better:"high", detail:`${totals[0]}–${totals[1]}` }); } }
+  $("msg").textContent = text; render();
+}
+function step(){
+  clearTimeout(timer);
+  if(phase === "bid" && turn !== 0) timer = setTimeout(() => call(turn, chooseBid(turn)), 600);
+  else if(phase === "play" && controller(turn) !== 0) timer = setTimeout(() => play(turn, chooseCard(turn)), 700);
+}
+// ---- view ----
+const cardFace = c => `${rn(c.r)}<br>${SU[c.s]}`;
+function seatHtml(p){
+  const dummyShown = phase === "play" && contract.dummy === p && (trick.length || won[0] + won[1] > 0);
+  const declarerShown = phase === "play" && contract.dummy === 0 && p === contract.declarer;
+  const show = p === 0 || dummyShown || declarerShown || phase === "over" || phase === "done";
+  const mine = phase === "play" && turn === p && controller(p) === 0, ok = mine ? legal(p) : [];
+  const btn = c => `<button class="card ${isRed(c.s) ? "red" : ""} ${mine && !ok.includes(c) ? "no" : ""} ${hintCard === c ? "hint" : ""}" data-p="${p}" data-c="${c.s}-${c.r}" ${mine && ok.includes(c) ? "" : "disabled"}>${cardFace(c)}</button>`;
+  const role = contract ? (contract.declarer === p ? " · declarer" : contract.dummy === p ? " · dummy" : "") : dealer === p ? " · dealer" : "";
+  let body;
+  if(!show) body = `<div class="fan">${hands[p].map(() => `<span class="back"></span>`).join("")}</div>`;
+  else if(p === 1 || p === 3) body = `<div class="suits">${[3,2,1,0].map(s => `<div class="fan">${hands[p].filter(c => c.s === s).map(btn).join("")}</div>`).join("")}</div>`;
+  else body = `<div class="fan">${hands[p].map(btn).join("")}</div>`;
+  return `<span class="nm ${turn === p ? "on" : ""}">${SEATS[p]}${role}</span>${body}`;
+}
+function render(){
+  for(let p = 0; p < 4; p++) $("s" + p).innerHTML = seatHtml(p);
+  const AREA = ["s","w","n","e"];
+  $("centre").innerHTML = phase === "bid" ? [0,1,2,3].map(p => { const c = calls.filter(x => x.p === p).slice(-1)[0]; return c ? `<span class="pill" style="grid-area:${AREA[p]}">${c.b === null ? "Pass" : bidName(c.b)}</span>` : ""; }).join("") : trick.map(t => `<span class="card ${isRed(t.card.s) ? "red" : ""}" style="grid-area:${AREA[t.p]}">${cardFace(t.card)}</span>`).join("");
+  $("deal").textContent = `Deal ${Math.min(dealNo, DEALS)} of ${DEALS}`; $("contract").textContent = contract ? `${contract.level}${STRAIN[contract.strain]} · ${SEATS[contract.declarer]}` : high ? `High bid ${bidName(high.b)} (${SEATS[high.p]})` : "Auction";
+  $("tricks").textContent = `Tricks: us ${won[0]} · them ${won[1]}${contract ? ` (need ${6 + contract.level}${side(contract.declarer) ? " against" : ""})` : ""}`; $("total").textContent = `Score ${totals[0]} – ${totals[1]}`;
+  const a = $("auction");
+  if(phase === "bid" && turn === 0){ const floor = high ? high.b + 1 : 0, top = Math.min(35, floor + 15); let h = ""; for(let b = floor; b < 35; b++) h += `<button data-b="${b}" class="${hintCard === "b" + b ? "primary" : ""}" ${b >= top && hintCard !== "b" + b ? "hidden" : ""} style="${isRed(b % 5) ? "color:#ff9d9d" : ""}">${bidName(b)}</button>`;
+    a.innerHTML = `<div class="pill">Your hand: ${hcp(hands[0])} high card points</div><div class="bids">${h}</div><button data-b="pass" class="${hintCard === "pass" ? "primary" : ""}">Pass</button>${floor + 15 < 35 ? `<button data-b="more">Higher bids…</button>` : ""}`; } else a.innerHTML = "";
+  $("hintBtn").disabled = !((phase === "bid" && turn === 0) || (phase === "play" && turn >= 0 && controller(turn) === 0));
+  $("nextBtn").hidden = phase !== "over";
+  $("history").innerHTML = history.length ? `<table><tr><th>Deal</th><th>Contract</th><th>Result</th><th>Us</th><th>Them</th></tr>${history.map(h => `<tr><td>${h.deal}</td><td>${h.c}</td><td>${h.r}</td><td>${h.to === 0 ? h.pts : ""}</td><td>${h.to === 1 ? h.pts : ""}</td></tr>`).join("")}</table>` : "";
+}
+document.querySelector(".felt").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if(!b || b.disabled || phase !== "play") return; const p = Number(b.dataset.p); if(p !== turn || controller(p) !== 0) return; const [s, r] = b.dataset.c.split("-").map(Number), card = hands[p].find(c => c.s === s && c.r === r); if(card && legal(p).includes(card)) play(p, card); });
+$("auction").addEventListener("click", e => { const b = e.target.closest("[data-b]"); if(!b || phase !== "bid" || turn !== 0) return; if(b.dataset.b === "more"){ document.querySelectorAll(".bids button").forEach(x => x.hidden = false); b.remove(); return; } call(0, b.dataset.b === "pass" ? null : Number(b.dataset.b)); });
+$("hintBtn").addEventListener("click", () => { if(phase === "bid" && turn === 0){ const b = chooseBid(0); hintCard = b === null ? "pass" : "b" + b; render(); $("msg").textContent = `Hint: ${b === null ? "pass" : "bid " + bidName(b)}.`; } else if(phase === "play" && turn >= 0 && controller(turn) === 0){ hintCard = chooseCard(turn); render(); $("msg").textContent = `Hint: play ${cname(hintCard)}${turn ? " from dummy's side (" + SEATS[turn] + ")" : ""}.`; } });
+$("nextBtn").addEventListener("click", deal); $("newBtn").addEventListener("click", newMatch);
+window.__br = { get phase(){ return phase; }, get turn(){ return turn; }, get contract(){ return contract; }, get totals(){ return totals; }, get history(){ return history; }, get hands(){ return hands; }, get calls(){ return calls; }, chooseBid, chooseCard, call, play, legal, controller, deal };
+newMatch();
+
+})();
+</script>
+</body>
+</html>

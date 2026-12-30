@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Draughts Variants</title>
+<style>
+  :root{
+    --bg:#0b0f17; --line:rgba(255,255,255,.14); --text:#e7eefc; --muted:#a9b6d3;
+    --accent:#6aa6ff; --danger:#ff6a6a; --ok:#6affb6; --gold:#ffd36a;
+    --radius:18px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --bgA:#1d3a2c; --bgB:#10261f;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; min-height:100vh; display:flex; justify-content:center;
+    background:radial-gradient(1100px 600px at 18% 0%, var(--bgA) 0%, var(--bgB) 46%, var(--bg) 82%) fixed;
+    color:var(--text); font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; padding:44px 16px 24px; }
+  .wrap{ width:min(1060px,100%); display:grid; gap:12px; align-content:start; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .title h1{ margin:0; font-size:22px; font-weight:900; letter-spacing:.4px; }
+  .title h1 span{ background:linear-gradient(90deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .title .sub{ color:var(--muted); font-size:12px; margin-top:3px; max-width:560px; }
+  .grp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); }
+  .seg button{ border:0; border-radius:0; background:transparent; padding:9px 12px; font-size:13px; }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button.on{ background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); color:#fff; }
+  button, select{ font:inherit; }
+  button{ border:1px solid var(--line); background:rgba(255,255,255,.07); color:var(--text); padding:9px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; transition:filter .12s, transform .12s; }
+  button:hover:not(:disabled){ filter:brightness(1.25); } button:active:not(:disabled){ transform:scale(.96); } button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ border-color:rgba(106,166,255,.55); background:linear-gradient(180deg, rgba(106,166,255,.42), rgba(106,166,255,.16)); }
+  button.gold{ border-color:rgba(255,211,106,.7); background:linear-gradient(180deg, rgba(255,211,106,.45), rgba(240,160,32,.2)); }
+  select{ border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--text); padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+  button:focus-visible, select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .main{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 920px){ .main{ grid-template-columns:1fr; } }
+  .boardShell{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:8px; justify-items:center; }
+  .strip{ width:min(680px,100%); display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid transparent; min-height:38px; font-size:14px; font-weight:800; }
+  .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
+  .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
+  .strip .grow{ flex:1; }
+  .bwrap{ position:relative; width:min(680px,100%); }
+  .over{ position:absolute; inset:0; z-index:20; display:none; place-items:center; background:rgba(6,9,16,.62); backdrop-filter:blur(2px); border-radius:10px; }
+  .over.show{ display:grid; }
+  .over .card{ text-align:center; padding:22px 26px; border-radius:16px; background:rgba(16,22,38,.95); border:1px solid rgba(255,211,106,.55); box-shadow:0 20px 50px rgba(0,0,0,.6); max-width:90%; }
+  .over .ot{ font-size:28px; font-weight:900; background:linear-gradient(180deg,#fff,var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .over .os{ color:var(--muted); margin:6px 0 14px; font-size:14px; line-height:1.5; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; min-height:40px; align-items:center; }
+  .side{ background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); display:grid; gap:12px; }
+  .side h3{ margin:0 0 6px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .status{ font-weight:800; min-height:20px; line-height:1.4; }
+  .overlay{ position:fixed; inset:0; z-index:50; display:none; place-items:center; background:rgba(5,8,14,.7); padding:20px; }
+  .overlay.show{ display:grid; }
+  .overlay .box{ width:min(540px,100%); max-height:90vh; overflow:auto; padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
+  .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .overlay ul{ margin:0; padding-left:18px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .set{ display:grid; gap:10px; }
+  .set label{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:var(--text); }
+  .set label small{ color:var(--muted); display:block; font-size:11px; }
+  .set input[type=checkbox]{ width:20px; height:20px; accent-color:#6aa6ff; }
+  .hist{ display:flex; flex-wrap:wrap; gap:2px 4px; max-height:190px; overflow:auto; font-size:12.5px; line-height:1.5; padding:6px 8px; border-radius:10px; background:rgba(0,0,0,.22); }
+  .hist .ply{ padding:0 4px; border-radius:6px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap; }
+  .replaying .hist .ply{ cursor:pointer; } .replaying .hist .ply:hover{ background:rgba(255,255,255,.1); }
+  .hist .ply.cur{ background:rgba(106,166,255,.35); font-weight:800; }
+  .hist .none{ color:var(--muted); font-size:12px; }
+  .replayBar{ display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid rgba(106,166,255,.45); border-radius:12px; background:rgba(106,166,255,.08); }
+  .replayBar.on{ display:flex; }
+  .replayBar .rtitle{ font-weight:800; font-size:13px; }
+  .row2{ display:flex; gap:6px; flex-wrap:wrap; } .row2 button{ padding:7px 10px; font-size:12px; }
+  .savePanel{ display:grid; gap:8px; }
+  .savePanel input[type=text], .savePanel textarea{ width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:inherit; font-size:13px; }
+  .savePanel textarea{ min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .saveItem{ display:grid; gap:4px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(0,0,0,.18); }
+  .saveItem b{ font-size:13px; word-break:break-word; } .saveItem small{ color:var(--muted); }
+  .sstatus{ font-size:12px; color:var(--ok); min-height:16px; } .sstatus.err{ color:var(--danger); }
+  .faint{ color:var(--muted); font-size:12px; font-weight:400; text-transform:none; letter-spacing:0; }
+  .legend{ font-size:12px; color:var(--muted); display:grid; gap:2px; }
+  details summary{ cursor:pointer; }
+  .think{ display:inline-block; width:12px; height:12px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{ 0%,100%{ opacity:.35; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  :root{ --bgA:#12403a; --bgB:#07181a; }
+  .cnt{ display:inline-block; width:18px; height:18px; border-radius:50%; border:1px solid rgba(0,0,0,.5); }
+
+
+  #board{ display:grid; width:100%; aspect-ratio:1; border:6px solid #3d2310; border-radius:10px; box-shadow:0 14px 40px rgba(0,0,0,.55); overflow:hidden; user-select:none; }
+  .sq{ position:relative; display:grid; place-items:center; background:#f0d9b5; } .sq.dk{ background:#8a5a32; cursor:pointer; } .sq.can::after{ content:""; position:absolute; width:30%; height:30%; border-radius:50%; background:rgba(120,190,255,.75); }
+  .man{ width:80%; height:80%; border-radius:50%; box-shadow:inset 0 -4px 0 rgba(0,0,0,.3), 0 3px 5px rgba(0,0,0,.5); display:grid; place-items:center; font-size:clamp(12px,3.6vw,26px); }
+  .man.p1{ background:radial-gradient(circle at 35% 30%, #fff, #d9d2c3); color:#a67c00; } .man.p2{ background:radial-gradient(circle at 35% 30%, #5a5450, #1b1715); color:#ffd36a; }
+  .sq.sel .man{ outline:4px solid #3b82f6; } .sq.lst{ box-shadow:inset 0 0 0 3px #e8a33a; } .sq.hnt{ box-shadow:inset 0 0 0 4px #2fe0a0; } .sq.step{ box-shadow:inset 0 0 0 4px #3b82f6; }
+  .cnt.p1{ background:#f4efe3; } .cnt.p2{ background:#26201c; }
+
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title"><h1>⛃ <span>Draughts Variants</span></h1><div class="sub">International (10×10) and Russian draughts, with flying kings and backward captures.</div></div>
+    <div class="grp">
+      <span class="seg" id="modeSeg" role="group" aria-label="Opponent"><button data-v="cpu">vs Computer</button><button data-v="two">2 Players</button></span>
+      <span class="seg" id="diffSeg" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span>
+      <span class="seg" id="sideSeg" role="group" aria-label="You play"><button data-v="1">White (first)</button><button data-v="2">Black</button></span>
+      <span class="seg" id="variantSeg" role="group" aria-label="variant"><button data-v="international">International 10×10</button><button data-v="russian">Russian 8×8</button></span>
+      <button id="rulesBtn">Rules</button><span data-season-slot></span>
+    </div>
+  </div>
+  <div class="main">
+    <div class="boardShell">
+      <div class="strip" id="topStrip"></div>
+      <div class="bwrap"><div id="board"></div>
+        <div class="over" id="over"><div class="card"><div class="ot" id="ot"></div><div class="os" id="os"></div><div class="row2" style="justify-content:center"><button class="primary" id="againBtn">Play again</button><button id="overReplay">⏪ Replay</button></div></div></div></div>
+      <div class="strip" id="botStrip"></div>
+      <div class="actions"><button id="hintBtn">💡 Hint</button><button id="undoBtn" title="Take back your last move (Ctrl/Cmd+Z)">↩ Undo</button><button id="resignBtn">🏳 Resign</button><button id="newBtn" class="primary">New game</button></div>
+    </div>
+    <div class="side">
+      <div><h3>Status</h3><div class="status" id="status"></div></div>
+      
+      <div class="replayBar" id="replayBar">
+        <div class="rtitle" id="replayTitle"></div>
+        <div class="row2"><button id="rFirst" title="Start">⏮</button><button id="rPrev" title="Back (←)">◀</button><button id="rAuto">▶ Play</button><button id="rNext" title="Forward (→)">▶|</button><button id="rLast" title="End">⏭</button></div>
+        <div class="row2"><button id="rContinue" class="primary">Play on from here</button><button id="rExit">Exit replay</button></div>
+      </div>
+      <div id="sidePanel"><h3>Moves <span class="faint">(a3-b4 moves, a3xc5 captures)</span></h3><div class="hist" id="hist"></div></div>
+      <div class="savePanel">
+        <h3>Save &amp; load</h3>
+        <input type="text" id="saveName" maxlength="80" placeholder="Name this game (optional)" aria-label="Game name" />
+        <div class="row2"><button id="saveBtn" class="primary">💾 Save game</button><button id="copyBtn">📋 Copy notation</button><button id="replayCurBtn">⏪ Replay this game</button></div>
+        <div class="sstatus" id="saveStatus" role="status"></div>
+        <h3>Saved games <span class="faint" id="saveWhere"></span></h3>
+        <div id="saveList"></div>
+        <details><summary><h3 style="display:inline">Import notation</h3></summary>
+          <textarea id="gameIn" placeholder="Paste a saved game here" aria-label="Notation text"></textarea>
+          <div class="row2" style="margin-top:6px"><button id="gameReplay">▶ Replay</button><button id="gameSave">💾 Save</button></div>
+        </details>
+      </div>
+      
+    </div>
+
+
+  </div>
+</div>
+<div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Draughts Variants rules</h2><p>Men move one square diagonally forward but <b>capture both forwards and backwards</b>. Kings <b>fly</b>: any distance along a diagonal, and they may land anywhere beyond the piece they jump. Capturing is compulsory and continues while more jumps exist. Captured pieces are removed after the whole move and can't be jumped twice.</p><ul><li><b>International:</b> 10×10, 20 men each. You must take the line that captures the <b>most</b> pieces. A man crowns only if it <i>ends</i> its move on the far row.</li><li><b>Russian:</b> 8×8, 12 men each. Any capture line is allowed. A man reaching the far row mid-jump becomes a king and keeps capturing as one.</li><li>You lose when you have no legal move. 25 king moves each with no capture or man move is a draw.</li></ul><button class="primary" id="rulesOk">Got it</button></div></div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+  // ===== shared plumbing: prefs, dialogs, saved games, replay bar =====
+  const KIT = (() => {
+    const $ = id => document.getElementById(id);
+    const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const confirmDlg = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+      try{ const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+    }
+    function prefs(key, defs){
+      const p = { ...defs }; try{ Object.assign(p, JSON.parse(localStorage.getItem(key) || "{}")); }catch(e){}
+      Object.defineProperty(p, "save", { enumerable:false, value:() => { try{ localStorage.setItem(key, JSON.stringify(p)); }catch(e){} } });
+      return p;
+    }
+    // segmented control: marks the active button; onPick(value) when clicked
+    function seg(id, get, onPick){
+      const el = $(id); if(!el) return { sync(){} };
+      el.addEventListener("click", e => { const b = e.target.closest("button"); if(b) onPick(b.dataset.v); });
+      return { sync(){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(get()))); } };
+    }
+    function box(id){ const el = $(id); return { open(){ el.classList.add("show"); }, close(){ el.classList.remove("show"); } }; }
+    function wireOverlays(ids){ for(const id of ids){ const el = $(id); if(el) el.addEventListener("click", e => { if(e.target === el) el.classList.remove("show"); }); } }
+    // saved games (desktop app backend or browser storage)
+    function saves(cfg){
+      let inApp = false;
+      const LK = cfg.localKey;
+      const local = () => { try{ const a = JSON.parse(localStorage.getItem(LK) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+      const setLocal = a => { try{ localStorage.setItem(LK, JSON.stringify(a)); return true; }catch(e){ return false; } };
+      const msg = (t, err) => { const e = $("saveStatus"); e.textContent = t; e.classList.toggle("err", !!err); };
+      async function store(name, data){
+        if(inApp){ await window.RGHost.call("SaveGame", cfg.id, name, data); return; }
+        const a = local(); if(a.length >= 100) throw new Error("Too many saved games in this browser (100). Delete some first.");
+        a.push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, data, created:new Date().toISOString() });
+        if(!setLocal(a)) throw new Error("Browser storage is unavailable.");
+      }
+      async function list(){ if(inApp){ const l = await window.RGHost.call("ListSaves", cfg.id); return Array.isArray(l) ? l : []; } return local().slice().sort((a, b) => (b.created || "").localeCompare(a.created || "")); }
+      async function remove(id){ if(inApp) await window.RGHost.call("DeleteSave", id); else setLocal(local().filter(x => x.id !== id)); }
+      async function refresh(){
+        const boxEl = $("saveList"); let l = [];
+        try{ l = await list(); }catch(e){ boxEl.textContent = "Could not load saved games: " + e.message; return; }
+        $("saveWhere").textContent = inApp ? "(stored in the app)" : "(stored in this browser)"; boxEl.innerHTML = "";
+        if(!l.length){ const p = document.createElement("div"); p.className = "faint"; p.textContent = "None yet."; boxEl.appendChild(p); return; }
+        l.forEach(sv => {
+          const item = document.createElement("div"); item.className = "saveItem"; const b = document.createElement("b"); b.textContent = sv.name || "Untitled";
+          const sm = document.createElement("small"), rec = cfg.parse(sv.data || "");
+          sm.textContent = (rec.error ? "unreadable" : cfg.describe(rec)) + (sv.created ? " · " + new Date(sv.created).toLocaleDateString() : "");
+          const row = document.createElement("div"); row.className = "row2";
+          const mkb = (label, fn) => { const bt = document.createElement("button"); bt.textContent = label; bt.addEventListener("click", fn); row.appendChild(bt); return bt; };
+          mkb("▶ Replay", () => { const err = rec.error || cfg.replay(rec, sv.name); msg(err || "", !!err); });
+          mkb("📋 Copy", async () => msg((await copyText(sv.data)) ? "Notation copied." : "Could not copy.", false));
+          const del = mkb("✕ Delete", async () => {
+            if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "Sure?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕ Delete"; }, 3000); return; }
+            try{ await remove(sv.id); }catch(e){ msg("Could not delete: " + e.message, true); return; } refresh(); });
+          item.append(b, sm, row); boxEl.appendChild(item);
+        });
+      }
+      $("saveBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to save the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const name = $("saveName").value.trim() || cfg.defaultName();
+        try{ await store(name, cfg.liveText(name)); msg("Saved “" + name + "”."); $("saveName").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; }
+        refresh(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if(cfg.isReplay()){ msg("Exit the replay to copy the live game.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        msg((await copyText(cfg.liveText(null))) ? "Notation copied." : "Could not copy.", false); });
+      $("replayCurBtn").addEventListener("click", () => {
+        if(cfg.isReplay()){ msg("Already replaying — exit the replay first.", true); return; }
+        if(!cfg.hasMoves()){ msg("Play at least one move first.", true); return; }
+        const rec = cfg.parse(cfg.liveText(null)); const err = rec.error || cfg.replay(rec, "This game"); msg(err || "", !!err); });
+      $("gameReplay").addEventListener("click", () => { const rec = cfg.parse($("gameIn").value); const err = rec.error || cfg.replay(rec, rec.name || "Imported game"); msg(err || "", !!err); });
+      $("gameSave").addEventListener("click", async () => {
+        const text = $("gameIn").value, rec = cfg.parse(text); if(rec.error){ msg(rec.error, true); return; }
+        const bad = cfg.validate ? cfg.validate(rec) : ""; if(bad){ msg(bad, true); return; }
+        const name = rec.name || cfg.defaultName(); try{ await store(name, text); msg("Saved “" + name + "”."); $("gameIn").value = ""; }catch(e){ msg("Could not save: " + e.message, true); return; } refresh(); });
+      (async () => { try{ inApp = !!(window.RGHost && await window.RGHost.available()); }catch(e){ inApp = false; } refresh(); })();
+      return { refresh, msg };
+    }
+    // replay controls; api: count() -> number of plies, idx() -> current ply, show(i), exit(), cont(), active()
+    function replayBar(api){
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; $("rAuto").textContent = "▶ Play"; };
+      const go = i => { stop(); if(api.active()) api.show(i); };
+      $("rFirst").addEventListener("click", () => go(0)); $("rPrev").addEventListener("click", () => go(api.idx() - 1));
+      $("rNext").addEventListener("click", () => go(api.idx() + 1)); $("rLast").addEventListener("click", () => go(api.count()));
+      $("rAuto").addEventListener("click", () => {
+        if(!api.active()) return; if(timer){ stop(); return; }
+        if(api.idx() >= api.count()) api.show(0);
+        $("rAuto").textContent = "⏸ Pause";
+        timer = setInterval(() => { if(!api.active()) return stop(); api.show(api.idx() + 1); if(api.idx() >= api.count()) stop(); }, api.speed || 750); });
+      $("rExit").addEventListener("click", () => { stop(); api.exit(); });
+      $("rContinue").addEventListener("click", () => { stop(); api.cont(); });
+      $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && api.active()){ stop(); api.show(Number(el.dataset.ply)); } });
+      document.addEventListener("keydown", e => {
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || !api.active()) return;
+        if(e.key === "ArrowLeft"){ go(api.idx() - 1); } else if(e.key === "ArrowRight"){ go(api.idx() + 1); } });
+      return { stop };
+    }
+    // moves list renderer: labels = array of strings; replay highlights current ply
+    function renderHist(labels, replayIdx){
+      const box = $("hist"); box.innerHTML = "";
+      if(!labels.length){ box.innerHTML = '<span class="none">No moves yet.</span>'; return; }
+      labels.forEach((n, i) => { const sp = document.createElement("span"); sp.className = "ply" + (replayIdx === i + 1 ? " cur" : ""); sp.dataset.ply = i + 1; sp.textContent = (i + 1) + ". " + n; box.appendChild(sp); });
+      if(replayIdx !== null && replayIdx !== undefined){ const c = box.querySelector(".cur"); if(c) c.scrollIntoView({ block:"nearest" }); } else box.scrollTop = box.scrollHeight;
+    }
+    function status(t, thinking){ $("status").innerHTML = (thinking ? '<span class="think"></span>' : "") + t; }
+    const dateStr = () => new Date().toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+    return { $, cap1, confirmDlg, copyText, prefs, seg, box, wireOverlays, saves, replayBar, renderHist, status, dateStr };
+  })();
+
+/*META{"title":"Draughts Variants","icon":"⛃","names":["White","Black"],"bg":["#12403a","#07181a"],"sub":"International (10×10) and Russian draughts, with flying kings and backward captures.","movesHint":"a3-b4 moves, a3xc5 captures","options":[["variant",[["international","International 10×10"],["russian","Russian 8×8"]]]],"rules":"<p>Men move one square diagonally forward but <b>capture both forwards and backwards</b>. Kings <b>fly</b>: any distance along a diagonal, and they may land anywhere beyond the piece they jump. Capturing is compulsory and continues while more jumps exist. Captured pieces are removed after the whole move and can't be jumped twice.</p><ul><li><b>International:</b> 10×10, 20 men each. You must take the line that captures the <b>most</b> pieces. A man crowns only if it <i>ends</i> its move on the far row.</li><li><b>Russian:</b> 8×8, 12 men each. Any capture line is allowed. A man reaching the far row mid-jump becomes a king and keeps capturing as one.</li><li>You lose when you have no legal move. 25 king moves each with no capture or man move is a draw.</li></ul>"}META*/
+/*CSS
+  #board{ display:grid; width:100%; aspect-ratio:1; border:6px solid #3d2310; border-radius:10px; box-shadow:0 14px 40px rgba(0,0,0,.55); overflow:hidden; user-select:none; }
+  .sq{ position:relative; display:grid; place-items:center; background:#f0d9b5; } .sq.dk{ background:#8a5a32; cursor:pointer; } .sq.can::after{ content:""; position:absolute; width:30%; height:30%; border-radius:50%; background:rgba(120,190,255,.75); }
+  .man{ width:80%; height:80%; border-radius:50%; box-shadow:inset 0 -4px 0 rgba(0,0,0,.3), 0 3px 5px rgba(0,0,0,.5); display:grid; place-items:center; font-size:clamp(12px,3.6vw,26px); }
+  .man.p1{ background:radial-gradient(circle at 35% 30%, #fff, #d9d2c3); color:#a67c00; } .man.p2{ background:radial-gradient(circle at 35% 30%, #5a5450, #1b1715); color:#ffd36a; }
+  .sq.sel .man{ outline:4px solid #3b82f6; } .sq.lst{ box-shadow:inset 0 0 0 3px #e8a33a; } .sq.hnt{ box-shadow:inset 0 0 0 4px #2fe0a0; } .sq.step{ box-shadow:inset 0 0 0 4px #3b82f6; }
+  .cnt.p1{ background:#f4efe3; } .cnt.p2{ background:#26201c; }
+CSS*/
+const G = (() => {
+  // board cells: 0 empty, 1/2 man, 3/4 king (odd = White). row 0 is White's home row.
+  const DIRS = [[1,1],[1,-1],[-1,1],[-1,-1]];
+  const owner = v => v === 0 ? 0 : (v % 2 ? 1 : 2), isKing = v => v > 2;
+  const nm = (r, c) => "abcdefghij"[c] + (r + 1), rc = t => [Number(t.slice(1)) - 1, "abcdefghij".indexOf(t[0])];
+  const last = (s, r, p) => r === (p === 1 ? s.n - 1 : 0);
+  function captures(s, r0, c0){
+    const n = s.n, b = s.b.slice(), v0 = b[r0 * n + c0], p = owner(v0), out = []; b[r0 * n + c0] = 0; const inb = (r, c) => r >= 0 && r < n && c >= 0 && c < n;
+    const russian = s.v === "russian";
+    function rec(r, c, king, taken, path){
+      let found = false;
+      for(const [dr, dc] of DIRS){
+        let er = r + dr, ec = c + dc;
+        if(king) while(inb(er, ec) && !b[er * n + ec]){ er += dr; ec += dc; }
+        if(!inb(er, ec)) continue; const e = b[er * n + ec], ek = er * n + ec; if(!e || owner(e) === p || taken.includes(ek)) continue;
+        let lr = er + dr, lc = ec + dc;
+        while(inb(lr, lc) && !b[lr * n + lc]){
+          found = true; const k2 = king || (russian && last(s, lr, p));
+          rec(lr, lc, k2, taken.concat(ek), path.concat(nm(lr, lc)));
+          if(!king) break; lr += dr; lc += dc;
+        }
+      }
+      if(!found && taken.length) out.push({ path, taken, king });
+    }
+    rec(r0, c0, isKing(v0), [], [nm(r0, c0)]);
+    return out;
+  }
+  const cache = new WeakMap();
+  function full(s){
+    let c = cache.get(s); if(c) return c; const n = s.n, p = s.turn, caps = [], quiet = [];
+    for(let r = 0; r < n; r++) for(let col = 0; col < n; col++){ const v = s.b[r * n + col]; if(owner(v) !== p) continue;
+      for(const x of captures(s, r, col)) caps.push({ m:x.path.join("x"), from:r * n + col, path:x.path, taken:x.taken, king:x.king });
+      for(const [dr, dc] of DIRS){ if(!isKing(v) && dr !== (p === 1 ? 1 : -1)) continue; let tr = r + dr, tc = col + dc; while(tr >= 0 && tr < n && tc >= 0 && tc < n && !s.b[tr * n + tc]){ quiet.push({ m:nm(r, col) + "-" + nm(tr, tc), from:r * n + col, path:[nm(r, col), nm(tr, tc)], taken:[] }); if(!isKing(v)) break; tr += dr; tc += dc; } } }
+    let list = quiet;
+    if(caps.length){ list = caps; if(s.v === "international"){ const most = Math.max(...caps.map(x => x.taken.length)); list = caps.filter(x => x.taken.length === most); } }
+    const seen = new Map(); for(const x of list) if(!seen.has(x.m)) seen.set(x.m, x); c = seen; cache.set(s, c); return c;
+  }
+  const moves = s => [...full(s).keys()];
+  function apply(s, m){
+    const x = full(s).get(m), n = s.n, b = s.b.slice(), v = b[x.from]; b[x.from] = 0; for(const k of x.taken) b[k] = 0;
+    const [r, c] = rc(x.path[x.path.length - 1]); let nv = v;
+    if(!isKing(v) && (x.king || last(s, r, s.turn))) nv = v + 2;
+    b[r * n + c] = nv;
+    return { v:s.v, n, b, turn:3 - s.turn, quiet:x.taken.length || !isKing(v) ? 0 : s.quiet + 1 };
+  }
+  function result(s){ if(s.quiet >= 50) return { win:0, why:"25 king moves each without progress." }; if(!full(s).size) return { win:3 - s.turn, why:`${s.turn === 1 ? "White" : "Black"} has no legal move.` }; return null; }
+  function evaluate(s, me){
+    let v = 0; const n = s.n;
+    for(let i = 0; i < n * n; i++){ const x = s.b[i]; if(!x) continue; const p = owner(x), r = Math.floor(i / n), c = i % n; let w = isKing(x) ? 320 : 100;
+      if(!isKing(x)){ w += (p === 1 ? r : n - 1 - r) * 4; if(r === (p === 1 ? 0 : n - 1)) w += 8; } if(c > 1 && c < n - 2) w += 4; v += p === me ? w : -w; }
+    return v;
+  }
+  const init = o => { const v = o.variant, n = v === "russian" ? 8 : 10, rows = n / 2 - 1, b = Array(n * n).fill(0); for(let r = 0; r < n; r++) for(let c = 0; c < n; c++) if((r + c) % 2 === 0){ if(r < rows) b[r * n + c] = 1; else if(r >= n - rows) b[r * n + c] = 2; } return { v, n, b, turn:1, quiet:0 }; };
+  let sel = [], seenState = null;
+  function render(el, s, ctx){
+    if(seenState !== s){ sel = []; seenState = s; }
+    const n = s.n; el.style.gridTemplateColumns = `repeat(${n},1fr)`; el.style.gridTemplateRows = `repeat(${n},1fr)`; el.innerHTML = "";
+    const legal = ctx.can ? [...full(s).values()] : [];
+    const matching = legal.filter(x => sel.every((t, i) => x.path[i] === t));
+    const next = new Set(sel.length ? matching.map(x => x.path[sel.length]).filter(Boolean) : legal.map(x => x.path[0]));
+    const hint = ctx.hint ? ctx.hint.split(/[-x]/) : [], lm = ctx.last ? ctx.last.split(/[-x]/) : [];
+    const show = s.b.slice(); if(sel.length > 1){ const [a, b0] = rc(sel[0]), [r, c] = rc(sel[sel.length - 1]); show[r * n + c] = show[a * n + b0]; show[a * n + b0] = 0; }
+    for(let vr = 0; vr < n; vr++) for(let vc = 0; vc < n; vc++){
+      const r = ctx.flip ? vr : n - 1 - vr, c = ctx.flip ? n - 1 - vc : vc, t = nm(r, c), v = show[r * n + c];
+      const d = document.createElement("div"); d.className = "sq" + ((r + c) % 2 === 0 ? " dk" : ""); d.dataset.t = t;
+      if(v) d.innerHTML = `<div class="man p${owner(v)}">${isKing(v) ? "♛" : ""}</div>`;
+      if(sel.length && sel[sel.length - 1] === t) d.classList.add("sel"); if(next.has(t)) d.classList.add(sel.length ? "can" : "step");
+      if(lm.includes(t)) d.classList.add("lst"); if(hint.includes(t)) d.classList.add("hnt");
+      el.appendChild(d); }
+    el.onclick = e => { const d = e.target.closest(".sq"); if(!d || !ctx.can) return; const t = d.dataset.t;
+      if(sel.length && next.has(t)){ sel.push(t); const done = legal.find(x => x.path.length === sel.length && x.path.every((y, i) => y === sel[i])); if(done){ sel = []; ctx.play(done.m); } else ctx.rerender(); return; }
+      sel = legal.some(x => x.path[0] === t) ? [t] : []; ctx.rerender(); };
+  }
+  return { id:"draughts", names:["", "White", "Black"], options:[{ key:"variant", values:[["international","International 10×10"],["russian","Russian 8×8"]] }], init, turn:s => s.turn, moves, apply, result, evaluate, render,
+    order:(s, ms) => ms, noisy:s => { const f = full(s); for(const x of f.values()) return x.taken.length > 0; return false; },
+    levels:{ easy:{ depth:2, ms:250 }, medium:{ depth:5, ms:800 }, hard:{ depth:10, ms:2000 } }, info:(s, p) => `${s.b.filter(v => owner(v) === p).length} pieces`,
+    prompt:s => [...full(s).values()].some(x => x.taken.length) ? "Your turn: you must capture." : "Your turn." };
+})();
+
+const $ = KIT.$, FX = window.RGFx || { sound(){}, confetti(){}, reducedMotion:false };
+const rgReport = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const LEVELS = { easy:"Easy", medium:"Medium", hard:"Hard" };
+const defs = { mode:"cpu", diff:"medium", side:1 }; for(const o of G.options || []) defs[o.key] = o.values[0][0];
+const prefs = KIT.prefs(G.id + "_prefs", defs);
+const NAMES = G.names;
+let opts = {}, states = [], log = [], res = null, replay = null, busy = false, token = 0, hint = null, hintsUsed = 0, takebacks = 0;
+const curOpts = () => Object.fromEntries((G.options || []).map(o => [o.key, String(prefs[o.key])]));
+const cur = () => replay ? replay.states[replay.idx] : states[states.length - 1];
+const human = () => prefs.mode === "cpu" ? Number(prefs.side) : 0;
+const isHumanTurn = () => !res && !replay && (prefs.mode === "two" || G.turn(cur()) === human());
+
+// ---------- generic bot: iterative-deepening alpha-beta over G.moves / G.apply / G.evaluate ----------
+let deadline = 0, aborted = false, nodes = 0;
+function negamax(s, depth, alpha, beta, ply){
+  const r = G.result(s); if(r) return r.win === 0 ? 0 : (r.win === G.turn(s) ? 100000 - ply : -100000 + ply);
+  if((++nodes & 63) === 0 && Date.now() > deadline) aborted = true; if(aborted) return 0;
+  if(depth <= 0 && !(G.noisy && depth > -6 && G.noisy(s))) return G.evaluate(s, G.turn(s));
+  let best = -1e9;
+  let ms = G.moves(s); if(G.order) ms = G.order(s, ms);
+  for(const m of ms){ const n = G.apply(s, m); const v = G.turn(n) === G.turn(s) ? negamax(n, depth - 1, alpha, beta, ply + 1) : -negamax(n, depth - 1, -beta, -alpha, ply + 1); if(aborted) return 0; if(v > best) best = v; if(v > alpha) alpha = v; if(alpha >= beta) break; }
+  return best;
+}
+function search(s, level){
+  const cfg = (G.levels || { easy:{ depth:1, ms:200 }, medium:{ depth:3, ms:700 }, hard:{ depth:8, ms:1800 } })[level];
+  let ms = G.moves(s); if(!ms.length) return null; if(ms.length === 1) return ms[0]; if(G.order) ms = G.order(s, ms);
+  if(level === "easy" && Math.random() < 0.3) return ms[Math.floor(Math.random() * ms.length)];
+  deadline = Date.now() + cfg.ms; let best = ms[0]; const me = G.turn(s);
+  for(let d = 1; d <= cfg.depth; d++){
+    aborted = false; nodes = 0; let bm = null, bv = -1e9, alpha = -1e9;
+    for(const m of [best, ...ms.filter(x => x !== best)]){ const n = G.apply(s, m); let v = G.turn(n) === me ? negamax(n, d - 1, alpha, 1e9, 1) : -negamax(n, d - 1, -1e9, -alpha + (level === "easy" ? 30 : 0), 1); if(aborted) break; v += Math.random() * (level === "easy" ? 25 : 0.5); if(v > bv){ bv = v; bm = m; } if(v > alpha) alpha = v; }
+    if(bm !== null && (!aborted || d === 1)) best = bm; if(aborted || bv > 90000) break;
+  }
+  return best;
+}
+
+// ---------- flow ----------
+function newGame(){ token++; busy = false; replay = null; res = null; hint = null; hintsUsed = 0; takebacks = 0; opts = curOpts(); states = [G.init(opts)]; log = []; $("over").classList.remove("show"); $("saveName").value = ""; render(); maybeBot(); }
+function play(m){
+  if(res || replay) return false; const s = cur(); if(!G.moves(s).includes(m)) return false;
+  const n = G.apply(s, m); states.push(n); log.push(m); hint = null; FX.sound(m.includes("x") ? "capture" : "move"); res = G.result(n); render(); if(res) finish(); else maybeBot(); return true;
+}
+function maybeBot(){ if(prefs.mode !== "cpu" || res || replay || G.turn(cur()) === human()) return; busy = true; const tok = ++token; render(); setTimeout(() => { if(tok !== token) return; const m = search(cur(), prefs.diff); busy = false; if(m !== null) play(m); }, 350); }
+function finish(){
+  const h = human(), w = res.win, cpu = prefs.mode === "cpu", youWon = cpu && w === h;
+  $("ot").textContent = !w ? "Draw" : cpu ? (youWon ? "You win!" : "You lose") : `${NAMES[w]} wins!`; $("os").textContent = res.why || ""; $("over").classList.add("show");
+  if(cpu) window.RGStats && RGStats.result(!w ? "draw" : youWon ? "win" : "loss");
+  if(!w) FX.sound("push"); else if(!cpu || youWon){ FX.sound("bigwin"); FX.confetti({ count:150 }); } else FX.sound("lose");
+  const mine = Math.ceil(log.length / 2), tag = (G.options || []).map(o => (o.values.find(v => v[0] === opts[o.key]) || [])[1]).filter(Boolean).join(" · ");
+  if(youWon && res.how !== "resign") rgReport(G.id, [tag, LEVELS[prefs.diff]].filter(Boolean).join(" · "), "Fewest moves to win", mine, { unit:"moves", better:"low", detail:`as ${NAMES[h]}`, info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Result"], ["Your moves", String(mine)], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
+}
+function hintNow(){ if(!isHumanTurn() || busy) return; busy = true; const tok = ++token; hintsUsed++; render(); KIT.status("Thinking…", true); setTimeout(() => { if(tok !== token) return; hint = search(cur(), "hard"); busy = false; render(); KIT.status(`Hint: <b>${G.label ? G.label(hint, cur()) : hint}</b>`); }, 30); }
+function rebuild(o, moves){ const st = [G.init(o)]; for(const m of moves){ const s = st[st.length - 1]; if(G.result(s) || !G.moves(s).includes(m)) return { error:`Illegal move “${m}” (move ${st.length}).` }; st.push(G.apply(s, m)); } return { states:st }; }
+function undo(){
+  if(replay || !log.length) return; token++; busy = false; let k = log.length - 1;
+  if(prefs.mode === "cpu") while(k > 0 && G.turn(states[k]) !== human()) k--;
+  states = states.slice(0, k + 1); log = log.slice(0, k); res = null; hint = null; takebacks++; $("over").classList.remove("show"); render(); maybeBot();
+}
+async function resign(){ if(res || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; token++; busy = false; const loser = prefs.mode === "cpu" ? human() : G.turn(cur()); res = { win:3 - loser, why:`${NAMES[loser]} resigned.`, how:"resign" }; render(); finish(); }
+
+// ---------- rendering ----------
+function render(){
+  const s = cur(), turn = G.turn(s), can = isHumanTurn() && !busy, lg = replay ? replay.log : log, idx = replay ? replay.idx : lg.length, R = replay ? (replay.idx === replay.log.length ? replay.fres : null) : res;
+  G.render($("board"), s, { can, moves:can ? G.moves(s) : [], hint:replay ? null : hint, last:idx ? lg[idx - 1] : null, play, opts:replay ? replay.opts : opts, rerender:render, flip:prefs.mode === "cpu" && human() === 2 });
+  const cpu = prefs.mode === "cpu", h = human(); const name = p => cpu ? (p === h ? "You" : "Computer") : NAMES[p];
+  const strip = (id, p) => { const el = $(id); el.className = "strip" + (!R && turn === p && !replay ? " active" : ""); el.innerHTML = `<span class="cnt p${p}"></span><span>${name(p)}</span><i>(${NAMES[p]})</i><span class="grow"></span><i>${G.info ? G.info(s, p) : ""}</i>`; };
+  const top = cpu ? 3 - h : 2; strip("topStrip", top); strip("botStrip", 3 - top);
+  KIT.renderHist(lg.slice(), replay ? replay.idx : null);
+  $("hintBtn").disabled = !can; $("undoBtn").disabled = !!replay || !log.length; $("resignBtn").disabled = !!R || !!replay; $("replayBar").classList.toggle("on", !!replay);
+  segs.forEach(x => x.sync()); $("sideSeg").style.display = cpu ? "" : "none"; $("diffSeg").style.display = cpu ? "" : "none";
+  if(!replay && !busy) KIT.status(R ? (R.win ? `${NAMES[R.win]} wins.` : "Draw.") : (cpu ? (turn === h ? (G.prompt ? G.prompt(s) : "Your turn.") : "…") : `${NAMES[turn]} to move.`)); else if(busy) KIT.status("Computer is thinking…", true);
+}
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
+
+// ---------- notation, replay, saves ----------
+function toText(name){
+  const o = replay ? replay.opts : opts, rs = res ? (res.win === 1 ? "1-0" : res.win === 2 ? "0-1" : "1/2-1/2") : "*";
+  return `[Game "${G.id}"]\n[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, ".")}"]\n` + (name ? `[Name "${name.replace(/"/g, "'")}"]\n` : "") + Object.entries(o).map(([k, v]) => `[${k} "${v}"]\n`).join("") + `[Result "${rs}"]\n\n${log.join(" ")} ${rs}\n`;
+}
+function parseText(text){
+  const out = { moves:[], opts:{}, result:"*", name:"", error:"" };
+  for(const o of G.options || []) out.opts[o.key] = o.values[0][0];
+  for(const line of String(text || "").split(/\r?\n/)){ const m = /^\s*\[(\w+)\s+"(.*)"\]\s*$/.exec(line); if(m){ if(m[1] === "Game" && m[2] !== G.id){ out.error = "That save belongs to another game."; return out; } if(m[1] === "Name") out.name = m[2]; else if(m[1] === "Result") out.result = m[2]; else if((G.options || []).some(o => o.key === m[1])){ if(!G.options.find(o => o.key === m[1]).values.some(v => v[0] === m[2])){ out.error = `Unknown ${m[1]}: ${m[2]}`; return out; } out.opts[m[1]] = m[2]; } continue; }
+    for(const t of line.split(/\s+/)){ if(!t || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(t)) continue; out.moves.push(t); } }
+  if(!out.moves.length) out.error = "No moves found in that text."; return out;
+}
+function showPly(i){ if(!replay) return; replay.idx = Math.max(0, Math.min(replay.log.length, i)); render(); KIT.status(`Move ${replay.idx} of ${replay.log.length}`); }
+function startReplay(rec, name){ const b = rebuild(rec.opts, rec.moves); if(b.error) return b.error; token++; busy = false; $("over").classList.remove("show"); replay = { states:b.states, log:rec.moves, opts:rec.opts, fres:G.result(b.states[b.states.length - 1]), idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return ""; }
+function exitReplay(){ replay = null; render(); if(res) $("over").classList.add("show"); else maybeBot(); }
+function continueReplay(){ if(!replay) return; const k = replay.idx, mv = replay.log.slice(0, k), o = replay.opts; const st = replay.states.slice(0, k + 1); replay = null; token++; busy = false; opts = o; Object.assign(prefs, o); prefs.save(); states = st; log = mv; hint = null; res = G.result(states[states.length - 1]); $("over").classList.remove("show"); render(); if(res) finish(); else maybeBot(); }
+KIT.replayBar({ count:() => replay ? replay.log.length : 0, idx:() => replay ? replay.idx : 0, show:showPly, exit:exitReplay, cont:continueReplay, active:() => !!replay, speed:700 });
+KIT.saves({ id:G.id, localKey:G.id + "_saves", parse:parseText, replay:startReplay, validate:rec => rebuild(rec.opts, rec.moves).error || "", describe:rec => `${rec.moves.length} moves · ${rec.result === "*" ? "unfinished" : rec.result}`,
+  isReplay:() => !!replay, hasMoves:() => log.length > 0, defaultName:() => `${KIT.dateStr()} · ${log.length} moves`, liveText:name => toText(name) });
+
+// ---------- wiring ----------
+async function change(k, v){ if(String(prefs[k]) === String(v)) return; if(!replay && !res && log.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = k === "side" ? Number(v) : v; prefs.save(); newGame(); }
+const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, v => change("side", v)), ...(G.options || []).map(o => KIT.seg(o.key + "Seg", () => prefs[o.key], v => change(o.key, v)))];
+$("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
+$("newBtn").addEventListener("click", async () => { if(!replay && !res && log.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; newGame(); });
+$("againBtn").addEventListener("click", newGame);
+$("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(null)), "This game"); if(err) KIT.status(err); });
+const rules = KIT.box("rulesBox"); $("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close); KIT.wireOverlays(["rulesBox"]);
+newGame();
+window.__bg = { G, prefs, get state(){ return cur(); }, get log(){ return log; }, get res(){ return res; }, get busy(){ return busy; }, play, search, undo, newGame, toText, parseText, startReplay, rebuild, get replay(){ return replay; } };
+
+})();
+</script>
+</body>
+</html>

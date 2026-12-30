@@ -32,18 +32,17 @@
     var info = cleanInfo(opts.info);
     if (info.length) entry.info = info;
     if (!isFinite(entry.value)) return;
-    try {
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: "rg-score", entry: entry }, "*");
-        return;
-      }
-    } catch (e) { /* cross-origin parent: fall through */ }
+    // always keep a local copy (the Scores & Stats page reads it), then tell the desktop app
     try {
       var list = JSON.parse(localStorage.getItem("rg_scores_local") || "[]");
-      entry.when = new Date().toISOString();
-      list.push(entry);
-      localStorage.setItem("rg_scores_local", JSON.stringify(list.slice(-200)));
+      var copy = JSON.parse(JSON.stringify(entry));
+      copy.when = new Date().toISOString();
+      list.push(copy);
+      localStorage.setItem("rg_scores_local", JSON.stringify(list.slice(-1000)));
     } catch (e) { /* storage unavailable */ }
+    try {
+      if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rg-score", entry: entry }, "*");
+    } catch (e) { /* cross-origin parent */ }
   }
   window.RGScores = { report: report };
 
@@ -132,4 +131,92 @@
     });
   }
   window.RGDialog = { confirm: confirmDialog };
+})();
+
+/* RGStats — per-game play statistics kept in this browser (read by "One File Games/stats.html").
+ * Plays and time played are recorded automatically for any game page that loads this file.
+ * A game calls RGStats.result("win" | "loss" | "draw") when a game or match against someone ends. */
+(function () {
+  "use strict";
+  var KEY = "rg_stats";
+  var m = /([^\/]+)\.html$/.exec(location.pathname);
+  var game = m ? decodeURIComponent(m[1]) : "";
+  var skip = !game || game === "index" || game === "stats" || game === "daily";
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
+  function save(all) { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { /* storage unavailable */ } }
+  function update(fn) {
+    if (skip) return;
+    var all = load(), g = all[game] || { plays: 0, secs: 0, w: 0, l: 0, d: 0, streak: 0, best: 0, last: "" };
+    fn(g); all[game] = g; save(all);
+  }
+  function result(outcome) {
+    update(function (g) {
+      if (outcome === "win") { g.w++; g.streak = g.streak > 0 ? g.streak + 1 : 1; if (g.streak > g.best) g.best = g.streak; }
+      else if (outcome === "loss") { g.l++; g.streak = g.streak < 0 ? g.streak - 1 : -1; }
+      else if (outcome === "draw") { g.d++; g.streak = 0; }
+    });
+  }
+  update(function (g) { g.plays++; g.last = new Date().toISOString(); });
+  var since = document.visibilityState === "hidden" ? 0 : Date.now();
+  function flush() {
+    if (!since) return;
+    var s = Math.round((Date.now() - since) / 1000); since = 0;
+    if (s > 0 && s < 6 * 3600) update(function (g) { g.secs += s; });
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); else since = Date.now(); });
+  window.addEventListener("pagehide", flush);
+  window.RGStats = { result: result };
+})();
+
+/* RGDaily — daily challenge mode, switched on by "?daily=YYYY-MM-DD" (see "One File Games/daily.html").
+ * The game's random numbers are seeded from the date, so everyone gets the same puzzle or deal, and its
+ * browser storage is namespaced so the daily run never touches normal games, settings or bests.
+ * A daily game calls RGDaily.done("summary") when the run ends; that keeps the streak. */
+(function () {
+  "use strict";
+  var q = /[?&]daily=(\d{4}-\d\d-\d\d)/.exec(location.search);
+  if (!q) return;
+  var date = q[1];
+  var m = /([^\/]+)\.html$/.exec(location.pathname), game = m ? m[1] : "";
+  // seeded random (mulberry32 over an FNV hash of date + game)
+  var h = 2166136261, key = date + "|" + game;
+  for (var i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+  var a = h >>> 0;
+  Math.random = function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  var P = Storage.prototype, get = P.getItem, set = P.setItem, rem = P.removeItem;
+  var shared = /^rg_|theme|mute|season/i;
+  function k(name) { return shared.test(name) ? name : "daily:" + date + ":" + name; }
+  try {
+    P.getItem = function (n) { return get.call(this, k(n)); };
+    P.setItem = function (n, v) { set.call(this, k(n), v); };
+    P.removeItem = function (n) { rem.call(this, k(n)); };
+    // forget daily runs older than a week
+    var old = [];
+    for (var j = 0; j < localStorage.length; j++) {
+      var name = localStorage.key(j), d = /^daily:(\d{4}-\d\d-\d\d):/.exec(name);
+      if (d && Date.parse(date) - Date.parse(d[1]) > 7 * 864e5) old.push(name);
+    }
+    old.forEach(function (n) { rem.call(localStorage, n); });
+  } catch (e) { /* storage unavailable */ }
+  function done(summary) {
+    try {
+      var all = JSON.parse(localStorage.getItem("rg_daily") || "{}");
+      all[date] = all[date] || {};
+      if (!all[date][game]) all[date][game] = String(summary || "done");
+      localStorage.setItem("rg_daily", JSON.stringify(all));
+    } catch (e) { /* storage unavailable */ }
+  }
+  window.RGDaily = { date: date, done: done };
+  document.addEventListener("DOMContentLoaded", function () {
+    var b = document.createElement("a");
+    b.href = "daily.html";
+    b.textContent = "📅 Daily challenge · " + date;
+    b.style.cssText = "position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9998;padding:5px 12px;border-radius:999px;background:#ffd36a;color:#2a1a00;font:700 12px system-ui,sans-serif;text-decoration:none;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.4)";
+    document.body.appendChild(b);
+  });
 })();

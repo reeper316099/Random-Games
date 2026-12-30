@@ -44,7 +44,17 @@
     poker:       { name: "Texas Hold'em Poker",     icon: "♠️" },
     roulette:    { name: "Royal Roulette",          icon: "🎡" },
     solitaire:   { name: "Solitaire",               icon: "🂡" },
-    "ultimate-ttt": { name: "Ultimate Tic-Tac-Toe",  icon: "⭕" }
+    "ultimate-ttt": { name: "Ultimate Tic-Tac-Toe",  icon: "⭕" },
+    draughts: { name: "Draughts Variants", icon: "⛃" },
+    "minesweeper-variants": { name: "Minesweeper Variants", icon: "🧨" },
+    hex: { name: "Hex", icon: "⬢" },
+    "nine-mens-morris": { name: "Nine Men's Morris", icon: "◎" },
+    mahjong: { name: "Mahjong Solitaire", icon: "🀄" },
+    wordle: { name: "Word Guess", icon: "🟩" },
+    hangman: { name: "Hangman", icon: "🪢" },
+    dominoes: { name: "Dominoes", icon: "🁫" },
+    bridge: { name: "Bridge-lite", icon: "🌉" },
+    rummikub: { name: "Rummikub", icon: "🔢" }
   };
   const gameName = id => (GAMES[id] ? GAMES[id].icon + " " + GAMES[id].name : id);
 

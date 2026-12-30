@@ -292,6 +292,7 @@
     mineList.forEach(m => anim.set(m.r * cols + m.c, 120 + Math.min(m.d * 45, 1100)));
     lostAt = { r, c };
     setMsg("Boom. 💥  Press the face or New game to try again.");
+    window.RGStats && RGStats.result("loss");
     FX.sound("capture"); setTimeout(() => FX.sound("lose"), 260);
     boardEl.classList.remove("shake"); void boardEl.offsetWidth; boardEl.classList.add("shake");
     render();
@@ -312,6 +313,8 @@
         ["Result"], ["Time", t.toFixed(1) + " s"], ["Hints used", "0"], ["Previous best", prev === null ? "none" : prev.toFixed(1) + " s"] ] });
     }
     setMsg(`🎉 Cleared in ${t.toFixed(1)}s!` + (improved ? "  New best time! 🏆" : prev !== null ? `  (best ${prev.toFixed(1)}s)` : "") + (hints ? `\n(${hints} hint${hints > 1 ? "s" : ""} used — not added to the high-score table.)` : ""));
+    window.RGDaily && RGDaily.done("Cleared in " + t.toFixed(1) + "s");
+    window.RGStats && RGStats.result("win");
     FX.sound("bigwin"); FX.confetti({ count: 190 });
     render();
   }

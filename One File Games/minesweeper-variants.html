@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Minesweeper Variants</title>
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:#eef1fa; background:radial-gradient(900px 560px at 50% -10%, #2b3a67, transparent), #0c1022; }
+  .wrap{ max-width:720px; margin:0 auto; padding:48px 12px 40px; display:grid; gap:12px; justify-items:center; grid-template-columns:minmax(0,1fr); }
+  h1{ margin:0; font-size:clamp(24px,5vw,34px); text-align:center; } .sub{ color:#b7bdd6; font-size:13px; text-align:center; }
+  button{ font:inherit; font-weight:700; color:inherit; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:8px 14px; cursor:pointer; } button:hover:not(:disabled){ background:rgba(255,255,255,.17); } button:disabled{ opacity:.45; cursor:default; } button.primary{ background:#4f8cff; border-color:#4f8cff; color:#fff; }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid rgba(255,255,255,.2); border-radius:10px; overflow:hidden; flex-wrap:wrap; } .seg button{ border:0; border-radius:0; } .seg button.on{ background:#ffd36a; color:#2a1a00; }
+  .pill{ padding:4px 12px; border-radius:999px; background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.14); font-weight:700; font-variant-numeric:tabular-nums; }
+  #msg{ min-height:24px; font-weight:800; text-align:center; }
+  details{ max-width:560px; color:#c6cbe2; font-size:13px; } summary{ cursor:pointer; font-weight:700; text-align:center; }
+  #board{ display:grid; gap:2px; justify-content:center; user-select:none; touch-action:manipulation; --c:clamp(18px,5.6vw,34px); }
+  .c{ width:var(--c); height:var(--c); border-radius:4px; background:#5b6ea8; display:grid; place-items:center; font-weight:900; font-size:calc(var(--c) * .55); cursor:pointer; -webkit-touch-callout:none; }
+  .c.o{ background:#1b2240; cursor:default; } .c.boom{ background:#c0283c; } .c.nb{ box-shadow:inset 0 0 0 2px #ffd36a; } .c.hint{ box-shadow:0 0 0 3px #57e0a0; position:relative; z-index:1; }
+  #board.hex{ display:block; position:relative; } #board.hex .c{ position:absolute; border-radius:0; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); height:calc(var(--c) * 1.15); } #board.hex .c.nb{ background:#8a7a3a; } #board.hex .c.hint{ background:#2f9e58; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <header><h1>🧨 Minesweeper Variants</h1><div class="sub">Hexagons, wrap-around edges or knight's-move numbers.</div></header>
+  <span data-season-slot></span>
+  <div class="row"><span class="seg" id="kind"><button data-v="hex">Hex</button><button data-v="wrap">Wrap</button><button data-v="knight">Knight</button></span><span class="seg" id="size"><button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button></span></div>
+  <div class="row"><span class="pill" id="mines"></span><span class="pill" id="time">0s</span><button id="flagBtn">🚩 Flag mode: off</button><button id="hintBtn">💡 Hint</button><button class="primary" id="newBtn">New game</button></div>
+  <div id="msg"></div><div id="board"></div>
+  <details><summary>How to play</summary><p>Reveal every safe cell. A number counts the mines in that cell's <b>neighbours</b>, and what counts as a neighbour depends on the variant:</p><ul><li><b>Hex:</b> the six touching hexagons.</li><li><b>Wrap:</b> the usual eight, and the board's edges join up.</li><li><b>Knight:</b> the eight cells a chess knight's move away.</li></ul><p>Right-click or long-press to flag (or switch on Flag mode). Click a satisfied number to open the rest around it. Point at a number to see which cells it counts. The first click is always safe.</p></details>
+</div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id), FX = window.RGFx || { sound(){}, confetti(){} };
+const report = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const store = { get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const stat = o => window.RGStats && RGStats.result(o), daily = window.RGDaily || null, dailyDone = t => daily && daily.done(t);
+function seg(id, value, pick){ const el = $(id); const sync = v => el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(v))); sync(value); el.addEventListener("click", e => { const b = e.target.closest("button"); if(b){ sync(b.dataset.v); pick(b.dataset.v); } }); }
+const SIZES = { small:[9, 9, 10], medium:[13, 12, 26], large:[16, 14, 44] };
+const NAMES = { hex:"Hex", wrap:"Wrap", knight:"Knight" };
+let kind = store.get("msv_kind", "hex"), size = store.get("msv_size", "small"), W, H, M, cells, state, flagMode = false, hints = 0, secs = 0, timer = 0, revealed = 0;
+function nbrs(i){
+  const x = i % W, y = Math.floor(i / W), out = []; let d;
+  if(kind === "hex") d = y % 2 ? [[-1,0],[1,0],[0,-1],[1,-1],[0,1],[1,1]] : [[-1,0],[1,0],[-1,-1],[0,-1],[-1,1],[0,1]];
+  else if(kind === "knight") d = [[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]];
+  else d = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+  for(const [dx, dy] of d){ let a = x + dx, b = y + dy; if(kind === "wrap"){ a = (a + W) % W; b = (b + H) % H; } if(a >= 0 && a < W && b >= 0 && b < H) out.push(b * W + a); }
+  return out;
+}
+function fresh(){ [W, H, M] = SIZES[size]; cells = Array.from({ length:W * H }, () => ({ mine:false, n:0, open:false, flag:false })); state = "new"; revealed = 0; hints = 0; secs = 0; clearInterval(timer); $("msg").textContent = ""; build(); render(); }
+function plant(safe){ const ban = new Set([safe, ...nbrs(safe)]); let left = M; while(left){ const i = Math.floor(Math.random() * W * H); if(!ban.has(i) && !cells[i].mine){ cells[i].mine = true; left--; } } cells.forEach((c, i) => c.n = nbrs(i).filter(j => cells[j].mine).length); state = "play"; timer = setInterval(() => { secs++; $("time").textContent = secs + "s"; }, 1000); }
+function open(i){
+  const c = cells[i]; if(c.open || c.flag) return; if(state === "new") plant(i);
+  if(c.mine){ c.boom = true; return lose(); }
+  const q = [i]; c.open = true; revealed++;
+  while(q.length){ const k = q.pop(); if(cells[k].n) continue; for(const j of nbrs(k)){ const d = cells[j]; if(!d.open && !d.mine){ d.open = true; d.flag = false; revealed++; q.push(j); } } }
+  if(revealed === W * H - M) win();
+}
+function lose(){ state = "lost"; clearInterval(timer); $("msg").textContent = "Boom. Try again."; stat("loss"); FX.sound("lose"); }
+function win(){ state = "won"; clearInterval(timer); cells.forEach(c => { if(c.mine) c.flag = true; }); $("msg").textContent = `Cleared in ${secs}s!`; stat("win"); FX.sound("bigwin"); FX.confetti({ count:130 }); if(!hints) report("minesweeper-variants", `${NAMES[kind]} · ${size}`, "Fastest win", secs, { unit:"s", better:"low", detail:`${W}×${H}, ${M} mines` }); }
+function act(i, flag){
+  if(state === "won" || state === "lost") return; const c = cells[i];
+  if(c.open){ const nb = nbrs(i); if(c.n && nb.filter(j => cells[j].flag).length === c.n) for(const j of nb){ if(state === "lost") break; open(j); } }
+  else if(flag){ c.flag = !c.flag; FX.sound("tick"); } else open(i);
+  render();
+}
+let els = [];
+function build(){
+  const b = $("board"); b.innerHTML = ""; b.className = kind === "hex" ? "hex" : ""; els = [];
+  b.style.setProperty("--c", `min(34px, ${(92 / (W + 1)).toFixed(2)}vw)`);
+  b.style.gridTemplateColumns = kind === "hex" ? "" : `repeat(${W}, var(--c))`;
+  if(kind === "hex"){ b.style.width = `calc(var(--c) * ${W + .5} + ${W * 2}px)`; b.style.height = `calc(var(--c) * ${(H - 1) * .87 + 1.15} + ${H}px)`; } else { b.style.width = ""; b.style.height = ""; }
+  cells.forEach((c, i) => { const d = document.createElement("div"); d.className = "c";
+    if(kind === "hex"){ const x = i % W, y = Math.floor(i / W); d.style.left = `calc((var(--c) + 2px) * ${x + (y % 2 ? .5 : 0)})`; d.style.top = `calc(var(--c) * ${y * .87} + ${y}px)`; }
+    let held = 0, long = false;
+    d.addEventListener("pointerdown", e => { long = false; if(e.pointerType !== "mouse") held = setTimeout(() => { long = true; act(i, true); }, 420); });
+    for(const ev of ["pointerup","pointerleave","pointercancel"]) d.addEventListener(ev, () => clearTimeout(held));
+    d.addEventListener("click", () => { if(long){ long = false; return; } act(i, flagMode); });
+    d.addEventListener("contextmenu", e => { e.preventDefault(); if(!long) act(i, true); });
+    d.addEventListener("mouseenter", () => { if(cells[i].open && cells[i].n) nbrs(i).forEach(j => els[j].classList.add("nb")); });
+    d.addEventListener("mouseleave", () => els.forEach(e => e.classList.remove("nb")));
+    b.appendChild(d); els.push(d); });
+}
+const COL = ["","#6ab0ff","#5fe08f","#ff7a7a","#c39bff","#ffb04a","#4fe0d8","#fff","#aaa"];
+function render(){
+  cells.forEach((c, i) => { const d = els[i], show = c.open || (state === "lost" && c.mine); d.classList.toggle("o", show && !c.boom); d.classList.toggle("boom", !!c.boom); d.classList.remove("hint"); d.textContent = c.flag && !c.open ? "🚩" : show ? (c.mine ? "💣" : c.n || "") : ""; d.style.color = COL[c.n] || "#fff"; });
+  $("mines").textContent = `💣 ${M - cells.filter(c => c.flag).length}`; $("time").textContent = secs + "s"; $("flagBtn").textContent = "🚩 Flag mode: " + (flagMode ? "on" : "off"); $("hintBtn").disabled = state !== "play";
+}
+// a cell that is certainly safe from one number, if there is one
+function safeCell(){
+  const mineSure = new Set();
+  for(let pass = 0; pass < 6; pass++){
+    for(let i = 0; i < cells.length; i++){ const c = cells[i]; if(!c.open || !c.n) continue; const unk = nbrs(i).filter(j => !cells[j].open); if(unk.length === c.n) unk.forEach(j => mineSure.add(j)); }
+    for(let i = 0; i < cells.length; i++){ const c = cells[i]; if(!c.open || !c.n) continue; const nb = nbrs(i).filter(j => !cells[j].open); if(nb.filter(j => mineSure.has(j)).length === c.n){ const s = nb.find(j => !mineSure.has(j)); if(s !== undefined) return { i:s, sure:true }; } }
+  }
+  const any = cells.map((c, i) => i).filter(i => !cells[i].open && !cells[i].mine); return { i:any[Math.floor(Math.random() * any.length)], sure:false };
+}
+$("hintBtn").addEventListener("click", () => { const h = safeCell(); hints++; cells[h.i].flag = false; render(); els[h.i].classList.add("hint"); $("msg").textContent = h.sure ? "The highlighted cell is provably safe." : "No certain move from the numbers: this one is safe."; });
+$("flagBtn").addEventListener("click", () => { flagMode = !flagMode; render(); });
+$("newBtn").addEventListener("click", fresh);
+seg("kind", kind, v => { kind = v; store.set("msv_kind", v); fresh(); }); seg("size", size, v => { size = v; store.set("msv_size", v); fresh(); });
+window.__msv = { get cells(){ return cells; }, act, nbrs, safeCell, get state(){ return state; } };
+fresh();
+
+})();
+</script>
+</body>
+</html>

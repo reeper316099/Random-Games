@@ -454,6 +454,7 @@ function finishGame(w, how){
   G.mult = mult; G.how = how || (mult === 3 ? "backgammon" : mult === 2 ? "gammon" : "single"); match.score[w] += G.pts;
   const human = humanCol(), youWon = human === w, matchOver = match.score[w] >= match.len;
   G.result = (how === "drop" ? `${NAME[1 - w]} dropped the double. ` : how === "resign" ? `${NAME[1 - w]} conceded. ` : "") + `${NAME[w]} wins ${G.pts} point${G.pts > 1 ? "s" : ""}` + (G.how === "gammon" ? " (gammon)" : G.how === "backgammon" ? " (backgammon!)" : "") + ".";
+  if(human >= 0 && matchOver) window.RGStats && RGStats.result((match.score[human] >= match.len) ? "win" : "loss");
   const draw = false; $("ot").textContent = human >= 0 ? (youWon ? "You win!" : "You lose") : NAME[w] + " wins"; $("os").innerHTML = G.result + `<br>Match score: White ${match.score[0]} – Black ${match.score[1]} (to ${match.len})` + (matchOver ? `<br><b>${human >= 0 ? (youWon ? "You win the match!" : "The computer wins the match.") : NAME[w] + " wins the match!"}</b>` : "");
   $("againBtn").textContent = matchOver ? "New match" : "Next game"; G.matchOver = matchOver; $("over").classList.add("show");
   if(human < 0 || youWon) setTimeout(() => { FX.sound(G.pts > 1 || matchOver ? "bigwin" : "win"); FX.confetti({ count:matchOver ? 220 : 100 }); }, 150); else setTimeout(() => FX.sound("lose"), 150);

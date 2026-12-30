@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Tile Rummy</title>
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:#eef1fa; background:radial-gradient(900px 560px at 50% -10%, #14365a, transparent), #08101f; }
+  .wrap{ max-width:960px; margin:0 auto; padding:48px 12px 40px; display:grid; gap:12px; justify-items:center; grid-template-columns:minmax(0,1fr); }
+  h1{ margin:0; font-size:clamp(24px,5vw,34px); text-align:center; } .sub{ color:#b7bdd6; font-size:13px; text-align:center; }
+  button{ font:inherit; font-weight:700; color:inherit; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:8px 14px; cursor:pointer; } button:hover:not(:disabled){ background:rgba(255,255,255,.17); } button:disabled{ opacity:.45; cursor:default; } button.primary{ background:#4f8cff; border-color:#4f8cff; color:#fff; }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid rgba(255,255,255,.2); border-radius:10px; overflow:hidden; flex-wrap:wrap; } .seg button{ border:0; border-radius:0; } .seg button.on{ background:#ffd36a; color:#2a1a00; }
+  .pill{ padding:4px 12px; border-radius:999px; background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.14); font-weight:700; font-variant-numeric:tabular-nums; }
+  #msg{ min-height:24px; font-weight:800; text-align:center; }
+  details{ max-width:560px; color:#c6cbe2; font-size:13px; } summary{ cursor:pointer; font-weight:700; text-align:center; }
+  .table{ width:100%; min-width:0; min-height:210px; padding:14px; border-radius:22px; background:radial-gradient(ellipse at 50% 30%, #2a6f8a, #103648); box-shadow:inset 0 0 50px rgba(0,0,0,.4); display:flex; flex-wrap:wrap; gap:12px; align-content:flex-start; }
+  .set{ display:flex; flex-wrap:wrap; max-width:100%; gap:2px; padding:5px; border-radius:10px; background:rgba(0,0,0,.25); border:2px solid transparent; cursor:pointer; } .set.bad{ border-color:#ff6b6b; } .set.new{ border-style:dashed; border-color:rgba(255,255,255,.4); min-width:90px; align-items:center; justify-content:center; font-weight:800; }
+  .t{ width:clamp(28px,7.4vw,38px); height:clamp(40px,10vw,52px); border-radius:6px; background:linear-gradient(160deg,#fffdf5,#e9e1c9); box-shadow:0 2px 0 #b3a575, 0 3px 6px rgba(0,0,0,.4); display:grid; place-items:center; font-weight:900; font-size:clamp(15px,4vw,20px); cursor:pointer; border:0; padding:0; }
+  button.t:hover:not(:disabled){ background:#fff; } .t.sel{ outline:3px solid #ffd36a; transform:translateY(-5px); } .t.hint{ outline:3px solid #57e0a0; } .t.fresh{ box-shadow:0 0 0 2px #6aa6ff; }
+  .c0{ color:#c0283c; } .c1{ color:#1d4fb8; } .c2{ color:#c77700; } .c3{ color:#1b1c23; } button.t.c0{ color:#c0283c; } button.t.c1{ color:#1d4fb8; } button.t.c2{ color:#c77700; } button.t.c3{ color:#1b1c23; }
+  .rack{ width:100%; min-height:70px; padding:10px; border-radius:14px; background:linear-gradient(#7a4f27,#553416); display:flex; flex-wrap:wrap; gap:5px; justify-content:center; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <header><h1>🔢 Tile Rummy</h1><div class="sub">Rummikub-style: build runs and groups, and rearrange the table to get rid of your tiles.</div></header>
+  <span data-season-slot></span>
+  <div class="row"><span class="seg" id="players"><button data-v="2">2 players</button><button data-v="3">3 players</button><button data-v="4">4 players</button></span><span class="seg" id="diff"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span></div>
+  <div class="row" id="info"></div><div class="table" id="table"></div><div id="msg"></div><div class="rack" id="rack"></div>
+  <div class="row"><button class="primary" id="endBtn">End turn</button><button id="drawBtn">Draw a tile</button><button id="resetBtn">↩ Undo turn</button><button id="hintBtn">💡 Hint</button><button id="sortBtn">Sort: colour</button><button id="newBtn">New game</button></div>
+  <details><summary>How to play</summary><p>106 tiles: 1–13 in four colours, twice, plus two jokers. Each player starts with 14.</p><ul><li>A <b>run</b> is 3+ consecutive numbers of one colour. A <b>group</b> is 3 or 4 of the same number in different colours.</li><li>Your first meld must be worth at least <b>30</b> points, using only your own tiles.</li><li>After that you may rearrange anything on the table, as long as every set is valid when you end your turn and at least one tile came from your rack.</li><li>If you can't (or won't) play, draw a tile.</li></ul><p>Select tiles, then click <b>New set</b> or an existing set to move them there. Empty your rack to win.</p></details>
+</div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id), FX = window.RGFx || { sound(){}, confetti(){} };
+const report = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const store = { get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const stat = o => window.RGStats && RGStats.result(o), daily = window.RGDaily || null, dailyDone = t => daily && daily.done(t);
+function seg(id, value, pick){ const el = $(id); const sync = v => el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(v))); sync(value); el.addEventListener("click", e => { const b = e.target.closest("button"); if(b){ sync(b.dataset.v); pick(b.dataset.v); } }); }
+let n = store.get("tr_n", 2), diff = store.get("tr_diff", "medium"), sortBy = "c", pool, racks, table, opened, turn, over, sel = new Set(), startTable, startRack, timer = 0, hintIds = new Set(), passes = 0, hints = 0;
+const names = () => ["You", "Ada", "Bo", "Cy"].slice(0, n);
+const joker = t => t.n === 0;
+function value(set){   // points of a valid set, or -1
+  if(set.length < 3) return -1; const real = set.filter(t => !joker(t)); if(!real.length) return -1;
+  if(set.length <= 4 && real.every(t => t.n === real[0].n) && new Set(real.map(t => t.c)).size === real.length) return real[0].n * set.length;
+  if(set.length <= 13 && real.every(t => t.c === real[0].c) && new Set(real.map(t => t.n)).size === real.length){
+    const lo = Math.min(...real.map(t => t.n)), hi = Math.max(...real.map(t => t.n)); if(hi - lo + 1 > set.length) return -1;
+    const start = Math.min(lo, 14 - set.length); return set.length * (2 * start + set.length - 1) / 2; }
+  return -1;
+}
+function order(set){
+  const real = set.filter(t => !joker(t)), jk = set.filter(joker); if(!real.length) return set;
+  if(real.every(t => t.c === real[0].c) && new Set(real.map(t => t.n)).size === real.length){ real.sort((a, b) => a.n - b.n); const out = []; let v = real[0].n; for(const t of real){ while(v < t.n && jk.length){ out.push(jk.pop()); v++; } out.push(t); v = t.n + 1; } while(jk.length){ if(v <= 13){ out.push(jk.pop()); v++; } else out.unshift(jk.pop()); } return out; }
+  return real.sort((a, b) => a.c - b.c).concat(jk);
+}
+function newGame(){
+  clearTimeout(timer); pool = []; let id = 1; for(let k = 0; k < 2; k++) for(let c = 0; c < 4; c++) for(let v = 1; v <= 13; v++) pool.push({ id:id++, n:v, c }); pool.push({ id:id++, n:0, c:0 }, { id:id++, n:0, c:3 });
+  for(let i = pool.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  racks = Array.from({ length:n }, () => pool.splice(0, 14)); table = []; opened = Array(n).fill(false); turn = 0; over = false; passes = 0; hints = 0; $("msg").textContent = "Your first meld needs 30 points."; begin();
+}
+function begin(){ sel.clear(); hintIds.clear(); startTable = table.map(s => s.slice()); startRack = racks[turn].slice(); render(); if(turn !== 0 && !over) timer = setTimeout(botTurn, 800); }
+// ---- bot: find sets in the rack, extend table sets; hard also splits long runs to make room ----
+function findSets(rack){
+  const out = [], jk = rack.filter(joker), real = rack.filter(t => !joker(t));
+  for(let c = 0; c < 4; c++){ const by = {}; for(const t of real) if(t.c === c && !by[t.n]) by[t.n] = t;
+    for(let a = 1; a <= 11; a++){ const run = []; let j = 0; for(let v = a; v <= 13; v++){ if(by[v]) run.push(by[v]); else if(j < jk.length) run.push(jk[j++]); else break; if(run.length >= 3 && run.filter(joker).length < run.length - 1) out.push(run.slice()); } } }
+  for(let v = 1; v <= 13; v++){ const g = []; for(let c = 0; c < 4; c++){ const t = real.find(x => x.n === v && x.c === c); if(t) g.push(t); } if(g.length >= 3) out.push(g.slice()); if(g.length === 4) for(let i = 0; i < 4; i++) out.push(g.filter((_, k) => k !== i)); if(g.length === 2 && jk.length) out.push(g.concat(jk[0])); }
+  return out;
+}
+function bestCombo(rack){
+  const sets = findSets(rack).sort((a, b) => value(b) - value(a)); let best = [], bestN = 0, steps = 0;
+  const go = (from, used, chosen, count) => { if(count > bestN || (count === bestN && chosen.reduce((a, s) => a + value(s), 0) > best.reduce((a, s) => a + value(s), 0))){ best = chosen.slice(); bestN = count; } if(++steps > 4000) return;
+    for(let i = from; i < sets.length; i++){ const s = sets[i]; if(s.some(t => used.has(t.id))) continue; s.forEach(t => used.add(t.id)); chosen.push(s); go(i + 1, used, chosen, count + s.length); chosen.pop(); s.forEach(t => used.delete(t.id)); } };
+  go(0, new Set(), [], 0); return best;
+}
+// returns { table, rack } after the best play found, or null
+function plan(p, level){
+  let rack = racks[p].slice(), tbl = table.map(s => s.slice()); const combo = bestCombo(rack);
+  if(!opened[p]){ if(combo.reduce((a, s) => a + value(s), 0) < 30) return null; }
+  for(const s of combo){ if(!opened[p] || true){ tbl.push(order(s.slice())); rack = rack.filter(t => !s.includes(t)); } }
+  if(opened[p] && level !== "easy"){
+    let changed = true;
+    while(changed){ changed = false;
+      for(const t of rack.slice()){ if(joker(t) && rack.length > 1) continue;
+        let done = false; for(let i = 0; i < tbl.length && !done; i++){ const s = tbl[i].concat(t); if(value(s) > 0){ tbl[i] = order(s); done = true; } }
+        if(!done && level === "hard") for(let i = 0; i < tbl.length && !done; i++){ const s = tbl[i]; if(s.length < 5 || s.some(joker)) continue; for(let k = 3; k <= s.length - 2 && !done; k++){ const a = s.slice(0, k), b = s.slice(k).concat(); for(const [x, y] of [[a.concat(t), b], [a, [t].concat(b)]]) if(value(x) > 0 && value(y) > 0){ tbl[i] = order(x); tbl.splice(i + 1, 0, order(y)); done = true; break; } } }
+        if(done){ rack = rack.filter(x => x !== t); changed = true; } } }
+  }
+  return rack.length < racks[p].length ? { table:tbl, rack } : null;
+}
+function botTurn(){
+  const p = turn, r = plan(p, diff), name = names()[p];
+  if(r){ const k = racks[p].length - r.rack.length; table = r.table; racks[p] = r.rack; opened[p] = true; passes = 0; $("msg").textContent = `${name} played ${k} tile${k > 1 ? "s" : ""}.`; FX.sound("chip"); }
+  else if(pool.length){ racks[p].push(pool.pop()); passes = 0; $("msg").textContent = `${name} drew a tile.`; FX.sound("card"); }
+  else { passes++; $("msg").textContent = `${name} passes.`; }
+  advance(p);
+}
+function advance(p){
+  if(!racks[p].length) return finish(p); if(passes >= n){ const tot = racks.map(r => r.reduce((a, t) => a + (joker(t) ? 30 : t.n), 0)); return finish(tot.indexOf(Math.min(...tot))); }
+  turn = (turn + 1) % n; begin();
+}
+function finish(w){
+  over = true; const tot = racks.map(r => r.reduce((a, t) => a + (joker(t) ? 30 : t.n), 0)), score = tot.reduce((a, v, i) => a + (i === w ? 0 : v), 0);
+  $("msg").textContent = w === 0 ? `You win! +${score} points.` : `${names()[w]} wins. You had ${tot[0]} points left.`; stat(w === 0 ? "win" : "loss");
+  if(w === 0){ FX.sound("bigwin"); FX.confetti({ count:150 }); if(!hints) report("rummikub", `${n} players · ${diff}`, "Best win", score, { unit:"pts", better:"high", detail:"points left in other racks" }); } else FX.sound("lose"); render();
+}
+const tileHtml = (t, cls = "") => `<button class="t c${t.c} ${sel.has(t.id) ? "sel " : ""}${hintIds.has(t.id) ? "hint " : ""}${cls}" data-id="${t.id}">${joker(t) ? "☺" : t.n}</button>`;
+function render(){
+  const my = turn === 0 && !over;
+  $("info").innerHTML = names().map((x, i) => `<span class="pill" style="${turn === i && !over ? "outline:2px solid #ffd36a" : ""}">${x}: ${racks[i].length} tiles${opened[i] ? "" : " · not opened"}</span>`).join("") + `<span class="pill">Pool ${pool.length}</span>`;
+  const was = new Set(startTable.flat().map(t => t.id));
+  $("table").innerHTML = table.map((s, i) => `<div class="set ${value(s) < 0 ? "bad" : ""}" data-s="${i}">${s.map(t => tileHtml(t, was.has(t.id) ? "" : "fresh")).join("")}</div>`).join("") + (my ? `<div class="set new" data-s="new">+ New set</div>` : "");
+  const rk = racks[0].slice().sort((a, b) => sortBy === "c" ? (a.c - b.c || a.n - b.n) : (a.n - b.n || a.c - b.c)); $("rack").innerHTML = rk.map(t => tileHtml(t)).join("");
+  const moved = my && (racks[0].length !== startRack.length || JSON.stringify(table.map(s => s.map(t => t.id))) !== JSON.stringify(startTable.map(s => s.map(t => t.id))));
+  $("endBtn").disabled = !moved; $("drawBtn").disabled = !my || moved; $("drawBtn").textContent = pool.length ? "Draw a tile" : "Pass"; $("resetBtn").disabled = !moved; $("hintBtn").disabled = !my || moved;
+}
+const fromStartTable = id => startTable.some(s => s.some(t => t.id === id));
+function moveSel(target){
+  if(!sel.size) return; const picked = []; const take = list => list.filter(t => { if(sel.has(t.id)){ picked.push(t); return false; } return true; });
+  if(target === "rack"){ if([...sel].some(fromStartTable)){ $("msg").textContent = "Tiles that were already on the table have to stay there."; return; } }
+  if(!opened[0] && (target !== "new" && target !== "rack") && startTable.some((s, i) => i === target)){ $("msg").textContent = "Make your 30-point opening before touching other sets."; return; }
+  const dest = typeof target === "number" ? table[target] : null;
+  racks[0] = take(racks[0]); table = table.map(take);
+  if(target === "rack") racks[0].push(...picked); else { const d = dest ? table[target] : []; d.push(...picked); if(!dest) table.push(order(d)); else table[target] = order(d); }
+  table = table.filter(s => s.length); sel.clear(); hintIds.clear(); FX.sound("click"); render();
+}
+function click(e, where){
+  if(turn !== 0 || over) return; const t = e.target.closest("[data-id]"), set = e.target.closest("[data-s]");
+  if(t && !(where === "table" && sel.size && !set.querySelector(".sel"))){ const id = Number(t.dataset.id); if(!opened[0] && fromStartTable(id)){ $("msg").textContent = "Open with 30 points from your rack first."; return; } sel.has(id) ? sel.delete(id) : sel.add(id); render(); return; }
+  if(where === "rack") return moveSel("rack"); if(set) moveSel(set.dataset.s === "new" ? "new" : Number(set.dataset.s));
+}
+$("table").addEventListener("click", e => click(e, "table")); $("rack").addEventListener("click", e => click(e, "rack"));
+$("endBtn").addEventListener("click", () => {
+  if(turn !== 0 || over) return; if(table.some(s => value(s) < 0)){ $("msg").textContent = "Fix the sets outlined in red."; FX.sound("error"); return; }
+  if(racks[0].length >= startRack.length){ $("msg").textContent = "Play at least one tile from your rack, or undo and draw."; return; }
+  if(!opened[0]){ const was = new Set(startRack.map(t => t.id)); const pts = table.filter(s => s.every(t => was.has(t.id))).reduce((a, s) => a + value(s), 0); if(pts < 30){ $("msg").textContent = `Your opening is worth ${pts}; it needs 30.`; return; } opened[0] = true; }
+  passes = 0; $("msg").textContent = ""; advance(0);
+});
+$("drawBtn").addEventListener("click", () => { if(turn !== 0 || over) return; if(pool.length){ racks[0].push(pool.pop()); passes = 0; $("msg").textContent = "You drew a tile."; FX.sound("card"); } else passes++; advance(0); });
+$("resetBtn").addEventListener("click", () => { table = startTable.map(s => s.slice()); racks[0] = startRack.slice(); sel.clear(); $("msg").textContent = "Turn undone."; render(); });
+$("hintBtn").addEventListener("click", () => { if(turn !== 0 || over) return; const r = plan(0, "hard"); hints++; if(!r){ $("msg").textContent = opened[0] ? "Hint: nothing to play — draw." : "Hint: you can't open yet — draw."; return; } const keep = new Set(r.rack.map(t => t.id)); hintIds = new Set(racks[0].filter(t => !keep.has(t.id)).map(t => t.id)); $("msg").textContent = "Hint: the outlined tiles can all be played."; render(); });
+$("sortBtn").addEventListener("click", () => { sortBy = sortBy === "c" ? "n" : "c"; $("sortBtn").textContent = "Sort: " + (sortBy === "c" ? "colour" : "number"); render(); });
+$("newBtn").addEventListener("click", newGame);
+seg("players", n, v => { n = Number(v); store.set("tr_n", n); newGame(); }); seg("diff", diff, v => { diff = v; store.set("tr_diff", v); });
+window.__tr = { value, order, plan, get racks(){ return racks; }, get table(){ return table; }, set table(v){ table = v; }, get pool(){ return pool; }, get opened(){ return opened; }, get turn(){ return turn; }, set turn(v){ turn = v; }, get over(){ return over; }, botTurn, newGame, finish };
+newGame();
+
+})();
+</script>
+</body>
+</html>

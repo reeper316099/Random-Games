@@ -379,6 +379,7 @@ function botTurn(){
 function finish(){
   const human = humanP(), w = G.winner, youWon = human === w; const name = p => prefs.mode === "cpu" ? (p === 0 ? "You" : "The computer") : "Player " + (p + 1);
   $("ot").textContent = human >= 0 ? (youWon ? "Victory!" : "Defeat") : name(w) + " wins"; $("os").innerHTML = (G.resigned >= 0 ? `${name(G.resigned)} surrendered. ` : "") + `${name(w)} sank the whole fleet in ${G.shotCount[w]} shots.`;
+  if(human >= 0) window.RGStats && RGStats.result((youWon) ? "win" : "loss");
   $("over").classList.add("show"); if(human < 0 || youWon){ FX.sound("bigwin"); FX.confetti({ count:150 }); } else FX.sound("lose");
   if(youWon && G.resigned < 0){ const hits = G.log.filter(e => e.p === 0 && e.res !== "miss").length;
     rgReport("battleship", LEVELS[prefs.diff] + (Number(prefs.again) ? " · shoot again" : ""), "Fewest shots to win", G.shotCount[0], { unit:"shots", better:"low", detail:`${hits} hits (${Math.round(hits / G.shotCount[0] * 100)}% accuracy)`,

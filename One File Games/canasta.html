@@ -406,6 +406,7 @@ function endHandUi(){
   let ttl = r.out < 0 ? "Stock exhausted" : youOut ? "You went out!" : "Computer went out"; let msg = `${line(0)}<br>${line(1)}<br><small>Match: You ${M.scores[0]} – Computer ${M.scores[1]} (to ${M.target})</small>`; let over = false;
   if(M.scores[0] >= M.target || M.scores[1] >= M.target){ over = true; M.over = true; M.winner = M.scores[0] >= M.scores[1] ? 0 : 1; ttl = M.winner === 0 ? "You win the match!" : "You lose the match"; msg += `<br><b>${ttl}</b>`; }
   $("ot").textContent = ttl; $("os").innerHTML = msg; $("againBtn").textContent = over ? "New match" : "Next hand"; $("over").classList.add("show");
+  if(over) window.RGStats && RGStats.result((M.winner === 0) ? "win" : "loss");
   if(over && M.winner === 0){ FX.sound("bigwin"); FX.confetti({ count:200 }); } else if(over) FX.sound("lose"); else FX.sound(r.sc[0].total > r.sc[1].total ? "win" : "lose");
   if(over && M.winner === 0) rgReport("canasta", `${LEVELS[prefs.diff]} · to ${M.target}`, "Best margin", M.scores[0] - M.scores[1], { unit:"pts", better:"high", detail:`final ${M.scores[0]}–${M.scores[1]} after ${M.hands} hands`, info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Result"], ["Final score", `${M.scores[0]} – ${M.scores[1]}`], ["Hands played", String(M.hands)], ["Hands won", String(M.wins[0])], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
   render();

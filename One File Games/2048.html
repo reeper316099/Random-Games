@@ -361,8 +361,8 @@ function autoStep(){ if(!auto || over || replay) return; const d = hintDir(grid,
 function stopAuto(){ auto = 0; clearTimeout(autoT); $("autoBtn").textContent = "🤖 Auto-play"; }
 function checkEnd(){
   const tt = topTile(grid);
-  if(!won && tt >= goal(n)){ won = true; if(!kept){ showOver(`You made ${tt}!`, `Score ${score}. Keep going to push your score higher, or start fresh.`, true); FX.confetti({ count:160 }); FX.sound("bigwin"); } }
-  if(!canMove(grid, n)){ over = true; stopAuto(); showOver("Game over", `No moves left. Score ${score} · top tile ${tt}` + (score >= best_() && score > 0 ? " · new best!" : ""), false); report(); FX.sound("lose"); }
+  if(!won && tt >= goal(n)){ won = true; window.RGDaily && RGDaily.done("Reached " + tt); if(!kept){ showOver(`You made ${tt}!`, `Score ${score}. Keep going to push your score higher, or start fresh.`, true); FX.confetti({ count:160 }); FX.sound("bigwin"); } }
+  if(!canMove(grid, n)){ over = true; stopAuto(); window.RGDaily && RGDaily.done(`Score ${score}`); showOver("Game over", `No moves left. Score ${score} · top tile ${tt}` + (score >= best_() && score > 0 ? " · new best!" : ""), false); report(); FX.sound("lose"); }
 }
 function showOver(t, s, canKeep){ $("ot").textContent = t; $("os").textContent = s; $("keepBtn").style.display = canKeep ? "" : "none"; $("over").classList.add("show"); }
 function report(){

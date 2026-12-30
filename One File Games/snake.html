@@ -258,7 +258,7 @@ function tick(){
   draw(); stats();
 }
 function die(won){
-  over = true; clearInterval(timer); FX.sound(won ? "bigwin" : "lose"); draw(); const nb = score > best; if(nb){ best = score; try{ localStorage.setItem(bestKey(), String(best)); }catch(e){} }
+  window.RGDaily && score > 0 && RGDaily.done(`Score ${score}`); over = true; clearInterval(timer); FX.sound(won ? "bigwin" : "lose"); draw(); const nb = score > best; if(nb){ best = score; try{ localStorage.setItem(bestKey(), String(best)); }catch(e){} }
   $("ot").textContent = won ? "You filled the board!" : "Game over"; $("os").innerHTML = `Score <b>${score}</b> · length ${snake.length}${nb ? "<br>🏆 New best!" : ""}`; $("over").classList.add("show"); if(nb || won) FX.confetti({ count:60 });
   if(score > 0) rgReport("snake", `${NAMEG[N]} · ${prefs.speed} · ${prefs.wall === "wrap" ? "wrap" : "walls"}`, "High score", score, { unit:"pts", better:"high", detail:`length ${snake.length}`, info:[["Settings"], ["Grid", `${N}×${N} (${NAMEG[N]})`], ["Speed", prefs.speed], ["Walls", prefs.wall === "wrap" ? "Wrap around" : "Solid"], ["Result"], ["Score", String(score)], ["Length", String(snake.length)], ["Apples", String(eaten)]] });
   stats();

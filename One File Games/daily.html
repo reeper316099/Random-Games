@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Daily Challenge</title>
+<style>
+  *{ box-sizing:border-box; } body{ margin:0; min-height:100vh; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:#eef1fa; background:radial-gradient(900px 520px at 50% -10%, #5a3a12, transparent), #100d18; }
+  .wrap{ max-width:760px; margin:0 auto; padding:52px 16px 40px; display:grid; gap:18px; }
+  h1{ margin:0; font-size:clamp(26px,5vw,36px); } .sub{ color:#b9b0c9; }
+  .back{ position:fixed; top:8px; left:8px; padding:4px 10px; border-radius:999px; background:rgba(15,23,42,.8); color:#e2e8f0; font:600 12px system-ui; text-decoration:none; border:1px solid rgba(255,255,255,.2); }
+  .tiles{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } .tile{ background:#1c1728; border:1px solid #352c4a; border-radius:16px; padding:12px; text-align:center; } .tile b{ display:block; font-size:28px; color:#ffd36a; } .tile span{ font-size:11px; color:#b9b0c9; text-transform:uppercase; letter-spacing:.07em; }
+  .week{ display:flex; justify-content:center; gap:8px; } .day{ width:40px; height:48px; border-radius:12px; border:1px solid #352c4a; background:#1c1728; display:grid; place-items:center; font-size:11px; color:#b9b0c9; } .day b{ color:#eef1fa; font-size:14px; } .day.hit{ background:#ffd36a; color:#4a3000; border:0; } .day.hit b{ color:#2a1a00; }
+  .list{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; }
+  .card{ display:grid; grid-template-columns:44px 1fr; gap:12px; align-items:center; padding:14px; border-radius:16px; background:#1c1728; border:1px solid #352c4a; color:inherit; text-decoration:none; } .card:hover{ border-color:#ffd36a; } .card i{ font-style:normal; font-size:32px; } .card b{ display:block; } .card small{ color:#b9b0c9; } .card.done{ border-color:#57e0a0; } .card.done small{ color:#57e0a0; font-weight:700; }
+</style>
+</head>
+<body>
+<a class="back" href="../index.html">← Games</a>
+<div class="wrap">
+  <header><h1>📅 Daily Challenge</h1><div class="sub" id="today"></div></header>
+  <div class="tiles"><div class="tile"><b id="streak">0</b><span>Day streak</span></div><div class="tile"><b id="best">0</b><span>Best streak</span></div><div class="tile"><b id="total">0</b><span>Challenges done</span></div></div>
+  <div class="week" id="week"></div>
+  <div class="list" id="list"></div>
+  <p class="sub">Each day has the same puzzle or deal for everyone. Finish any one of them to keep your streak. A new set arrives at midnight.</p>
+</div>
+<script>
+(() => {
+"use strict";
+const GAMES = [["sudoku","🔢","Sudoku","Medium puzzle"],["wordle","🟩","Word Guess","Six tries"],["hangman","🪢","Hangman","One secret word"],["mahjong","🀄","Mahjong Solitaire","Turtle layout"],["minesweeper","💣","Minesweeper","Same minefield"],["2048","🔶","2048","4×4 board"],["snake","🐍","Snake","Same apples"],["yahtzee","🎲","Yahtzee","Same dice"]];
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const shift = n => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
+let all = {}; try{ all = JSON.parse(localStorage.getItem("rg_daily")) || {}; }catch(e){}
+const has = d => all[d] && Object.keys(all[d]).length > 0;
+const today = iso(new Date());
+document.getElementById("today").textContent = new Date().toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric", year:"numeric" });
+let streak = 0; for(let i = has(today) ? 0 : 1; has(iso(shift(i))); i++) streak++;
+let best = 0, run = 0, prev = null; for(const d of Object.keys(all).filter(has).sort()){ run = prev && Math.round((Date.parse(d) - Date.parse(prev)) / 864e5) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+document.getElementById("streak").textContent = streak; document.getElementById("best").textContent = best;
+document.getElementById("total").textContent = Object.values(all).reduce((a, g) => a + Object.keys(g).length, 0);
+for(let i = 6; i >= 0; i--){ const d = shift(i), e = document.createElement("div"); e.className = "day" + (has(iso(d)) ? " hit" : ""); e.innerHTML = `<div style="text-align:center">${d.toLocaleDateString(undefined, { weekday:"narrow" })}<br><b>${d.getDate()}</b></div>`; document.getElementById("week").appendChild(e); }
+for(const [id, icon, name, sub] of GAMES){ const done = all[today] && all[today][id]; const a = document.createElement("a"); a.className = "card" + (done ? " done" : ""); a.href = `${id}.html?daily=${today}`; a.innerHTML = `<i>${icon}</i><div><b></b><small></small></div>`; a.querySelector("b").textContent = name; a.querySelector("small").textContent = done ? "✓ " + done : sub; document.getElementById("list").appendChild(a); }
+addEventListener("pageshow", e => { if(e.persisted) location.reload(); });
+})();
+</script>
+</body>
+</html>

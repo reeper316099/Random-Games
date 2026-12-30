@@ -97,6 +97,7 @@
   .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
   @media (max-width:560px){ .table{ margin:6px 0; padding:14px 10px 16px; } .seat{ min-width:96px; padding:6px 8px; } .trick{ gap:8px; } }
   @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+  .card.hintc{ box-shadow:0 0 0 3px #ffd36a, 0 0 16px rgba(255,211,106,.85) !important; transform:translateY(-10px); }
 </style>
 <script src="../themes.js"></script>
 </head>
@@ -111,12 +112,14 @@
     <div class="row">
       <span class="pill">Wins <b id="wins">0</b></span>
       <button id="rulesBtn">How to play</button>
+      <button id="hintBtnT">💡 Hint</button>
       <button id="newBtn" class="primary">New game</button>
     </div>
   </div>
 
   <div class="bar">
-    <span><span class="lab">Play to</span><span class="seg" id="targetSeg"><button data-v="50">50</button><button data-v="100">100</button></span></span>
+    <span><span class="lab">Variant</span><span class="seg" id="variantSeg"><button data-v="classic">Classic</button><button data-v="omnibus" title="J♦ is worth −10">Omnibus</button><button data-v="spot" title="Hearts cost their rank, ♠Q costs 25">Spot</button></span></span>
+    <span><span class="lab">Play to</span><span class="seg" id="targetSeg"><button data-v="50">50</button><button data-v="100">100</button><button data-v="500">500</button></span></span>
     <span><span class="lab">Bots</span><span class="seg" id="diffSeg"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span></span>
     <span><span class="lab">Passing</span><span class="seg" id="passSeg"><button data-v="on">3 cards</button><button data-v="off">Off</button></span></span>
     <span><span class="lab">Shoot the moon</span><span class="seg" id="moonSeg"><button data-v="others" title="Everyone else gets +26">Others +26</button><button data-v="me" title="The shooter gets −26">Shooter −26</button></span></span>
@@ -146,6 +149,7 @@
   <h2>How to play Hearts</h2>
   <p>Four players. <b>Avoid taking points:</b> every ♥ is 1 point and the Queen of Spades (♠Q) is 13. The player with the <b>lowest score</b> when someone reaches the target wins.</p>
   <p>Each hand starts by passing 3 cards (left, right, across, then no pass). The player with the <b>2♣</b> leads it. You must follow suit if you can. Nobody can lead a ♥ until a heart has been played ("broken"), and no points can be played on the first trick unless you have nothing else.</p>
+  <p><b>Variants:</b> <b>Omnibus</b> makes the ♦J worth −10. <b>Spot Hearts</b> makes each ♥ cost its rank (J 11, Q 12, K 13, A 14) and the ♠Q 25, so play to 500.</p>
   <p><b>Shooting the moon:</b> take every heart <i>and</i> the Queen of Spades in one hand and everybody else gets +26 (or you get −26, depending on the setting).</p>
   <button class="primary" id="rulesOk">Got it</button>
 </div></div>
@@ -164,7 +168,10 @@
   const SU = ["♠","♥","♦","♣"];
   const isRed = c => c.s === 1 || c.s === 2;
   const cname = c => rn(c.r) + SU[c.s];
-  const pts = c => c.s === 1 ? 1 : (c.s === 0 && c.r === 12 ? 13 : 0);
+  // variants: omnibus (J♦ is worth −10), spot (each heart costs its rank, ♠Q costs 25)
+  const variant = () => (typeof settings === "object" && settings.variant) || "classic";
+  const isQS = c => c.s === 0 && c.r === 12, isPen = c => c.s === 1 || isQS(c);
+  const pts = c => c.s === 1 ? (variant() === "spot" ? c.r : 1) : isQS(c) ? (variant() === "spot" ? 25 : 13) : (variant() === "omnibus" && c.s === 2 && c.r === 11 ? -10 : 0);
   const is2C = c => c.s === 3 && c.r === 2;
   const sortHand = h => h.sort((a, b) => [3,2,0,1].indexOf(a.s) - [3,2,0,1].indexOf(b.s) || a.r - b.r);
   function newDeck(){ const d = []; for(let s=0;s<4;s++) for(let r=2;r<=14;r++) d.push({ id:s*13 + r, r, s }); for(let i=d.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [d[i],d[j]] = [d[j],d[i]]; } return d; }
@@ -177,7 +184,7 @@
     }
     const led = trick[0].card.s, follow = hand.filter(c => c.s === led);
     if(follow.length) return follow;
-    if(first){ const safe = hand.filter(c => !pts(c)); if(safe.length) return safe; }
+    if(first){ const safe = hand.filter(c => !isPen(c)); if(safe.length) return safe; }
     return hand.slice();
   }
   function trickWinner(trick){ let w = trick[0]; for(const t of trick) if(t.card.s === w.card.s && t.card.r > w.card.r) w = t; return w; }
@@ -227,7 +234,7 @@
 
   const NAMES = ["You", "Ava", "Max", "Zoe"];
   const SEAT_LABEL = ["", "West", "North", "East"];
-  const DEF = { target:100, diff:"medium", pass:"on", moon:"others" };
+  const DEF = { variant:"classic", target:100, diff:"medium", pass:"on", moon:"others" };
   let settings = { ...DEF };
   const store = (k, v) => { try{ if(v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); }catch(e){ return null; } };
   const load = () => { const s = store("hearts_settings"); if(s) settings = { ...DEF, ...s }; const st = store("hearts_stats"); stats = { ...stats, ...(st || {}) }; };
@@ -307,11 +314,12 @@
 
   async function finishHand(tok){
     const raw = players.map(p => p.handPts);
-    const shooter = raw.findIndex(v => v === 26);
+    const shooter = players.findIndex(p => p.taken.filter(isPen).length === 14);
+    const moonPts = variant() === "spot" ? 129 : 26, jack = players.map(p => variant() === "omnibus" && p.taken.some(c => c.s === 2 && c.r === 11) ? -10 : 0);
     let add = raw.slice(), moon = -1;
     if(shooter >= 0){
       moon = shooter;
-      add = settings.moon === "others" ? raw.map((_, i) => i === shooter ? 0 : 26) : raw.map((_, i) => i === shooter ? -26 : 0);
+      add = settings.moon === "others" ? raw.map((_, i) => (i === shooter ? 0 : moonPts) + jack[i]) : raw.map((_, i) => (i === shooter ? -moonPts : 0) + jack[i]);
       addLog(`${players[shooter].name} shot the moon!`); FX.sound(shooter === 0 ? "bigwin" : "lose");
       if(shooter === 0) FX.confetti({ count:200 });
     }
@@ -324,9 +332,10 @@
       over = true; const w = winners[0]; render();
       setMsg(w === 0 ? "🏆 You win the game!" : `${players[w].name} wins the game.`);
       stats.games++;
+      window.RGStats && RGStats.result((w === 0) ? "win" : "loss");
       if(w === 0){ stats.wins++; FX.sound("bigwin"); FX.confetti({ count:200 }); } else FX.sound("lose");
-      { rgReport("hearts", `to ${settings.target} · ${settings.diff[0].toUpperCase() + settings.diff.slice(1)}`, "Lowest final score", scores[0], { unit:"pts", better:"low", detail:`${w === 0 ? "won" : "lost"} · ${handNo} hands`, info:[
-          ["Game"], ["Play to", String(settings.target)], ["Bots", settings.diff[0].toUpperCase() + settings.diff.slice(1)], ["Card passing", settings.pass === "on" ? "3 cards" : "off"], ["Shooting the moon", settings.moon === "others" ? "others +26" : "shooter −26"],
+      { rgReport("hearts", `${variant() === "classic" ? "" : variant() + " · "}to ${settings.target} · ${settings.diff[0].toUpperCase() + settings.diff.slice(1)}`, "Lowest final score", scores[0], { unit:"pts", better:"low", detail:`${w === 0 ? "won" : "lost"} · ${handNo} hands`, info:[
+          ["Game"], ["Play to", String(settings.target)], ["Variant", variant()], ["Bots", settings.diff[0].toUpperCase() + settings.diff.slice(1)], ["Card passing", settings.pass === "on" ? "3 cards" : "off"], ["Shooting the moon", settings.moon === "others" ? "others +26" : "shooter −26"],
           ["Final scores"], ...players.map((p, i) => [p.name, String(scores[i])]), ["Hands played", String(handNo)], ["Moons shot", String(history.filter(h => h.moon >= 0).length) + (history.some(h => h.moon === 0) ? " (you shot one!)" : "")], ["Result", w === 0 ? "Won" : players[w].name + " won"] ] }); }
       store("hearts_stats", stats);
       $("actions").innerHTML = `<button class="primary big" id="againBtn">Play again</button>`; render(); return;
@@ -359,10 +368,17 @@
     $("score").innerHTML = `<table><tr><th>Hand</th>${NAMES.map(n => `<th>${n}</th>`).join("")}</tr>` +
       history.map((h, i) => `<tr><td>${i + 1}</td>${h.add.map((v, k) => `<td class="${h.moon === k ? "moon" : ""}">${v}${h.moon === k ? " 🌙" : ""}</td>`).join("")}</tr>`).join("") +
       `<tr class="tot"><td>Total</td>${scores.map(s => `<td class="${s === Math.min(...scores) ? "low" : ""}">${s}</td>`).join("")}</tr></table>`;
-    ["target","diff","pass","moon"].forEach(k => { const el = $(k === "target" ? "targetSeg" : k === "diff" ? "diffSeg" : k === "pass" ? "passSeg" : "moonSeg"); [...el.children].forEach(b => b.classList.toggle("on", b.dataset.v === String(settings[k]))); });
+    ["variant","target","diff","pass","moon"].forEach(k => { const el = $(k === "variant" ? "variantSeg" : k === "target" ? "targetSeg" : k === "diff" ? "diffSeg" : k === "pass" ? "passSeg" : "moonSeg"); [...el.children].forEach(b => b.classList.toggle("on", b.dataset.v === String(settings[k]))); });
   }
 
   // ===== input =====
+  const mark = ids => ids.forEach(id => { const e = $("hand").querySelector(`[data-id="${id}"]`); if(e) e.classList.add("hintc"); });
+  $("hintBtnT").addEventListener("click", () => {
+    if(over) return;
+    const me = you();
+    if(ui.mode === "pass"){ ui.sel = new Set(botPass(me.hand, "hard").map(c => c.id)); render(); mark([...ui.sel]); }
+    else if(ui.mode === "play" && pending){ const c = botPlay({ hand:me.hand, trick, broken, first, level:"hard" }); if(c) mark([c.id]); }
+  });
   $("hand").addEventListener("click", e => {
     const el = e.target.closest(".card[data-id]"); if(!el) return;
     const c = you().hand.find(x => x.id === Number(el.dataset.id)); if(!c) return;
@@ -400,7 +416,7 @@
     if(!over && players.length && (scores.some(s => s) || handNo > 1 || ui.mode === "play") && !(await confirmNew("Change this setting and start a new game? The current game will be lost."))) return;
     settings[k] = k === "target" ? Number(v) : v; saveSettings(); FX.sound("click"); newGame();
   }
-  [["targetSeg","target"],["diffSeg","diff"],["passSeg","pass"],["moonSeg","moon"]].forEach(([id, k]) => $(id).addEventListener("click", e => { const b = e.target.closest("button"); if(b) setSetting(k, b.dataset.v); }));
+  [["variantSeg","variant"],["targetSeg","target"],["diffSeg","diff"],["passSeg","pass"],["moonSeg","moon"]].forEach(([id, k]) => $(id).addEventListener("click", e => { const b = e.target.closest("button"); if(b) setSetting(k, b.dataset.v); }));
   $("newBtn").addEventListener("click", async () => {
     if(!over && !(await confirmNew("Start a new game? The current game will be lost."))) return;
     FX.sound("click"); newGame();

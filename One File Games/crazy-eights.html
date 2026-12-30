@@ -95,6 +95,7 @@
   .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
   @media (max-width:560px){ .table{ margin:6px 0; padding:14px 10px 16px; } .seat{ min-width:96px; padding:6px 8px; } .piles{ gap:14px; } }
   @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+  .card.hintc{ box-shadow:0 0 0 3px #ffd36a, 0 0 16px rgba(255,211,106,.85) !important; transform:translateY(-10px); }
 </style>
 <script src="../themes.js"></script>
 </head>
@@ -106,6 +107,7 @@
     <div class="row">
       <span class="pill">Wins <b id="wins">0</b></span>
       <button id="rulesBtn">How to play</button>
+      <button id="hintBtnT">💡 Hint</button>
       <button id="newBtn" class="primary">New game</button>
     </div>
   </div>
@@ -307,6 +309,7 @@
     const others = Math.max(...scores.filter((_, i) => i !== 0)), margin = scores[0] - others;
     stats.games++; if(won) stats.wins++; store("c8_stats", stats);
     setMsg(won ? "🏆 You win the game!" : `${NAMES[winner]} wins the game.`);
+    window.RGStats && RGStats.result((won) ? "win" : "loss");
     if(won){ FX.sound("bigwin"); FX.confetti({ count:200 }); } else FX.sound("lose");
     const lvl = settings.diff[0].toUpperCase() + settings.diff.slice(1);
     rgReport("crazy-eights", `${n} players · ${lvl}`, "Best margin", margin, { unit:"pts", better:"high", detail:`${won ? "won" : "lost"} · ${roundNo} round${roundNo > 1 ? "s" : ""}`, info:[
@@ -359,6 +362,12 @@
     const v = e.target.dataset && e.target.dataset.v; if(!v || settings[k] === v) return;
     settings[k] = v; store("c8_settings", settings); newGame();
   };
+  const mark = ids => ids.forEach(id => { const e = $("hand").querySelector(`[data-id="${id}"]`); if(e) e.classList.add("hintc"); });
+  $("hintBtnT").addEventListener("click", () => {
+    if(over || ui.mode !== "turn" || turn !== 0) return;
+    const c = chooseCard(hands[0], lg(), "hard", 0);
+    if(c) mark([c.id]); else setMsg("Hint: draw a card (or pass).");
+  });
   $("newBtn").onclick = () => newGame();
   $("rulesBtn").onclick = () => $("rulesBox").classList.add("show"); $("rulesOk").onclick = () => $("rulesBox").classList.remove("show");
   $("rulesBox").onclick = e => { if(e.target === $("rulesBox")) $("rulesBox").classList.remove("show"); };

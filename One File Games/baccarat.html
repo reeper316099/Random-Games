@@ -283,6 +283,7 @@
     setMsg(win === "T" ? `Tie, ${r.pt} all${nat}.` : `${win === "P" ? "Player" : "Banker"} wins ${win === "P" ? r.pt : r.bt}–${win === "P" ? r.bt : r.pt}${nat}.`);
     const net = s.net;
     $("info").textContent = net > 0 ? `You win ${fmt(net)} chips.` : net < 0 ? `You lose ${fmt(-net)} chips.` : "Your bets pushed.";
+    window.RGStats && RGStats.result(net > 0 ? "win" : net < 0 ? "loss" : "draw");
     if(net > 0){ FX.sound(net >= staked * 4 ? "bigwin" : "win"); if(net >= staked * 4) FX.confetti({ count:120 }); } else if(net < 0) FX.sound("lose");
     if(net > 0){
       const cs = h => h.map(c => rn(c.r) + SU[c.s]).join(" ");

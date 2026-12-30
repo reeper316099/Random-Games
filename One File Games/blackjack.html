@@ -592,6 +592,7 @@
     if(bank <= 0) endRun();
     phase = "over"; busy = false;
     const allBust = hands.every(h => total(h.cards).t > 21);
+    window.RGStats && RGStats.result(tot > 0 ? "win" : tot < 0 ? "loss" : "draw");
     if(gotBJ && tot > 0){ toast("BLACKJACK!", "bj"); FX.sound("bigwin"); FX.confetti({ count:110, y:.45 }); }
     else if(tot > 0){ toast(`YOU WIN +${FX.fmt(tot)}`, "win"); FX.sound("win"); }
     else if(tot < 0){ toast(allBust ? "BUST" : dealerBJ ? "DEALER BLACKJACK" : "DEALER WINS", "lose"); FX.sound("lose"); }

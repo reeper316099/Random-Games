@@ -359,6 +359,8 @@ function finish(){
   const tot = S.cards.map((c, p) => totalOf(c, S.yb[p])); let title, msg = tot.map((t, p) => `${pname(S, p)} ${t}`).join(" · ");
   if(S.mode === "solo"){ title = tot[0] >= 300 ? "Great game!" : "Game over"; msg = `Final score <b>${tot[0]}</b>` + (S.yb[0] ? ` (${S.yb[0]} Yahtzee bonus)` : ""); }
   else { const w = tot[0] === tot[1] ? -1 : tot[0] > tot[1] ? 0 : 1; title = w < 0 ? "Tie game" : S.mode === "cpu" ? (w === 0 ? "You win!" : "Computer wins") : `${pname(S, w)} wins!`; msg = tot.map((t, p) => `${pname(S, p)}: <b>${t}</b>`).join("<br>"); }
+  if(S.mode === "solo") window.RGDaily && RGDaily.done(`Score ${tot[0]}`);
+  if(S.mode === "cpu") window.RGStats && RGStats.result(tot[0] > tot[1] ? "win" : tot[0] < tot[1] ? "loss" : "draw");
   $("ot").textContent = title; $("os").innerHTML = msg; $("over").classList.add("show"); const good = S.mode === "solo" ? tot[0] >= 250 : S.mode !== "cpu" || tot[0] > tot[1]; if(good){ FX.sound("bigwin"); FX.confetti({ count:130 }); } else FX.sound("lose");
   if(S.mode !== "two"){ const c = S.cards[0]; rgReport("yahtzee", S.mode === "solo" ? "Solo" : "vs " + LEVELS[prefs.diff], "Best score", tot[0], { unit:"pts", better:"high", detail:`${S.mode === "cpu" ? (tot[0] > tot[1] ? "won" : tot[0] < tot[1] ? "lost" : "tied") + " " + tot[0] + "–" + tot[1] : "solo"}${S.yb[0] ? ", " + S.yb[0] + " bonus Yahtzee" : ""}`,
     info:[["Mode"], ["Type", S.mode === "solo" ? "Solo" : "vs Computer"], ["Level", S.mode === "cpu" ? LEVELS[prefs.diff] : "–"], ["Score"], ["Upper section", String(upperSum(c))], ["Upper bonus", String(bonusOf(c))], ["Yahtzee bonus", String(S.yb[0] * 100)], ["Total", String(tot[0])], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] }); }

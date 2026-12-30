@@ -101,6 +101,7 @@
   .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
   @media (max-width:560px){ .table{ margin:6px 0; padding:14px 10px 16px; } .seat{ min-width:96px; padding:6px 8px; } .trick{ gap:8px; } }
   @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+  .card.hintc{ box-shadow:0 0 0 3px #ffd36a, 0 0 16px rgba(255,211,106,.85) !important; transform:translateY(-10px); }
 </style>
 <script src="../themes.js"></script>
 </head>
@@ -115,6 +116,7 @@
     <div class="row">
       <span class="pill">Wins <b id="wins">0</b></span>
       <button id="rulesBtn">How to play</button>
+      <button id="hintBtnT">💡 Hint</button>
       <button id="newBtn" class="primary">New game</button>
     </div>
   </div>
@@ -333,6 +335,7 @@
       over = true; const won = tot[0] > tot[1]; render();
       setMsg(won ? "🏆 You and Max win the game!" : "Ava and Zoe win the game.");
       stats.games++;
+      window.RGStats && RGStats.result((won) ? "win" : "loss");
       if(won){ stats.wins++; FX.sound("bigwin"); FX.confetti({ count:200 }); } else FX.sound("lose");
       { rgReport("spades", `to ${settings.target} · ${settings.diff[0].toUpperCase() + settings.diff.slice(1)}`, "Best margin", tot[0] - tot[1], { unit:"pts", better:"high", detail:`${won ? "won" : "lost"} ${tot[0]}–${tot[1]} in ${handNo} hands`, info:[
           ["Game"], ["Play to", String(settings.target)], ["Bots", settings.diff[0].toUpperCase() + settings.diff.slice(1)], ["Nil bids", settings.nil === "on" ? "allowed" : "off"],
@@ -373,6 +376,13 @@
   }
 
   // ===== input =====
+  const mark = ids => ids.forEach(id => { const e = $("hand").querySelector(`[data-id="${id}"]`); if(e) e.classList.add("hintc"); });
+  $("hintBtnT").addEventListener("click", () => {
+    if(over) return;
+    const me = players[0];
+    if(ui.mode === "bid"){ const b = botBid(me.hand, "hard", settings.nil === "on"); const e = $("actions").querySelector(`[data-bid="${b}"]`); if(e){ $("actions").querySelectorAll("[data-bid]").forEach(x => x.classList.remove("primary")); e.classList.add("primary"); } $("info").textContent = `Hint: bid ${b === 0 ? "Nil" : b}.`; }
+    else if(ui.mode === "play" && pending){ const c = botPlay({ hand:me.hand, trick, broken, seat:0, bids, tricksWon, level:"hard" }); if(c) mark([c.id]); }
+  });
   $("hand").addEventListener("click", e => {
     const el = e.target.closest(".card[data-id]"); if(!el || ui.mode !== "play" || !pending) return;
     const c = you().hand.find(x => x.id === Number(el.dataset.id)); if(!c) return;

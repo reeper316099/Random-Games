@@ -83,6 +83,7 @@
       <span class="pill">Wins <b id="stWins">0</b></span>
       <span class="pill">Games <b id="stGames">0</b></span>
       <button id="rulesBtn">How to play</button>
+      <button id="undoBtn" title="Take back your last move (Ctrl/Cmd+Z)">↩ Undo</button>
       <button class="primary" id="newBtn">New game</button>
     </div>
   </div>
@@ -222,6 +223,7 @@
     $("board").innerHTML = `<div class="store" id="sBot"><span class="tag">Bot</span><span class="n">${b[13]}</span></div><div class="pits">${top}${bot}</div><div class="store" id="sYou"><span class="tag">You</span><span class="n">${b[6]}</span></div>`;
     $("board").querySelectorAll(".pit.mine").forEach(el => el.onclick = () => humanMove(+el.dataset.i));
     if(flash === YOU) $("sYou").classList.add("flash"); else if(flash === BOT) $("sBot").classList.add("flash");
+    $("undoBtn").disabled = !past.length || over;
     $("nmYou").className = !over && turn === YOU ? "act" : ""; $("nmBot").className = !over && turn === BOT ? "act" : "";
     $("stWins").textContent = stats.wins; $("stGames").textContent = stats.games;
     for(const k of ["stones","diff","first","cap","hint"]) $("seg" + k[0].toUpperCase() + k.slice(1)).querySelectorAll("button").forEach(bt => bt.classList.toggle("on", bt.dataset.v === settings[k]));
@@ -231,8 +233,15 @@
   function addLog(t){ logLines.push(t); if(logLines.length > 6) logLines.shift(); $("log").innerHTML = logLines.map(l => `<div>${l}</div>`).join(""); }
 
   // ===== GAME FLOW =====
+  let past = [];   // positions before each of your moves
+  function undo(){
+    if(!past.length) return;
+    gen++; const sn = past.pop(); board = sn.board.slice(); g = Object.assign({}, sn.g); logLines.length = 0; logLines.push(...sn.log);
+    if(over){ over = false; }
+    g.takebacks = (g.takebacks || 0) + 1; turn = YOU; busy = false; lastPit = -1; $("log").innerHTML = logLines.map(l => `<div>${l}</div>`).join(""); nextTurn(gen);
+  }
   async function newGame(){
-    gen++; const my = gen;
+    past = []; gen++; const my = gen;
     board = newBoard(+settings.stones); over = false; busy = false; lastPit = -1; logLines.length = 0; $("log").innerHTML = "";
     turn = settings.first === "you" ? YOU : settings.first === "bot" ? BOT : (Math.random() < .5 ? YOU : BOT);
     g = { moves:0, captures:0, capStones:0, bestCap:0, extras:0, botExtras:0, started:+settings.stones, firstMover: turn };
@@ -252,7 +261,7 @@
   }
   async function humanMove(i){
     if(over || busy || turn !== YOU || board[i] <= 0) return;
-    const my = gen; busy = true; render();
+    const my = gen; past.push({ board:board.slice(), g:Object.assign({}, g), log:logLines.slice() }); busy = true; render();
     try{ await playMove(i, YOU, my); }catch(e){ if(e !== "abort") throw e; }
   }
   async function playMove(pit, side, my){
@@ -282,6 +291,7 @@
     stats.games++; if(won) stats.wins++; store("mancala_stats", stats); render();
     setMsg(margin > 0 ? `🏆 You win ${you}–${bot}!` : margin < 0 ? `The bot wins ${bot}–${you}.` : `A draw, ${you}–${bot}.`);
     $("info").textContent = "Press New game to play again.";
+    window.RGStats && RGStats.result((won) ? "win" : "loss");
     if(won){ FX.sound("bigwin"); FX.confetti({ count:200 }); } else FX.sound("lose");
     const lvl = settings.diff[0].toUpperCase() + settings.diff.slice(1);
     rgReport("mancala", `${settings.stones} stones · ${lvl}${settings.cap === "off" ? " · no captures" : ""}`, "Best margin", margin, { unit:"stones", better:"high",
@@ -301,6 +311,8 @@
     };
   }
   $("newBtn").onclick = async () => { if(g && g.moves > 0 && !over && !(await confirmNew("Abandon this game and start a new one?"))) return; newGame(); };
+  $("undoBtn").onclick = undo;
+  document.addEventListener("keydown", e => { if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
   $("rulesBtn").onclick = () => $("rulesBox").classList.add("show");
   $("rulesOk").onclick = () => $("rulesBox").classList.remove("show");
   document.addEventListener("keydown", e => {

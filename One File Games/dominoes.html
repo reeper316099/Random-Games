@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Dominoes</title>
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:#eef1fa; background:radial-gradient(900px 560px at 50% -10%, #3a2a16, transparent), #130e08; }
+  .wrap{ max-width:900px; margin:0 auto; padding:48px 12px 40px; display:grid; gap:12px; justify-items:center; grid-template-columns:minmax(0,1fr); }
+  h1{ margin:0; font-size:clamp(24px,5vw,34px); text-align:center; } .sub{ color:#b7bdd6; font-size:13px; text-align:center; }
+  button{ font:inherit; font-weight:700; color:inherit; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:8px 14px; cursor:pointer; } button:hover:not(:disabled){ background:rgba(255,255,255,.17); } button:disabled{ opacity:.45; cursor:default; } button.primary{ background:#4f8cff; border-color:#4f8cff; color:#fff; }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .seg{ display:inline-flex; border:1px solid rgba(255,255,255,.2); border-radius:10px; overflow:hidden; flex-wrap:wrap; } .seg button{ border:0; border-radius:0; } .seg button.on{ background:#ffd36a; color:#2a1a00; }
+  .pill{ padding:4px 12px; border-radius:999px; background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.14); font-weight:700; font-variant-numeric:tabular-nums; }
+  #msg{ min-height:24px; font-weight:800; text-align:center; }
+  details{ max-width:560px; color:#c6cbe2; font-size:13px; } summary{ cursor:pointer; font-weight:700; text-align:center; }
+  .opp{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; } .opp .pill.on,.pill.on{ outline:2px solid #ffd36a; }
+  .table{ width:100%; min-height:220px; padding:16px; border-radius:24px; background:radial-gradient(ellipse at 50% 40%, #1e8a5c, #0b4a31); box-shadow:0 0 0 8px #5b3516, inset 0 0 60px rgba(0,0,0,.45); display:flex; flex-wrap:wrap; gap:4px; align-content:center; justify-content:center; align-items:center; }
+  .d{ display:flex; align-items:center; background:linear-gradient(160deg,#fffdf5,#e7e0cc); border-radius:7px; box-shadow:0 3px 6px rgba(0,0,0,.45); padding:2px; border:0; }
+  .d i{ display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); width:var(--h,30px); height:var(--h,30px); padding:3px; } .d i+i{ border-left:2px solid #5a5140; } .d b{ width:5px; height:5px; border-radius:50%; background:#1b1c23; place-self:center; }
+  .d.v{ flex-direction:column; } .d.v i+i{ border-left:0; border-top:2px solid #5a5140; }
+  .hand{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; --h:38px; } .hand .d{ cursor:pointer; } .hand .d.no{ filter:brightness(.6); cursor:default; } .hand .d.sel{ outline:3px solid #6aa6ff; transform:translateY(-6px); } .hand .d.hint{ outline:3px solid #ffd36a; transform:translateY(-6px); }
+  .end{ border:2px dashed #ffd36a; min-width:44px; min-height:34px; background:transparent; }
+</style>
+<script src="../themes.js"></script>
+</head>
+<body>
+<a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:9999;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.8);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.2)">← Games</a>
+<div class="wrap">
+  <header><h1>🁫 Dominoes</h1><div class="sub">Draw or Block dominoes against one or three computer players.</div></header>
+  <span data-season-slot></span>
+  <div class="row"><span class="seg" id="players"><button data-v="2">2 players</button><button data-v="4">4 players</button></span><span class="seg" id="kind"><button data-v="draw">Draw</button><button data-v="block">Block</button></span><span class="seg" id="diff"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></span></div>
+  <div class="opp" id="opp"></div><div class="table" id="table"></div><div id="msg"></div><div class="hand" id="hand"></div>
+  <div class="row"><button id="passBtn"></button><button id="hintBtn">💡 Hint</button><button id="undoBtn">↩ Undo</button><button class="primary" id="nextBtn" hidden>Next round</button><button id="newBtn">New match</button></div>
+  <details><summary>How to play</summary><p>Double-six set. Play a tile whose end matches one of the two open ends of the chain. In <b>Draw</b> you take tiles from the boneyard until you can play; in <b>Block</b> you just pass. The round ends when someone plays their last tile or nobody can move. The winner scores the pips left in the other hands (in a blocked round, the lightest hand wins the difference). First to 100 wins.</p></details>
+</div>
+<script src="../scores.js"></script>
+<script src="../fx.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id), FX = window.RGFx || { sound(){}, confetti(){} };
+const report = (...a) => { try{ window.RGScores && window.RGScores.report(...a); }catch(e){} };
+const store = { get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const stat = o => window.RGStats && RGStats.result(o), daily = window.RGDaily || null, dailyDone = t => daily && daily.done(t);
+function seg(id, value, pick){ const el = $(id); const sync = v => el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(v))); sync(value); el.addEventListener("click", e => { const b = e.target.closest("button"); if(b){ sync(b.dataset.v); pick(b.dataset.v); } }); }
+const PIPS = [[], [4], [2,6], [2,4,6], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8]];
+const half = n => `<i>${PIPS[n].map(p => `<b style="grid-area:${Math.floor(p / 3) + 1}/${p % 3 + 1}"></b>`).join("")}</i>`;
+const dom = (a, b, cls = "", extra = "") => `<button class="d ${cls}" ${extra}>${half(a)}${half(b)}</button>`;
+let n = store.get("dm_n", 2), kind = store.get("dm_kind", "draw"), diff = store.get("dm_diff", "medium");
+let hands, yard, chain, turn, scores, over, matchOver, passes, hist, sel = null, hint = null, timer = 0, lacks, starter = 0;
+const names = () => n === 2 ? ["You", "Computer"] : ["You", "West", "North", "East"];
+const ends = () => chain.length ? [chain[0][0], chain[chain.length - 1][1]] : null;
+const fits = (t, side) => { const e = ends(); if(!e) return true; const v = e[side]; return t[0] === v || t[1] === v; };
+const playable = h => h.filter(t => fits(t, 0) || fits(t, 1));
+const pips = h => h.reduce((a, t) => a + t[0] + t[1], 0);
+function newMatch(){ scores = Array(n).fill(0); matchOver = false; starter = 0; round(); }
+function round(){
+  clearTimeout(timer); const set = []; for(let a = 0; a <= 6; a++) for(let b = a; b <= 6; b++) set.push([a, b]); for(let i = set.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [set[i], set[j]] = [set[j], set[i]]; }
+  hands = Array.from({ length:n }, () => set.splice(0, n === 2 ? 7 : 5)); yard = set; chain = []; over = false; passes = 0; hist = []; sel = null; hint = null; lacks = Array.from({ length:n }, () => new Set()); turn = starter; $("msg").textContent = turn === 0 ? "You start: play any tile." : ""; render(); next();
+}
+function place(p, t, side){
+  hands[p].splice(hands[p].indexOf(t), 1);
+  if(!chain.length) chain.push(t.slice()); else if(side === 0){ const v = ends()[0]; chain.unshift(t[1] === v ? t.slice() : [t[1], t[0]]); } else { const v = ends()[1]; chain.push(t[0] === v ? t.slice() : [t[1], t[0]]); }
+  passes = 0; FX.sound("move"); if(!hands[p].length) return finish(p); turn = (turn + 1) % n; render(); next();
+}
+function drawOrPass(p){
+  const e = ends(); if(e) lacks[p].add(e[0]).add(e[1]);
+  if(kind === "draw" && yard.length){ while(yard.length && !playable(hands[p]).length) hands[p].push(yard.pop()); FX.sound("card"); if(playable(hands[p]).length){ render(); next(); return; } }
+  passes++; $("msg").textContent = `${names()[p]} passed.`; if(passes >= n) return finish(-1); turn = (turn + 1) % n; render(); next();
+}
+function finish(winner){
+  over = true; let pts = 0, w = winner;
+  if(w >= 0) pts = hands.reduce((a, h, i) => a + (i === w ? 0 : pips(h)), 0);
+  else { const tot = hands.map(pips), low = Math.min(...tot); if(tot.filter(v => v === low).length === 1){ w = tot.indexOf(low); pts = tot.reduce((a, v, i) => a + (i === w ? 0 : v), 0) - low * (n === 2 ? 1 : 0); } }
+  if(w >= 0){ scores[w] += pts; starter = w; }
+  let text = w < 0 ? "Blocked and tied — no points." : `${names()[w]} ${w === 0 ? "win" : "wins"} the round${winner < 0 ? " (blocked)" : ""}: +${pts}.`;
+  if(w >= 0 && scores[w] >= 100){ matchOver = true; text = w === 0 ? `You win the match with ${scores[0]}!` : `${names()[w]} wins the match with ${scores[w]}.`; stat(w === 0 ? "win" : "loss");
+    if(w === 0){ FX.sound("bigwin"); FX.confetti({ count:150 }); report("dominoes", `${n} players · ${kind} · ${diff}`, "Best margin", scores[0] - Math.max(...scores.slice(1)), { unit:"pts", better:"high", detail:`final ${scores.join("–")}` }); } else FX.sound("lose"); }
+  else FX.sound(w === 0 ? "win" : "push");
+  $("msg").textContent = text; render();
+}
+// choose a tile and side: prefer unloading pips and doubles, keep options open, and (hard) starve the next player
+function choose(p, level){
+  const h = hands[p], opts = []; for(const t of h) for(const side of chain.length ? [0, 1] : [0]) if(fits(t, side)) opts.push({ t, side });
+  if(!opts.length) return null; if(level === "easy") return opts[Math.floor(Math.random() * opts.length)];
+  const e = ends();
+  const score = o => { let out; if(!e) out = o.t; else { const v = e[o.side], far = o.t[0] === v ? o.t[1] : o.t[0]; out = o.side === 0 ? [far, e[1]] : [e[0], far]; }
+    let s = o.t[0] + o.t[1] + (o.t[0] === o.t[1] ? 6 : 0); const rest = h.filter(x => x !== o.t); s += rest.filter(x => x.includes(out[0]) || x.includes(out[1])).length * (level === "hard" ? 4 : 2);
+    if(level === "hard"){ const nx = (p + 1) % n; for(const v of out) if(lacks[nx].has(v)) s += 5; } return s; };
+  return opts.sort((a, b) => score(b) - score(a))[0];
+}
+function next(){ if(over || turn === 0) return; clearTimeout(timer); timer = setTimeout(() => { const c = choose(turn, diff); if(c) place(turn, c.t, c.side); else drawOrPass(turn); }, 750); }
+function snapshot(){ hist.push(JSON.stringify({ hands, yard, chain, passes, lacks:lacks.map(s => [...s]) })); }
+function userPlay(t, side){ snapshot(); sel = null; hint = null; $("msg").textContent = ""; place(0, t, side); }
+function render(){
+  const my = !over && turn === 0, nm = names();
+  $("opp").innerHTML = nm.map((x, i) => `<span class="pill ${!over && turn === i ? "on" : ""}">${x}: ${scores[i]} pts${i ? ` · ${hands[i].length} tiles` : ""}</span>`).join("") + `<span class="pill">Boneyard ${yard.length}</span>`;
+  const small = chain.length > 14 ? 20 : 28;
+  let h = chain.map(t => dom(t[0], t[1], t[0] === t[1] ? "v" : "", `style="--h:${small}px" disabled`)).join("");
+  if(sel && chain.length) h = `<button class="d end" data-side="0" aria-label="Play on the left end">◀</button>` + h + `<button class="d end" data-side="1" aria-label="Play on the right end">▶</button>`;
+  $("table").innerHTML = h || "<span style='opacity:.7'>The chain starts here.</span>";
+  $("hand").innerHTML = hands[0].map((t, i) => dom(t[0], t[1], "v " + (my && !(fits(t, 0) || fits(t, 1)) ? "no " : "") + (sel === t ? "sel " : "") + (hint === t ? "hint" : ""), `data-i="${i}"`)).join("") + (over ? "" : "");
+  if(over) $("hand").innerHTML += `<div style="width:100%;text-align:center;font-size:13px;opacity:.85">${nm.slice(1).map((x, i) => `${x}: ${pips(hands[i + 1])} pips left`).join(" · ")}</div>`;
+  const stuck = my && !playable(hands[0]).length;
+  $("passBtn").textContent = kind === "draw" && yard.length ? "Draw" : "Pass"; $("passBtn").disabled = !stuck; $("hintBtn").disabled = !my || stuck; $("undoBtn").disabled = !hist.length || over; $("nextBtn").hidden = !over || matchOver;
+  if(stuck) $("msg").textContent = kind === "draw" && yard.length ? "Nothing fits — draw." : "Nothing fits — pass.";
+}
+$("hand").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if(!b || over || turn !== 0) return; const t = hands[0][Number(b.dataset.i)]; const l = fits(t, 0), r = fits(t, 1); if(!l && !r) return; const e2 = ends();
+  if(!chain.length) return userPlay(t, 0); if(l && r && e2[0] !== e2[1]){ sel = sel === t ? null : t; $("msg").textContent = sel ? "Choose an end of the chain." : ""; render(); } else userPlay(t, l ? 0 : 1); });
+$("table").addEventListener("click", e => { const b = e.target.closest("[data-side]"); if(b && sel) userPlay(sel, Number(b.dataset.side)); });
+$("passBtn").addEventListener("click", () => { if(turn === 0 && !over){ snapshot(); $("msg").textContent = ""; drawOrPass(0); } });
+$("hintBtn").addEventListener("click", () => { const c = choose(0, "hard"); if(!c) return; hint = c.t; $("msg").textContent = chain.length ? `Hint: play it on the ${c.side ? "right" : "left"} end.` : "Hint: lead this one."; render(); });
+$("undoBtn").addEventListener("click", () => { if(!hist.length || over) return; clearTimeout(timer); const s = JSON.parse(hist.pop()); hands = s.hands; yard = s.yard; chain = s.chain; passes = s.passes; lacks = s.lacks.map(a => new Set(a)); turn = 0; sel = null; hint = null; $("msg").textContent = "Taken back."; render(); });
+$("nextBtn").addEventListener("click", round); $("newBtn").addEventListener("click", newMatch);
+seg("players", n, v => { n = Number(v); store.set("dm_n", n); newMatch(); }); seg("kind", kind, v => { kind = v; store.set("dm_kind", v); newMatch(); }); seg("diff", diff, v => { diff = v; store.set("dm_diff", v); });
+window.__dm = { get hands(){ return hands; }, get over(){ return over; }, get turn(){ return turn; }, choose, userPlay, drawOrPass, get chain(){ return chain; }, get yard(){ return yard; }, get scores(){ return scores; }, round };
+newMatch();
+
+})();
+</script>
+</body>
+</html>

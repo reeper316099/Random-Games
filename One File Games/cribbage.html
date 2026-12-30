@@ -351,6 +351,7 @@
     const skunk = loser <= (target() === 121 ? 90 : 45) ? (loser <= (target() === 121 ? 60 : 30) ? "double skunk" : "skunk") : "";
     stats.games++; if(won) stats.wins++; store("crib_stats", stats);
     setMsg(won ? `🏆 You win ${scores[0]}–${scores[1]}${skunk ? " — " + skunk + "!" : "!"}` : `The bot wins ${scores[1]}–${scores[0]}${skunk ? " — " + skunk + "." : "."}`);
+    window.RGStats && RGStats.result((won) ? "win" : "loss");
     if(won){ FX.sound("bigwin"); FX.confetti({ count:200 }); } else FX.sound("lose");
     const lvl = settings.diff[0].toUpperCase() + settings.diff.slice(1);
     rgReport("cribbage", `to ${target()} · ${lvl}`, "Best margin", margin, { unit:"pts", better:"high", detail:`${won ? "won" : "lost"} ${scores[0]}–${scores[1]} in ${handNo} hand${handNo > 1 ? "s" : ""}${skunk ? " (" + skunk + ")" : ""}`, info:[

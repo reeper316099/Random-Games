@@ -312,8 +312,8 @@
         else rgReport("poker", gameCat, "Fastest table win", handNo, { unit:"hands", better:"low", detail:`${settings.stack} starting chips`, info:[["Outcome", "You won every chip at the table"], ["Hands played", String(handNo)], ["Final stack", FX.fmt(players[0].stack)], ["Bots", String(settings.bots)], ["Starting chips", FX.fmt(settings.stack)], ["Blinds", `${settings.sb}/${settings.sb * 2}${settings.every ? ", rising every " + settings.every + " hands" : ""}`]] });
       }
     }
-    if(players[0].out){ over = true; awaitingNext = false; setMsg("You're out of chips. Game over."); FX.sound("lose"); render(); renderActions(); return; }
-    if(alive().length === 1){ over = true; awaitingNext = false; setMsg("🏆 You won the table!"); FX.sound("bigwin"); FX.confetti({ count:220 }); render(); renderActions(); return; }
+    if(players[0].out){ window.RGStats && RGStats.result("loss"); over = true; awaitingNext = false; setMsg("You're out of chips. Game over."); FX.sound("lose"); render(); renderActions(); return; }
+    if(alive().length === 1){ window.RGStats && RGStats.result("win"); over = true; awaitingNext = false; setMsg("🏆 You won the table!"); FX.sound("bigwin"); FX.confetti({ count:220 }); render(); renderActions(); return; }
 
     handNo++;
     level = settings.every ? Math.min(BLINDS.length-1, Math.floor((handNo-1)/settings.every)) : 0;
