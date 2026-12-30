@@ -97,6 +97,7 @@
     @media (max-width:560px){ body{ padding:44px 8px 16px; } .frame{ padding:8px; } .banner{ inset:8px; } :root{ --board:min(600px, calc(100vw - 34px)); } }
     @media (prefers-reduced-motion:reduce){ .pc{ transition:none; } .sq.dest::before, .pc.crowned i{ animation:none; } }
   </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -519,6 +520,21 @@
     hintSq = [m.path[0], m.path[m.path.length - 1]]; sel = m.path[0];
     setMsg(m.caps.length ? `Hint: jump ${m.caps.length} piece${m.caps.length > 1 ? "s" : ""} with the outlined piece.` : "Hint: move the outlined piece to the outlined square.");
     render();
+    explainHint(m);
+  }
+
+  function explainHint(m){
+    if(!window.RGHint) return;
+    const from = m.path[0], to = m.path[m.path.length - 1], after = applyMove(board, m), parts = [];
+    const takes = b => legalMoves(b, -turn, settings.forced).reduce((n, x) => Math.max(n, x.caps.length), 0);
+    const risk = takes(after), before = takes(board);
+    if(legalMoves(board, turn, settings.forced).length === 1) parts.push("it is the only legal move");
+    if(m.caps.length) parts.push("captures " + m.caps.length + " piece" + (m.caps.length > 1 ? "s" : ""));
+    if(Math.abs(board[from]) === 1 && Math.abs(after[to]) === 2) parts.push("crowns a new king");
+    if(!risk) parts.push(before ? "removes the capture your opponent was threatening" : "gives your opponent nothing to jump");
+    else parts.push("accepts that your opponent can jump " + risk + " in reply, which the search judged the best trade available");
+    if(!m.caps.length && !risk) parts.push((to >> 3) === 0 || (to >> 3) === 7 ? "holds a back-row square" : "improves your position");
+    RGHint.show(m.caps.length ? "Jump with the outlined piece" : "Move the outlined piece", RGHint.sentence(parts));
   }
 
   // ---------- settings wiring ----------

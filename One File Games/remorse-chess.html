@@ -41,7 +41,7 @@
   .strip.active{ border-color:rgba(255,211,106,.55); box-shadow:0 0 14px rgba(255,211,106,.25); }
   .strip i{ font-style:normal; font-weight:600; color:var(--muted); font-size:12px; }
   .bwrap{ position:relative; width:min(640px,100%); }
-  .board{ --sq:80px; --sqL:#e8d8f0; --sqD:#8a64a8; position:relative; width:100%; aspect-ratio:1; display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr);
+  .board{ --sq:80px; --sqL:#e8d8f0; --sqD:#8a64a8; position:relative; width:100%; aspect-ratio:1; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); grid-template-rows:repeat(8,minmax(0,1fr)); min-width:0;
     border-radius:10px; overflow:hidden; box-shadow:0 14px 40px rgba(0,0,0,.55), 0 0 0 5px #2a1d12, 0 0 0 6px rgba(255,255,255,.18); user-select:none; -webkit-user-select:none; }
   .sq{ position:relative; display:grid; place-items:center; cursor:default; }
   .sq.light{ background:var(--sqL); } .sq.dark{ background:var(--sqD); }
@@ -117,6 +117,7 @@
 .credit:hover{background:rgba(255,255,255,.2)}
 .credit b{color:#f9a8d4}
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -435,6 +436,20 @@
   function showHint(){
     if(replay || over || busy || !isHuman(st.turn)) return;
     const mv = botMove(st, "hard"); if(!mv) return; hintMv = mv; sel = mv.from; render();
+    explainHint(mv);
+  }
+  function explainHint(mv){
+    if(!window.RGHint) return;
+    const NAMES = { P:"pawn", N:"knight", B:"bishop", R:"rook", Q:"queen", K:"king" }, us = st.turn, them = foe(us), name = sanBase(st, mv, legal(st, us));
+    if(mv.absolve){ RGHint.show("Try " + name, "This absolves the piece: its guilt and devastation are cleared, so it can fight normally again."); return; }
+    const after = cloneState(st); applyMove(after, mv, () => null);
+    const check = inCheck(after.board, them);
+    RGHint.show("Try " + name, RGHint.explainMove({
+      squares:64, before:st.board, after:after.board, us, them, from:mv.from, to:mv.to, check, mate:check && !legal(after, them).length,
+      piece:(b, i) => { const x = b[i]; return x ? { side:x.c, value:VAL[x.t], name:NAMES[x.t], royal:x.t === "K" } : null; },
+      attacks:(b, i, by) => attacked(b, i, by),
+      captured:mv.ep ? { name:"pawn", value:100 } : null
+    }) + (mv.cap ? " Remember that taking a life can leave your piece guilty or devastated." : ""));
   }
   function botMove(st, level){
     const side = st.turn, moves = legal(st, side); if(!moves.length) return null;
@@ -949,6 +964,10 @@
   window.__rc = { parsePGN, startReplay, liveText, moveLog:() => moveLog, replayState:() => replay, sanBase, findBySan, get st(){ return st; }, set st(v){ st = v; }, S:() => S, setS:v => { S = { ...S, ...v }; }, legal, applyMove, outcome, info:() => remorseInfo({ end:"mate" }), label:() => ruleLabel(), newState, cloneState, mk, botMove, play, refresh };   // for testing
   newGame();
 })();
+</script>
+<script>
+// pieces are sized from --sq, so keep it equal to the real square width
+if(window.ResizeObserver){ const b = document.getElementById("board"); new ResizeObserver(([e]) => { if(e.contentRect.width) b.style.setProperty("--sq", e.contentRect.width / 8 + "px"); }).observe(b); }
 </script>
 </body>
 </html>

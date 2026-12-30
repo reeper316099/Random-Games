@@ -150,6 +150,7 @@
     .status.err{ color:var(--danger); }
     @media (prefers-reduced-motion:reduce){ .sq.hintA::before, .sq.hintB::before{ animation:none; } }
   </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 
@@ -1056,7 +1057,25 @@
       if(!p || tok !== aiToken || !humanTurn()) return;
       hintMove = { sr:p.sr, sc:p.sc, r:p.mv.r, c:p.mv.c }; selected = null; legalMoves = [];
       setMsg("Hint: " + sanBase(p.sr, p.sc, p.mv) + "  (the green squares)"); FX.sound("tick"); render();
+      explainHint(p);
     }, 30);
+  }
+
+  function explainHint(p){
+    if(!window.RGHint) return;
+    const NAMES = { P:"pawn", N:"knight", B:"bishop", R:"rook", Q:"queen", K:"king" };
+    const after = cloneBoard(board); applyMove(after, p.sr, p.sc, p.mv);
+    const us = turn, them = us === "w" ? "b" : "w", moving = board[p.sr][p.sc], check = isInCheck(after, them), extra = [];
+    if(p.mv.castle) extra.push("castles, getting your king to safety");
+    if(moving[1] === "P" && (p.mv.r === 0 || p.mv.r === 7)) extra.push("promotes your pawn");
+    const home = p.sr === (us === "w" ? 7 : 0), centre = p.mv.r >= 3 && p.mv.r <= 4 && p.mv.c >= 2 && p.mv.c <= 5;
+    RGHint.show("Try " + sanBase(p.sr, p.sc, p.mv), RGHint.explainMove({
+      squares:64, before:board, after, us, them, from:p.sr * 8 + p.sc, to:p.mv.r * 8 + p.mv.c, extra, check, mate:check && !anyLegalMove(after, them),
+      piece:(b, i) => { const x = b[i >> 3][i & 7]; return x ? { side:x[0], value:VAL[x[1]], name:NAMES[x[1]], royal:x[1] === "K" } : null; },
+      attacks:(b, i, by) => isSquareAttacked(b, i >> 3, i & 7, by),
+      captured:p.mv.ep ? { name:"pawn", value:100 } : null,
+      quiet:home && (moving[1] === "N" || moving[1] === "B") ? "develops your " + NAMES[moving[1]] + " into the game" : centre ? "takes space in the centre" : ""
+    }));
   }
 
   // ----- promotion picker -----

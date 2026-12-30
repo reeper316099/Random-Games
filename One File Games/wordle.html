@@ -21,6 +21,7 @@
   .shake{ animation:sh .3s; } @keyframes sh{ 25%{ transform:translateX(-7px) } 75%{ transform:translateX(7px) } }
   .kb{ display:grid; gap:6px; width:min(520px,100%); } .kr{ display:flex; gap:5px; justify-content:center; } .key{ flex:1; padding:12px 0; text-transform:uppercase; min-width:0; max-width:48px; } .key.w{ max-width:74px; flex:1.6; font-size:12px; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -68,7 +69,7 @@ function press(k){
 }
 $("kb").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if(b) press(b.dataset.k); });
 document.addEventListener("keydown", e => { if(e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if(k === "Enter" || k === "Backspace" || /^[a-z]$/.test(k)){ e.preventDefault(); press(k); } });
-$("hintBtn").addEventListener("click", () => { if(over) return; const found = new Set(); rows.forEach(w => score(w, answer).forEach((s, i) => { if(s === "g") found.add(i); })); const i = [0,1,2,3,4].find(i => !found.has(i)); if(i === undefined) return; hinted = true; $("msg").textContent = `Hint: letter ${i + 1} is ${answer[i].toUpperCase()}.`; });
+$("hintBtn").addEventListener("click", () => { if(over) return; const found = new Set(); rows.forEach(w => score(w, answer).forEach((s, i) => { if(s === "g") found.add(i); })); const i = [0,1,2,3,4].find(i => !found.has(i)); if(i === undefined) return; hinted = true; $("msg").textContent = `Hint: letter ${i + 1} is ${answer[i].toUpperCase()}.`; window.RGHint && RGHint.show("Letter " + (i + 1) + " is " + answer[i].toUpperCase(), "That is the first spot you haven't got right yet. Keep it there and use the other spots to test new letters."); });
 $("hard").addEventListener("click", () => { if(rows.length && !over){ $("msg").textContent = "Change hard mode between words."; return; } hard = !hard; store.set("wg_hard", hard); render(); });
 $("newBtn").addEventListener("click", () => { if(rows.length && !over){ st.streak = 0; store.set("wg_stats", st); } fresh(); });
 window.__wg = { get answer(){ return answer; }, press, score, VALID, get rows(){ return rows; } };

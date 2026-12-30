@@ -19,7 +19,9 @@
   .t{ position:absolute; width:52px; height:66px; border-radius:6px; background:linear-gradient(160deg,#fffdf3,#e9e1c6); color:#1b1c23; box-shadow:3px 3px 0 #b9a771, 5px 6px 8px rgba(0,0,0,.45); display:grid; place-items:center; cursor:pointer; border:1px solid #9d8d5c; user-select:none; font-weight:900; line-height:1.05; text-align:center; }
   .t.lock{ filter:brightness(.72); cursor:default; } .t.sel{ background:#9fd0ff; } .t.hint{ background:#ffe27a; } .t b{ font-size:25px; display:block; } .t small{ font-size:13px; }
   .t .red{ color:#c0283c; } .t .grn{ color:#1a7a43; } .t .blu{ color:#1d4fb8; }
+  @media (min-width: 641px){ #zoomBtn{ display:none; } }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -27,7 +29,7 @@
 <div class="wrap">
   <header><h1>🀄 Mahjong Solitaire</h1><div class="sub">Clear the stack by matching pairs of free tiles. Every deal is solvable.</div></header>
   <span data-season-slot></span>
-  <div class="row"><span class="seg" id="layout"><button data-v="turtle">Turtle (144)</button><button data-v="pyramid">Pyramid (84)</button></span><button id="hintBtn">💡 Hint</button><button id="undoBtn">↩ Undo</button><button id="shuffleBtn">🔀 Shuffle</button><button class="primary" id="newBtn">New deal</button></div>
+  <div class="row"><span class="seg" id="layout"><button data-v="turtle">Turtle (144)</button><button data-v="pyramid">Pyramid (84)</button></span><button id="zoomBtn" aria-pressed="false">🔍 Zoom</button><button id="hintBtn">💡 Hint</button><button id="undoBtn">↩ Undo</button><button id="shuffleBtn">🔀 Shuffle</button><button class="primary" id="newBtn">New deal</button></div>
   <div class="row"><span class="pill" id="time">0:00</span><span class="pill" id="left"></span><span class="pill" id="pairs"></span></div>
   <div id="msg"></div><div class="stage" id="stage"><div id="board"></div></div>
   <details><summary>How to play</summary><p>A tile is <b>free</b> when nothing lies on it and its left or right side is open. Click two matching free tiles to remove them. Any flower matches any flower, and any season any season.</p><p><b>Hint</b> shows a pair, <b>Undo</b> puts the last pair back and <b>Shuffle</b> rearranges what is left into a solvable layout. Only clears with no hints or shuffles set a best time.</p></details>
@@ -74,7 +76,8 @@ function deal(){
 }
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 function moves(){ const f = tiles.filter(t => !t.gone && free(t, tiles)), out = []; for(let i = 0; i < f.length; i++) for(let j = i + 1; j < f.length; j++) if(f[i].f.g === f[j].f.g) out.push([f[i], f[j]]); return out; }
-function fit(){ const b = $("board"), w = b.offsetWidth, s = Math.min(1, $("stage").clientWidth / w); b.style.transform = `scale(${s})`; b.style.marginLeft = s < 1 ? (($("stage").clientWidth - w) / 2) + "px" : "auto"; $("stage").style.height = b.offsetHeight * s + 8 + "px"; }
+let zoomed = false;
+function fit(){ const b = $("board"), w = b.offsetWidth, s = zoomed && window.innerWidth <= 640 ? .85 : Math.min(1, $("stage").clientWidth / w); $("stage").style.overflowX = zoomed ? "auto" : "hidden"; b.style.transformOrigin = s < 1 && zoomed ? "top left" : "top center"; b.style.transform = `scale(${s})`; b.style.marginLeft = zoomed && window.innerWidth <= 640 ? "0" : s < 1 ? (($("stage").clientWidth - w) / 2) + "px" : "auto"; $("stage").style.height = b.offsetHeight * s + 8 + "px"; }
 function render(hint){
   const b = $("board"), mx = Math.max(...tiles.map(t => t.x)), my = Math.max(...tiles.map(t => t.y)); b.style.width = (mx / 2 + 1) * 52 + 34 + "px"; b.style.height = (my / 2 + 1) * 66 + 34 + "px"; b.innerHTML = "";
   for(const t of tiles.filter(t => !t.gone).sort((a, c) => a.z - c.z || a.y - c.y || c.x - a.x)){ const d = document.createElement("div"); d.className = "t" + (free(t, tiles) ? "" : " lock") + (sel === t ? " sel" : "") + (hint && hint.includes(t) ? " hint" : ""); d.style.left = t.x * 26 + 24 - t.z * 5 + "px"; d.style.top = t.y * 33 + 24 - t.z * 6 + "px"; d.style.zIndex = t.z * 100 + t.y; d.innerHTML = `<div>${t.f.h}</div>`; d.addEventListener("click", () => click(t)); b.appendChild(d); }
@@ -90,13 +93,22 @@ function win(){
   done = true; clearInterval(timer); $("msg").textContent = `Cleared in ${fmt(secs)}!`; stat("win"); dailyDone("Cleared in " + fmt(secs)); FX.sound("bigwin"); FX.confetti({ count:150 });
   if(!hints && !shuffles) report("mahjong", layout === "turtle" ? "Turtle" : "Pyramid", "Fastest clear", secs, { unit:"s", better:"low", detail:`${tiles.length} tiles` });
 }
-$("hintBtn").addEventListener("click", () => { const m = moves()[0]; if(!m) return; hints++; sel = null; render(m); });
+$("hintBtn").addEventListener("click", () => {
+  const all = moves(); if(!all.length) return; hints++; sel = null;
+  const open = () => tiles.filter(t => !t.gone && free(t, tiles)).length;
+  let m = null, best = -1;
+  for(const pair of all){ pair.forEach(t => t.gone = true); const v = open() + moves().length; pair.forEach(t => t.gone = false); if(v > best){ best = v; m = pair; } }
+  const before = open(); m.forEach(t => t.gone = true); const freed = open() - before + 2; m.forEach(t => t.gone = false);
+  render(m);
+  window.RGHint && RGHint.show("Remove the highlighted pair", freed > 0 ? "It uncovers " + freed + " more tile" + (freed > 1 ? "s" : "") + ", giving you the most options next turn." : "It doesn't uncover anything new, but it leaves you the most matches to choose from.");
+});
 $("undoBtn").addEventListener("click", () => { const p = hist.pop(); if(!p) return; p[0].gone = p[1].gone = false; sel = null; $("msg").textContent = ""; render(); });
 $("shuffleBtn").addEventListener("click", () => { const live = tiles.filter(t => !t.gone); const byG = {}; for(const t of live) (byG[t.f.g] = byG[t.f.g] || []).push(t.f); const pairs = []; for(const g in byG) for(let i = 0; i + 1 < byG[g].length; i += 2) pairs.push([byG[g][i], byG[g][i + 1]]); const res = assign(live.map(t => ({ x:t.x, y:t.y, z:t.z, t })), pairs);
   if(!res){ $("msg").textContent = "These positions can't be solved by shuffling — use Undo."; return; } for(const [p, f] of res) p.t.f = f; shuffles++; sel = null; hist = []; $("msg").textContent = "Shuffled."; render(); });
 $("newBtn").addEventListener("click", deal);
 seg("layout", layout, v => { layout = v; store.set("mj_layout", v); deal(); });
 window.addEventListener("resize", fit);
+$("zoomBtn").addEventListener("click", () => { zoomed = !zoomed; $("zoomBtn").setAttribute("aria-pressed", String(zoomed)); $("zoomBtn").textContent = zoomed ? "🔍 Fit" : "🔍 Zoom"; fit(); });
 window.__mj = { get tiles(){ return tiles; }, moves, click, deal, free };
 deal(); if(daily){ $("newBtn").hidden = true; $("layout").hidden = true; }
 

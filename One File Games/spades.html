@@ -103,6 +103,7 @@
   @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
   .card.hintc{ box-shadow:0 0 0 3px #ffd36a, 0 0 16px rgba(255,211,106,.85) !important; transform:translateY(-10px); }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -377,11 +378,25 @@
 
   // ===== input =====
   const mark = ids => ids.forEach(id => { const e = $("hand").querySelector(`[data-id="${id}"]`); if(e) e.classList.add("hintc"); });
+  function explainBid(hand, b){
+    if(!window.RGHint) return;
+    const sp = hand.filter(c => c.s === 0).length, aces = hand.filter(c => c.r === 14).length, kings = hand.filter(c => c.r === 13).length;
+    const facts = "You hold " + sp + " spade" + (sp === 1 ? "" : "s") + ", " + aces + " ace" + (aces === 1 ? "" : "s") + " and " + kings + " king" + (kings === 1 ? "" : "s") + ". ";
+    RGHint.show("Bid " + (b === 0 ? "Nil" : b), facts + (b === 0 ? "With no high cards to force you to win, you can aim to take no tricks at all." : "That should be good for about " + b + " trick" + (b === 1 ? "" : "s") + "."));
+  }
+  function explainPlay(hand, c){
+    if(!window.RGHint) return;
+    const legal = legalMoves(hand, trick, broken), w = trick.length ? trickWinner(trick) : null;
+    const nil = bids[0] === 0, need = !nil && tricksWon[0] + tricksWon[2] < (bids[0] || 0) + (bids[2] || 0);
+    const why = RGHint.trickCard({ only:legal.length === 1, lead:!trick.length, followed:!!w && c.s === trick[0].card.s,
+      winsNow:!!w && (c.s === w.card.s ? c.r > w.card.r : c.s === 0), last:trick.length === 3, partnerWinning:!!w && w.seat === 2, avoid:nil || !need, penalty:false, points:0, high:c.r >= 12 });
+    RGHint.show("Play " + rn(c.r) + SU[c.s], why + (nil ? " You bid Nil, so avoid winning." : need ? " Your team still needs tricks." : " Your team has made its bid, so extra tricks only add bags."));
+  }
   $("hintBtnT").addEventListener("click", () => {
     if(over) return;
     const me = players[0];
-    if(ui.mode === "bid"){ const b = botBid(me.hand, "hard", settings.nil === "on"); const e = $("actions").querySelector(`[data-bid="${b}"]`); if(e){ $("actions").querySelectorAll("[data-bid]").forEach(x => x.classList.remove("primary")); e.classList.add("primary"); } $("info").textContent = `Hint: bid ${b === 0 ? "Nil" : b}.`; }
-    else if(ui.mode === "play" && pending){ const c = botPlay({ hand:me.hand, trick, broken, seat:0, bids, tricksWon, level:"hard" }); if(c) mark([c.id]); }
+    if(ui.mode === "bid"){ const b = botBid(me.hand, "hard", settings.nil === "on"); const e = $("actions").querySelector(`[data-bid="${b}"]`); if(e){ $("actions").querySelectorAll("[data-bid]").forEach(x => x.classList.remove("primary")); e.classList.add("primary"); } $("info").textContent = `Hint: bid ${b === 0 ? "Nil" : b}.`; explainBid(me.hand, b); }
+    else if(ui.mode === "play" && pending){ const c = botPlay({ hand:me.hand, trick, broken, seat:0, bids, tricksWon, level:"hard" }); if(c){ mark([c.id]); explainPlay(me.hand, c); } }
   });
   $("hand").addEventListener("click", e => {
     const el = e.target.closest(".card[data-id]"); if(!el || ui.mode !== "play" || !pending) return;

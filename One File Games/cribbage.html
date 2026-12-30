@@ -99,6 +99,7 @@
   @media (max-width:560px){ .table{ margin:4px 0; padding:14px 10px 16px; } .lane{ grid-template-columns:64px 1fr 48px; } .mid{ grid-template-columns:1fr; justify-items:center; } }
   @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -221,6 +222,13 @@
     cand.sort((a, b) => b.v - a.v);
     if(diff === "easy") return cand[Math.min(cand.length - 1, Math.floor(Math.random() * 4))].toss;
     return cand[0].toss;
+  }
+  function explainDiscard(toss){
+    if(!window.RGHint) return;
+    const hand = hands[0], kept = hand.filter(c => !toss.includes(c)), unseen = newDeck().filter(c => !hand.some(h => h.id === c.id));
+    let sum = 0; for(const s of unseen) sum += scoreHand(kept, s, false).total;
+    RGHint.show("Throw the two highlighted cards", "The four you keep average " + (sum / unseen.length).toFixed(1) + " points over every possible starter card. " +
+      (dealer === 0 ? "The crib is yours this hand, so the thrown pair was also chosen to score there." : "The crib is the bot's, so the thrown pair was chosen to give it little."));
   }
   // ----- bot: which card to peg -----
   function chooseLay(rem, seq, count, diff, oppLeft){
@@ -403,7 +411,7 @@
     if(ui.mode === "discard") a.innerHTML = `<button class="primary" id="throwBtn" ${ui.sel.size === 2 ? "" : "disabled"}>Throw to crib</button><button id="hintBtn">Hint</button>`;
     else if(ui.mode === "peg" && !a.querySelector("button")) a.innerHTML = "";
     const tb = $("throwBtn"); if(tb) tb.onclick = () => { if(ui.sel.size === 2 && pending) pending([...ui.sel]); };
-    const hb = $("hintBtn"); if(hb) hb.onclick = () => { ui.hint = bestDiscard(hands[0], "hard", dealer === 0); render(); $("info").textContent = "Green cards are the suggested discards."; };
+    const hb = $("hintBtn"); if(hb) hb.onclick = () => { ui.hint = bestDiscard(hands[0], "hard", dealer === 0); render(); $("info").textContent = "Green cards are the suggested discards."; explainDiscard(ui.hint); };
     if(ui.mode !== "discard" && ui.mode !== "show" && ui.mode !== "done" && !a.querySelector("#contBtn")) { if(a.querySelector("#throwBtn")) a.innerHTML = ""; }
     if(ui.mode !== "discard") $("info").textContent = "";
   }

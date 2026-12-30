@@ -23,6 +23,7 @@
   .hand{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; --h:38px; } .hand .d{ cursor:pointer; } .hand .d.no{ filter:brightness(.6); cursor:default; } .hand .d.sel{ outline:3px solid #6aa6ff; transform:translateY(-6px); } .hand .d.hint{ outline:3px solid #ffd36a; transform:translateY(-6px); }
   .end{ border:2px dashed #ffd36a; min-width:44px; min-height:34px; background:transparent; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -111,7 +112,19 @@ $("hand").addEventListener("click", e => { const b = e.target.closest("[data-i]"
   if(!chain.length) return userPlay(t, 0); if(l && r && e2[0] !== e2[1]){ sel = sel === t ? null : t; $("msg").textContent = sel ? "Choose an end of the chain." : ""; render(); } else userPlay(t, l ? 0 : 1); });
 $("table").addEventListener("click", e => { const b = e.target.closest("[data-side]"); if(b && sel) userPlay(sel, Number(b.dataset.side)); });
 $("passBtn").addEventListener("click", () => { if(turn === 0 && !over){ snapshot(); $("msg").textContent = ""; drawOrPass(0); } });
-$("hintBtn").addEventListener("click", () => { const c = choose(0, "hard"); if(!c) return; hint = c.t; $("msg").textContent = chain.length ? `Hint: play it on the ${c.side ? "right" : "left"} end.` : "Hint: lead this one."; render(); });
+function explainHint(c){
+  if(!window.RGHint) return;
+  const h = hands[0], e = ends(), t = c.t, rest = h.filter(x => x !== t), parts = [];
+  let out = t; if(e){ const v = e[c.side], far = t[0] === v ? t[1] : t[0]; out = c.side === 0 ? [far, e[1]] : [e[0], far]; }
+  const keep = rest.filter(x => x.includes(out[0]) || x.includes(out[1])).length;
+  if(h.filter(x => fits(x, 0) || fits(x, 1)).length === 1) parts.push("it is your only playable tile");
+  if(t[0] === t[1]) parts.push("gets rid of a double while it still fits");
+  if(t[0] + t[1] >= 8) parts.push("sheds " + (t[0] + t[1]) + " pips, which would count against you");
+  if(rest.length) parts.push(keep ? "leaves ends that " + keep + " of your other tiles can follow" : "plays off a tile even though the new ends don't suit your others");
+  else parts.push("empties your hand and wins the round");
+  RGHint.show("Play " + t[0] + "–" + t[1] + (chain.length ? " on the " + (c.side ? "right" : "left") : ""), RGHint.sentence(parts));
+}
+$("hintBtn").addEventListener("click", () => { const c = choose(0, "hard"); if(!c) return; hint = c.t; $("msg").textContent = chain.length ? `Hint: play it on the ${c.side ? "right" : "left"} end.` : "Hint: lead this one."; render(); explainHint(c); });
 $("undoBtn").addEventListener("click", () => { if(!hist.length || over) return; clearTimeout(timer); const s = JSON.parse(hist.pop()); hands = s.hands; yard = s.yard; chain = s.chain; passes = s.passes; lacks = s.lacks.map(a => new Set(a)); turn = 0; sel = null; hint = null; $("msg").textContent = "Taken back."; render(); });
 $("nextBtn").addEventListener("click", round); $("newBtn").addEventListener("click", newMatch);
 seg("players", n, v => { n = Number(v); store.set("dm_n", n); newMatch(); }); seg("kind", kind, v => { kind = v; store.set("dm_kind", v); newMatch(); }); seg("diff", diff, v => { diff = v; store.set("dm_diff", v); });

@@ -106,6 +106,7 @@
   .scoreRow{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; font-size:13px; }
   .scoreRow span{ padding:4px 10px; border-radius:999px; background:rgba(0,0,0,.28); border:1px solid var(--line); font-weight:700; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -384,6 +385,18 @@ function botAction(st, level, forPlayer){
     if(bestL && level !== "easy") return `L:${bestL.c}>${bestL.i}`; if(bestL && level === "easy" && Math.random() < 0.6) return `L:${bestL.c}>${bestL.i}`; return "E"; }
   return "E";
 }
+function explainHint(h){
+  if(!window.RGHint || !h) return;
+  const hand = st.hands[0], top = st.disc[st.disc.length - 1]; let why;
+  if(st.phase === "up1" || st.phase === "up2" || st.phase === "draw"){
+    const took = h.act === "U" || h.act === "T";
+    why = took ? "It fits your hand: with it (and after a discard) your unmatched points go down." : "The face-up card doesn't improve your sets or runs enough, so " + (st.phase === "draw" ? "take an unknown card instead." : "leave it.");
+  } else if(st.phase === "discard"){
+    const dw = deadwood(hand.filter(c => c !== h.card));
+    why = h.act[0] === "G" ? "Every card is now in a set or run, so you score the gin bonus." : h.act[0] === "K" ? "Your unmatched points drop to " + dw + ", low enough to knock and score the difference." : "It leaves you with only " + dw + " unmatched points, the lowest of any discard.";
+  } else why = h.act === "E" ? "None of your loose cards extend their sets or runs." : "Laying it off on their set or run removes its points from your count.";
+  RGHint.show(h.text.replace(/\.$/, ""), why);
+}
 function hintFor(st){      // a suggestion for the human: returns {act, text}
   const hand = st.hands[0], top = st.disc[st.disc.length - 1];
   if(st.phase === "up1" || st.phase === "up2"){ const a = botAction(st, "hard"); return { act:a, text:a === "U" ? `Take the ${cardName(top)}.` : "Pass on the upcard." }; }
@@ -464,7 +477,7 @@ function render(){
     else if(s.phase === "discard"){ const ok = myTurn && sel && sel !== s.lastTaken, dwAfter = ok ? deadwood(mh.filter(x => x !== sel)) : 99;
       mk("Discard", "aX", "primary", () => ok && act("X:" + sel), !ok); if(ok && dwAfter === 0) mk("GIN!", "aG", "gold", () => act("G:" + sel)); else mk(ok && dwAfter <= 10 ? `Knock (${dwAfter})` : "Knock", "aK", "gold", () => ok && dwAfter <= 10 && act("K:" + sel), !(ok && dwAfter <= 10)); }
     else if(s.phase === "layoff" && s.turn === 0){ mk("Lay off all I can", "aA", "", () => { const g = clone(s); let any = false, guard = 0; while(guard++ < 12){ const x = botAction(st, "hard"); if(x[0] !== "L") break; if(!act(x)) break; any = true; } if(!any) KIT.status("Nothing to lay off."); }, busy); mk("Done", "aE", "primary", () => act("E"), busy); }
-    mk("💡 Hint", "aH", "", () => { if(!myTurn) return; hintsUsed++; hintInfo = hintFor(st); render(); KIT.status("💡 " + hintInfo.text); }, !myTurn); mk("↩ Undo", "aUn", "", undo, !(st.log.length && !busy || st.log.length && s.turn === 0)); mk("New match", "aN", "primary", async () => { if(!M.over && M.scores[0] + M.scores[1] > 0 || st.log.length > 3){ if(!(await KIT.confirmDlg("Start a new match? The current one will be lost."))) return; } newMatch(); });
+    mk("💡 Hint", "aH", "", () => { if(!myTurn) return; hintsUsed++; hintInfo = hintFor(st); render(); KIT.status("💡 " + hintInfo.text); explainHint(hintInfo); }, !myTurn); mk("↩ Undo", "aUn", "", undo, !(st.log.length && !busy || st.log.length && s.turn === 0)); mk("New match", "aN", "primary", async () => { if(!M.over && M.scores[0] + M.scores[1] > 0 || st.log.length > 3){ if(!(await KIT.confirmDlg("Start a new match? The current one will be lost."))) return; } newMatch(); });
   }
   $("msgline").textContent = rep ? "" : s.phase === "done" ? "Hand over." : busy ? "Computer is thinking…" : s.phase === "up1" || s.phase === "up2" ? (s.turn === 0 ? "Take the upcard or pass." : "") : s.phase === "draw" ? (s.turn === 0 ? "Draw a card" + (s.forceStock ? " from the stock." : " (stock or discard).") : "") : s.phase === "discard" ? (s.turn === 0 ? "Select a card to discard." : "") : s.phase === "layoff" && s.turn === 0 ? "Lay off cards onto the knocker's melds, then press Done." : "";
   KIT.renderHist(rep ? replay.texts : (st.text || []), rep ? replay.idx : null);

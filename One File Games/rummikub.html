@@ -22,6 +22,7 @@
   .c0{ color:#c0283c; } .c1{ color:#1d4fb8; } .c2{ color:#c77700; } .c3{ color:#1b1c23; } button.t.c0{ color:#c0283c; } button.t.c1{ color:#1d4fb8; } button.t.c2{ color:#c77700; } button.t.c3{ color:#1b1c23; }
   .rack{ width:100%; min-height:70px; padding:10px; border-radius:14px; background:linear-gradient(#7a4f27,#553416); display:flex; flex-wrap:wrap; gap:5px; justify-content:center; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -145,7 +146,7 @@ $("endBtn").addEventListener("click", () => {
 });
 $("drawBtn").addEventListener("click", () => { if(turn !== 0 || over) return; if(pool.length){ racks[0].push(pool.pop()); passes = 0; $("msg").textContent = "You drew a tile."; FX.sound("card"); } else passes++; advance(0); });
 $("resetBtn").addEventListener("click", () => { table = startTable.map(s => s.slice()); racks[0] = startRack.slice(); sel.clear(); $("msg").textContent = "Turn undone."; render(); });
-$("hintBtn").addEventListener("click", () => { if(turn !== 0 || over) return; const r = plan(0, "hard"); hints++; if(!r){ $("msg").textContent = opened[0] ? "Hint: nothing to play — draw." : "Hint: you can't open yet — draw."; return; } const keep = new Set(r.rack.map(t => t.id)); hintIds = new Set(racks[0].filter(t => !keep.has(t.id)).map(t => t.id)); $("msg").textContent = "Hint: the outlined tiles can all be played."; render(); });
+$("hintBtn").addEventListener("click", () => { if(turn !== 0 || over) return; const r = plan(0, "hard"); hints++; if(!r){ $("msg").textContent = opened[0] ? "Hint: nothing to play — draw." : "Hint: you can't open yet — draw."; window.RGHint && RGHint.show("Draw a tile", opened[0] ? "None of your tiles fit a set, even after rearranging." : "You can't yet make sets worth 30 points from your own rack."); return; } const keep = new Set(r.rack.map(t => t.id)); hintIds = new Set(racks[0].filter(t => !keep.has(t.id)).map(t => t.id)); $("msg").textContent = "Hint: the outlined tiles can all be played."; render(); window.RGHint && RGHint.show("Play the outlined tiles", "They let you get rid of " + hintIds.size + " tile" + (hintIds.size > 1 ? "s" : "") + " this turn" + (opened[0] ? ", rearranging sets on the table where needed." : " and make your 30-point opening.")); });
 $("sortBtn").addEventListener("click", () => { sortBy = sortBy === "c" ? "n" : "c"; $("sortBtn").textContent = "Sort: " + (sortBy === "c" ? "colour" : "number"); render(); });
 $("newBtn").addEventListener("click", newGame);
 seg("players", n, v => { n = Number(v); store.set("tr_n", n); newGame(); }); seg("diff", diff, v => { diff = v; store.set("tr_diff", v); });

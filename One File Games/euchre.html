@@ -105,6 +105,7 @@
   .msgline{ text-align:center; font-weight:800; min-height:22px; color:#fff; }
   .actions .suit{ font-size:20px; padding:8px 14px; } .actions .suit.red{ color:#ff7a8a; } .actions .tog.on{ background:linear-gradient(180deg,#ffd36a,#f0a020); color:#2a1a00; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -371,6 +372,21 @@ function botAction(st, level){
   const wins = legal.filter(c => trickWinner(st.trick.concat([{ p, c }]), tr) === p); if(wins.length){ const last = st.trick.length === (st.alone ? 2 : 3); return "C:" + (last ? lowest(wins) : lowest(wins)); }
   return "C:" + lowest(legal);
 }
+function explainHint(h){
+  if(!window.RGHint || !h) return;
+  const [k, arg] = h.act.split(":"), hand = st.hands[0]; let why;
+  const trumps = tr => hand.filter(c => eff(c, tr) === tr).length, say = n => n + " trump" + (n === 1 ? "" : "s");
+  if(k === "P") why = "Your hand is not strong enough in trumps to promise three tricks.";
+  else if(k === "O" || k === "OA") why = "You hold " + say(trumps(suit(st.up))) + " in that suit" + (k === "OA" ? ", strong enough to take all five without your partner." : ", enough to expect three tricks with your partner.");
+  else if(k === "N") why = "That suit gives you " + say(trumps(arg[0])) + ", your strongest choice.";
+  else if(k === "D") why = "It is your weakest card. Throwing it may also empty a suit, so you can trump it later.";
+  else {
+    const t = st.trick, legal = legalCards(st, 0), tr = st.trump, w = t.length ? trickWinner(t, tr) : -1;
+    why = RGHint.trickCard({ only:legal.length === 1, lead:!t.length, followed:!!t.length && eff(arg, tr) === eff(t[0].c, tr), winsNow:!!t.length && trickWinner(t.concat({ p:0, c:arg }), tr) === 0,
+      last:t.length === (st.alone ? 2 : 3), partnerWinning:w === 2, avoid:false, high:eff(arg, tr) === tr || arg[0] === "A" });
+  }
+  RGHint.show(h.text.replace(/\.$/, ""), why);
+}
 const hintFor = st => { if(st.turn !== 0) return null; const a = botAction(st, "hard"), [k, arg] = a.split(":"); const text = k === "P" ? "Pass." : k === "O" ? "Order it up." : k === "OA" ? "Order it up and go alone." : k === "N" ? `Name ${SYM[arg[0]]}${arg[1] === "A" ? " and go alone" : ""}.` : k === "D" ? `Discard ${cname(arg)}.` : `Play ${cname(arg)}.`; return { act:a, card:arg && arg.length === 2 ? arg : null, text }; };
 
 // ---------- match ----------
@@ -433,7 +449,7 @@ function render(){
     if(s.phase === "bid1"){ mk(`Order up ${SYM[suit(s.up)]}`, "aO", "primary", () => myTurn && act(aloneTog ? "OA" : "O"), !myTurn); mk("Pass", "aP", "", () => myTurn && act("P"), !myTurn); alone(); }
     else if(s.phase === "bid2"){ for(const x of SU) if(x !== suit(s.up)) mk(SYM[x], "aN" + x, "suit" + (x === "H" || x === "D" ? " red" : ""), () => myTurn && act(`N:${x}${aloneTog ? "A" : ""}`), !myTurn); mk("Pass", "aP", "", () => myTurn && act("P"), !myTurn || s.dealer === 0); alone(); }
     else if(s.phase === "dump") mk("Discard selected", "aD", "primary", () => sel && act("D:" + sel), !(myTurn && sel));
-    mk("💡 Hint", "aH", "", () => { if(!myTurn) return; hintsUsed++; hintInfo = hintFor(st); render(); KIT.status("💡 " + hintInfo.text); }, !myTurn); mk("↩ Undo", "aUn", "", undo, !st.log.length); mk("New match", "aN", "primary", async () => { if(!M.over && (M.scores[0] + M.scores[1] > 0 || st.log.length > 3) && !(await KIT.confirmDlg("Start a new match? The current one will be lost."))) return; newMatch(); });
+    mk("💡 Hint", "aH", "", () => { if(!myTurn) return; hintsUsed++; hintInfo = hintFor(st); render(); KIT.status("💡 " + hintInfo.text); explainHint(hintInfo); }, !myTurn); mk("↩ Undo", "aUn", "", undo, !st.log.length); mk("New match", "aN", "primary", async () => { if(!M.over && (M.scores[0] + M.scores[1] > 0 || st.log.length > 3) && !(await KIT.confirmDlg("Start a new match? The current one will be lost."))) return; newMatch(); });
   }
   $("msgline").textContent = rep ? "" : s.phase === "done" ? "Hand over." : busy ? `${NAMES[s.turn]} is thinking…` : s.turn !== 0 ? "" : s.phase === "bid1" ? "Order up the turned-up suit, or pass." : s.phase === "bid2" ? (s.dealer === 0 ? "You're the dealer: you must name trump." : "Name a trump suit, or pass.") : s.phase === "dump" ? "Select a card to discard." : "Your lead — click a card." ;
   if(!rep && s.phase === "play" && s.turn === 0 && !busy && s.trick.length) $("msgline").textContent = "Follow suit if you can.";

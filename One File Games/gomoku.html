@@ -89,6 +89,7 @@
   .stone.b{ background:radial-gradient(circle at 35% 30%, #666, #000 70%); } .stone.w{ background:radial-gradient(circle at 35% 30%, #fff, #cfcfcf 75%); }
   .hintRing{ animation:pulse 1s ease-in-out infinite; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -464,7 +465,26 @@ function finish(){
   render();
 }
 function hintNow(){ if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; render(); KIT.status("Looking for a good move…", true);
-  setTimeout(() => { if(tok !== aiToken) return; const p = chooseMove(game, "hint"); busy = false; hint = p; render(); KIT.status(`Hint: try <b>${sq(p, game.N)}</b>.`); }, 40); }
+  setTimeout(() => { if(tok !== aiToken) return; const p = chooseMove(game, "hint"); busy = false; hint = p; render(); KIT.status(`Hint: try <b>${sq(p, game.N)}</b>.`); explainHint(p); }, 40); }
+function explainHint(p){
+  if(!window.RGHint) return;
+  const N = game.N, me = turnOf(game), them = 3 - me;
+  // what a stone of colour col on p would build: longest lines and how many ends stay open
+  const look = col => { const b = game.b.slice(); b[p] = col; const res = { win:wins(b, N, p, col, game.rule), four:0, openThree:0 };
+    for(const d of DIR){ const l = run(b, N, p, d, col); const ends = [l.f, l.b].filter(([r, c]) => inb(N, r, c) && !b[r * N + c]).length; if(l.n === 4 && ends) res.four += ends === 2 ? 2 : 1; else if(l.n === 3 && ends === 2) res.openThree++; }
+    return res; };
+  const a = look(me), d = look(them), parts = [];
+  if(a.win){ RGHint.show("Try " + sq(p, N), "This completes five in a row and wins."); return; }
+  if(d.win) parts.push("stops your opponent from making five in a row");
+  if(a.four > 1) parts.push("makes a four they cannot block at both ends");
+  else if(a.four) parts.push("makes four in a row, so they have to answer it");
+  if(a.openThree > 1) parts.push("opens two threes at once");
+  else if(a.openThree) parts.push("builds an open three");
+  if(d.four > 1) parts.push("takes the point where they could make an unstoppable four");
+  else if(d.openThree && !d.win) parts.push("takes a point they wanted for an open three");
+  if(!parts.length) parts.push("builds toward future lines while staying close to the action");
+  RGHint.show("Try " + sq(p, N), RGHint.sentence(parts));
+}
 async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : turnOf(game); finish(); }
 function undo(){
   if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++;

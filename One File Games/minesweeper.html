@@ -109,6 +109,7 @@
     .err{ color:var(--danger); font-size:12px; min-height:16px; }
     @media (prefers-reduced-motion:reduce){ .cell.opening, .cell.mine.late, .cell.tip, .board.shake{ animation:none; } }
   </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -412,6 +413,7 @@
     }
     hints++;
     if(pick === null || pick < 0){ setMsg("Nothing left to hint."); return; }
+    window.RGHint && RGHint.show(isMine ? "Flag the marked tile" : "Open the marked tile", real.length ? "The numbers next to it account for all their mines elsewhere, so it must be safe." : isMine ? "A number next to it can only reach its mine count if this tile is one." : "No tile can be proved either way; this one has the lowest estimated risk on the board.");
     const el = cellEls[(pick / cols) | 0][pick % cols]; el.classList.add("tip"); if(isMine) el.classList.add("isMine");
     tipEls = [el]; FX.sound("tick"); setMsg(text);
     tipTimer = setTimeout(clearTips, 3200);

@@ -96,6 +96,7 @@
   .slot.hintS::after{ content:""; position:absolute; inset:6%; border-radius:50%; border:4px solid #7bf; background:rgba(110,190,255,.3); animation:pulse 1s ease-in-out infinite; }
   .cnt{ display:inline-block; width:18px; height:18px; border-radius:50%; border:1px solid rgba(0,0,0,.5); } .cnt.r{ background:radial-gradient(circle at 35% 30%, #ff7a7a, #d11 70%); } .cnt.y{ background:radial-gradient(circle at 35% 30%, #fff3a0, #f2b705 70%); }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -329,7 +330,22 @@ function finish(){
 }
 function hintNow(){
   if(!isHumanTurn() || busy) return; busy = true; const tok = ++token; hintsUsed++; render(); KIT.status("Thinking…", true);
-  setTimeout(() => { if(tok !== token) return; const r = search(pos, 14, 1200); busy = false; hint = r.col; render(); KIT.status(`Hint: column <b>${r.col + 1}</b>.`); }, 30);
+  setTimeout(() => { if(tok !== token) return; const r = search(pos, 14, 1200); busy = false; hint = r.col; render(); KIT.status(`Hint: column <b>${r.col + 1}</b>.`); explainHint(r.col); }, 30);
+}
+function explainHint(col){
+  if(!window.RGHint) return;
+  const me = pos.turn, them = 3 - me, row = pos.h[col], parts = [];
+  const winsAt = (g, r, c, p) => { if(r >= H || g[r * W + c]) return false; g[r * W + c] = p; const w = wins(g, r, c, p); g[r * W + c] = 0; return w; };
+  if(winsAt(pos.g.slice(), row, col, me)){ RGHint.show("Column " + (col + 1), "This makes four in a row and wins."); return; }
+  if(winsAt(pos.g.slice(), row, col, them)) parts.push("blocks your opponent's four in a row");
+  const g = pos.g.slice(); g[row * W + col] = me; const h = pos.h.slice(); h[col]++;
+  let now = 0, later = 0;
+  for(let c = 0; c < W; c++) for(let r = h[c]; r < H; r++) if(winsAt(g, r, c, me)){ if(r === h[c]) now++; else later++; }
+  if(now > 1) parts.push("makes two threats at once, and they can only block one");
+  else if(now) parts.push("threatens to win next turn, so they must answer");
+  else if(later) parts.push("sets up a threat higher up that can pay off later");
+  if(!parts.length) parts.push(col === 3 ? "takes the centre column, which is part of the most lines" : "keeps your options open without handing them a winning square");
+  RGHint.show("Column " + (col + 1), RGHint.sentence(parts));
 }
 function undo(){
   if(replay || !log.length) return; token++; busy = false; const cpu = prefs.mode === "cpu"; const keep = log.slice(); keep.pop(); if(cpu && keep.length && ((keep.length % 2 === 0 ? 1 : 2) !== human())) keep.pop();

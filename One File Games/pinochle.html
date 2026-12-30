@@ -107,6 +107,7 @@
   .msgline{ text-align:center; font-weight:800; min-height:22px; color:#fff; }
   .actions .suit{ font-size:20px; padding:8px 14px; } .actions .suit.red{ color:#ff7a8a; } .actions .tog.on{ background:linear-gradient(180deg,#ffd36a,#f0a020); color:#2a1a00; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -374,6 +375,20 @@ function botAction(st, level){
   if(wins.length){ const cheap = wins.slice().sort((a, b) => (suit(a) === tr ? 20 : 0) + rank(a) - ((suit(b) === tr ? 20 : 0) + rank(b)))[0]; return "C:" + cheap; }
   return "C:" + lowest(legal);
 }
+function explainHint(h){
+  if(!window.RGHint || !h) return;
+  const [k, arg] = h.act.split(":"), hand = st.hands[0]; let why;
+  if(k === "P") why = "Your melds and likely tricks don't justify bidding higher.";
+  else if(k === "B") why = "Your melds plus the tricks you can expect should cover " + arg + " with your partner's help.";
+  else if(k === "T") why = "You hold " + hand.filter(c => suit(c) === arg).length + " cards in that suit, and it gives the best meld and trick strength.";
+  else if(k === "G") why = st.phase === "passA" ? "These help the bidder most: trumps, high cards and counters." : "These are the cards you can best spare without breaking your meld.";
+  else { const t = st.trick, tr = st.trump, legal = legalCards(st, 0), w = t.length ? trickWinner(t, tr) : -1, partner = w === 2;
+    why = legal.length === 1 ? "It is the only card you are allowed to play."
+      : !t.length ? (suit(arg) === tr ? "Leading trump draws out your opponents' trumps." : arg[0] === "A" ? "An ace led early usually wins." : "A cheap lead that gives nothing important away.")
+      : partner ? (isCounter(arg) ? "Your partner is winning, so add a counter to the trick." : "Your partner is winning, so save your better cards.")
+      : trickWinner(t.concat({ p:0, c:arg }), tr) === 0 ? "Wins the trick as cheaply as possible." : "You can't win it, so give away as little as you can."; }
+  RGHint.show(h.text.replace(/\.$/, ""), why);
+}
 function hintFor(st){
   if(st.turn !== 0) return null; const a = botAction(st, "hard"), [k, arg] = a.split(":");
   const text = k === "P" ? "Pass." : k === "B" ? `Bid ${arg}.` : k === "T" ? `Name ${SYM[arg]} as trump.` : k === "G" ? `Pass ${arg.split(",").map(cname).join(", ")}.` : `Play ${cname(arg)}.`; return { act:a, cards:k === "G" ? arg.split(",") : k === "C" ? [arg] : [], text }; }
@@ -430,7 +445,7 @@ function render(){
   if(s.phase === "bid"){ mk("−", "aMinus", "", () => { myBid = Math.max(minBid, myBid - 5); render(); }, !myTurn); const bb = document.createElement("b"); bb.textContent = myBid; bb.style.cssText = "min-width:44px;text-align:center;font-size:18px"; a.appendChild(bb); mk("+", "aPlus", "", () => { myBid = Math.min(400, myBid + 5); render(); }, !myTurn); mk(`Bid ${myBid}`, "aBid", "primary", () => myTurn && act("B:" + myBid), !myTurn); mk("Pass", "aPass", "", () => myTurn && act("P"), !myTurn || (s.dealer === 0 && !s.high)); }
   else if(s.phase === "trump"){ for(const x of SU) mk(SYM[x], "aT" + x, "suit" + (x === "H" || x === "D" ? " red" : ""), () => myTurn && act("T:" + x), !myTurn); }
   else if(s.phase === "passA" || s.phase === "passB") mk(`Pass ${sel.length}/3 cards`, "aG", "primary", () => sel.length === 3 && act("G:" + sel.join(",")), !(myTurn && sel.length === 3));
-  mk("💡 Hint", "aH", "", () => { if(!myTurn) return; hintsUsed++; hintInfo = hintFor(st); render(); KIT.status("💡 " + hintInfo.text); }, !myTurn); mk("↩ Undo", "aUn", "", undo, !st.log.length); mk("New match", "aN", "primary", async () => { if(!M.over && (M.scores[0] + M.scores[1] !== 0 || st.log.length > 6) && !(await KIT.confirmDlg("Start a new match? The current one will be lost."))) return; newMatch(); });
+  mk("💡 Hint", "aH", "", () => { if(!myTurn) return; hintsUsed++; hintInfo = hintFor(st); render(); KIT.status("💡 " + hintInfo.text); explainHint(hintInfo); }, !myTurn); mk("↩ Undo", "aUn", "", undo, !st.log.length); mk("New match", "aN", "primary", async () => { if(!M.over && (M.scores[0] + M.scores[1] !== 0 || st.log.length > 6) && !(await KIT.confirmDlg("Start a new match? The current one will be lost."))) return; newMatch(); });
   $("msgline").textContent = s.phase === "done" ? "Hand over." : busy ? `${NAMES[s.turn]} is thinking…` : s.turn !== 0 ? "" : s.phase === "bid" ? (s.dealer === 0 && !s.high ? "Everyone passed: you must bid at least 50." : "Bid or pass.") : s.phase === "trump" ? "You won the bid: name trump." : s.phase === "passA" ? "Pass 3 cards to your partner (the declarer)." : s.phase === "passB" ? "Pass 3 cards back to your partner." : s.trick.length ? "Follow suit and beat the trick if you can." : "Your lead.";
   KIT.renderHist(st.text, null); dseg.sync(); KIT.status(s.phase === "done" ? "Hand over." : busy ? `${NAMES[s.turn]} is thinking…` : (st.text.length ? st.text[st.text.length - 1] : "Your bid."));
 }

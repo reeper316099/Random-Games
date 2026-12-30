@@ -89,6 +89,7 @@
   #board{ width:100%; } #board svg{ width:100%; height:auto; display:block; filter:drop-shadow(0 12px 24px rgba(0,0,0,.5)); } #board .hx{ cursor:pointer; } #board .hx:hover polygon{ filter:brightness(1.15); } .cnt.p1{ background:#e5484d; } .cnt.p2{ background:#3b82f6; }
 
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -272,6 +273,14 @@ const G = (() => {
     while(q.length){ const i = q.shift(); if(goal(i)) best = Math.min(best, d[i]); for(const j of nb[i]){ const c = cost(j); if(c < 999 && d[i] + c < d[j]){ d[j] = d[i] + c; if(c) q.push(j); else q.unshift(j); } } }
     return best;
   }
+  function explain(s, m){
+    const me = s.turn, them = 3 - me, after = apply(s, m), mine = dist(s, me), mineNow = dist(after, me), theirs = dist(s, them), theirsNow = dist(after, them), parts = [];
+    if(after.won === me) return "This completes your chain between your two sides and wins.";
+    if(mineNow < mine) parts.push("shortens your connection: you need " + mineNow + " more cell" + (mineNow > 1 ? "s" : "") + " instead of " + mine);
+    if(theirsNow > theirs) parts.push("blocks your opponent, who now needs " + theirsNow + " cells instead of " + theirs);
+    if(!parts.length) parts.push("sets up more ways to connect later, so one block cannot stop you");
+    return RGHint.sentence(parts);
+  }
   function potential(s, p){ const n = s.n, nb = nbs(n); let v = 0; for(let i = 0; i < n * n; i++) if(s.b[i] === p) for(const j of nb[i]) if(!s.b[j]) v++; return v; }
   const moves = s => { const out = []; if(s.won) return out; for(let i = 0; i < s.b.length; i++) if(!s.b[i]) out.push(lbl(i, s.n)); return out; };
   function apply(s, m){ const b = s.b.slice(); b[idx(m, s.n)] = s.turn; const n = { n:s.n, b, turn:3 - s.turn, won:0 }; if(dist(n, s.turn) === 0) n.won = s.turn; return n; }
@@ -297,7 +306,7 @@ const G = (() => {
     el.innerHTML = svg + "</svg>";
     el.onclick = e => { const g = e.target.closest(".hx"); if(g && ctx.can && ctx.moves.includes(g.dataset.m)) ctx.play(g.dataset.m); };
   }
-  return { id:"hex", names:["", "Red", "Blue"], options:[{ key:"size", values:[["9","9×9"],["7","7×7"],["11","11×11"]] }], init:o => ({ n:Number(o.size), b:Array(Number(o.size) ** 2).fill(0), turn:1, won:0 }), turn:s => s.turn, moves, apply, result, evaluate, order, render,
+  return { explain, id:"hex", names:["", "Red", "Blue"], options:[{ key:"size", values:[["9","9×9"],["7","7×7"],["11","11×11"]] }], init:o => ({ n:Number(o.size), b:Array(Number(o.size) ** 2).fill(0), turn:1, won:0 }), turn:s => s.turn, moves, apply, result, evaluate, order, render,
     levels:{ easy:{ depth:1, ms:300 }, medium:{ depth:2, ms:900 }, hard:{ depth:3, ms:2200 } }, info:(s, p) => `${dist(s, p)} cells to connect`, prompt:() => "Your turn: claim a hexagon." };
 })();
 
@@ -352,7 +361,7 @@ function finish(){
   const mine = Math.ceil(log.length / 2), tag = (G.options || []).map(o => (o.values.find(v => v[0] === opts[o.key]) || [])[1]).filter(Boolean).join(" · ");
   if(youWon && res.how !== "resign") rgReport(G.id, [tag, LEVELS[prefs.diff]].filter(Boolean).join(" · "), "Fewest moves to win", mine, { unit:"moves", better:"low", detail:`as ${NAMES[h]}`, info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Result"], ["Your moves", String(mine)], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
 }
-function hintNow(){ if(!isHumanTurn() || busy) return; busy = true; const tok = ++token; hintsUsed++; render(); KIT.status("Thinking…", true); setTimeout(() => { if(tok !== token) return; hint = search(cur(), "hard"); busy = false; render(); KIT.status(`Hint: <b>${G.label ? G.label(hint, cur()) : hint}</b>`); }, 30); }
+function hintNow(){ if(!isHumanTurn() || busy) return; busy = true; const tok = ++token; hintsUsed++; render(); KIT.status("Thinking…", true); setTimeout(() => { if(tok !== token) return; hint = search(cur(), "hard"); busy = false; render(); KIT.status(`Hint: <b>${G.label ? G.label(hint, cur()) : hint}</b>`); window.RGHint && RGHint.show("Try " + (G.label ? G.label(hint, cur()) : hint), G.explain(cur(), hint)); }, 30); }
 function rebuild(o, moves){ const st = [G.init(o)]; for(const m of moves){ const s = st[st.length - 1]; if(G.result(s) || !G.moves(s).includes(m)) return { error:`Illegal move “${m}” (move ${st.length}).` }; st.push(G.apply(s, m)); } return { states:st }; }
 function undo(){
   if(replay || !log.length) return; token++; busy = false; let k = log.length - 1;

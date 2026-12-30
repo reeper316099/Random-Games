@@ -109,6 +109,7 @@
   .pocket .none{ font-size:12px; color:var(--muted); font-weight:400; }
   .promoRow{ display:flex; gap:10px; justify-content:center; } .promoRow button{ font-size:44px; padding:6px 14px; line-height:1; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -514,7 +515,21 @@ function finish(){
   render();
 }
 function hintNow(){ if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; clearSel(); render(); KIT.status("Looking for a good move…", true);
-  setTimeout(() => { if(tok !== aiToken) return; const m = chooseMove(cur(), "hint"); busy = false; hint = { from:dropOf(m) ? -1 : fromOf(m), to:toOf(m), drop:dropOf(m) || 0 }; render(); const ls = legal(cur()); KIT.status(`Hint: try <b>${sanBase(cur(), m, ls)}</b>.`); }, 40); }
+  setTimeout(() => { if(tok !== aiToken) return; const m = chooseMove(cur(), "hint"); busy = false; hint = { from:dropOf(m) ? -1 : fromOf(m), to:toOf(m), drop:dropOf(m) || 0 }; render(); const ls = legal(cur()); KIT.status(`Hint: try <b>${sanBase(cur(), m, ls)}</b>.`); explainHint(cur(), m, ls); }, 40); }
+function explainHint(st, m, ls){
+  if(!window.RGHint) return;
+  const NAMES = ["", "pawn", "knight", "bishop", "rook", "queen", "king"], n = make(st, m), us = st.turn, them = 1 - us, d = dropOf(m), from = d ? -1 : fromOf(m), to = toOf(m);
+  const check = inCheck(n, them), extra = [];
+  if(d) extra.push("drops a " + NAMES[d] + " from your pocket onto the board");
+  if(!d && (st.b[from] & 7) === 6 && Math.abs((to & 7) - (from & 7)) === 2) extra.push("castles, getting your king to safety");
+  if(promoOf(m)) extra.push("promotes your pawn");
+  const ep = !d && (st.b[from] & 7) === 1 && (from & 7) !== (to & 7) && !st.b[to];
+  RGHint.show("Try " + sanBase(st, m, ls), RGHint.explainMove({
+    squares:64, before:st, after:n, us, them, from, to, extra, check, mate:check && !legal(n).length,
+    piece:(s, i) => { const x = s.b[i]; return x ? { side:x >> 3, value:VAL[x & 7], name:NAMES[x & 7], royal:(x & 7) === 6 } : null; },
+    attacks:(s, i, by) => attacked(s.b, i, by), captured:ep ? { name:"pawn", value:100 } : null
+  }));
+}
 async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : cur().turn; game.winner = 1 - game.resigned; finish(); }
 function undo(){
   if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++;

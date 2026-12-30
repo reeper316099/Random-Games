@@ -140,6 +140,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .credit:hover{background:rgba(255,255,255,.2)}
 .credit b{color:#f9a8d4}
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -378,7 +379,19 @@ function maybeAI(){
 }
 function hint(){
   if(!S||S.over||S.busy||S.phase!=='play'||(S.mode==='ai'&&S.turn!==S.human)) return;
-  const m=bestMove(); if(!m) return; S.sel=m.f; S.moves=genMoves(S.board,S.turn,S.ep).filter(x=>x.f===m.f); S.hintTo=m.t; render();
+  const m=bestMove(); if(!m) return; S.sel=m.f; S.moves=genMoves(S.board,S.turn,S.ep).filter(x=>x.f===m.f); S.hintTo=m.t; render(); explainHint(m);
+}
+function explainHint(m){
+  if(!window.RGHint) return;
+  const NAMES={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'}, us=S.turn, them=us==='w'?'b':'w';
+  const after=cloneB(S.board), cap=doMove(after,m,'q'), hidden=cap&&cap.origin;
+  RGHint.show('Try '+sqName(m.f)+' → '+sqName(m.t), RGHint.explainMove({
+    squares:64, before:S.board, after, us, them, from:m.f, to:m.t,
+    piece:(b,i)=>{ const x=b[i]; return x?{side:x.c, value:VAL[x.t], name:NAMES[x.t], royal:false}:null; },
+    attacks:(b,i,by)=>{ const x=b[i], copy=cloneB(b); if(x&&x.c===by) copy[i]=Object.assign({},x,{c:by==='w'?'b':'w'}); return genMoves(copy,by,null).some(mv=>mv.t===i); },
+    captured:cap?{name:NAMES[cap.t], value:VAL[cap.t]}:null,
+    extra:hidden?['removes one of the pieces that could be their hidden king']:[]
+  }));
 }
 function aiPlay(){
   const best=bestMove();

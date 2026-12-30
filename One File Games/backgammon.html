@@ -92,6 +92,7 @@
   .cubeNote{ font-size:12px; color:var(--muted); }
   #hist .ply{ white-space:normal; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -464,7 +465,23 @@ function finishGame(w, how){
 }
 function hintNow(){
   if(!isHumanNow()) return; hintsUsed++; const c = G.turn, plan = chooseBotPlay(G.s, c, G.rem.slice(), "hard");
-  if(!plan || !plan.moves.length) return; hint = plan.moves[0]; render(); KIT.status("Hint: " + plan.moves.map(m => moveText(c, m)).join("  ") + ` (starts with <b>${fmtPt(c, plan.moves[0].from)}/${fmtPt(c, plan.moves[0].to)}</b>)`);
+  if(!plan || !plan.moves.length) return; hint = plan.moves[0]; render(); explainHint(c, plan); KIT.status("Hint: " + plan.moves.map(m => moveText(c, m)).join("  ") + ` (starts with <b>${fmtPt(c, plan.moves[0].from)}/${fmtPt(c, plan.moves[0].to)}</b>)`);
+}
+function explainHint(c, plan){
+  if(!window.RGHint) return;
+  const sign = c === 0 ? 1 : -1; let s = G.s; for(const m of plan.moves) s = applyStep(s, c, m);
+  const mine = (st, i) => Math.max(0, st.p[i] * sign), parts = [];
+  const hits = s.bar[1 - c] - G.s.bar[1 - c], off = s.off[c] - G.s.off[c], entered = G.s.bar[c] - s.bar[c];
+  let made = 0, blotsBefore = 0, blots = 0;
+  for(let i = 1; i <= 24; i++){ if(mine(s, i) >= 2 && mine(G.s, i) < 2) made++; if(mine(s, i) === 1) blots++; if(mine(G.s, i) === 1) blotsBefore++; }
+  if(hits > 0) parts.push("hits " + (hits > 1 ? hits + " checkers" : "a checker") + " and sends it to the bar");
+  if(off > 0) parts.push("bears off " + off + " checker" + (off > 1 ? "s" : ""));
+  if(entered > 0) parts.push("gets you back in from the bar");
+  if(made > 0) parts.push("makes " + (made > 1 ? made + " points" : "a point") + " they cannot land on");
+  if(blots === 0 && blotsBefore > 0) parts.push("leaves no checker exposed");
+  else if(blots < blotsBefore) parts.push("leaves fewer checkers exposed");
+  if(!parts.length) parts.push("moves your checkers forward while keeping the safest shape");
+  RGHint.show("Play " + plan.moves.map(m => moveText(c, m)).join("  "), RGHint.sentence(parts) + (blots ? " " + blots + " checker" + (blots > 1 ? "s stay" : " stays") + " alone and can be hit." : ""));
 }
 const isHumanNow = () => G && !G.over && !busy && !replay && G.phase === "move" && !isBot(G.turn);
 async function concede(){ if(!G || G.over || replay) return; if(!(await KIT.confirmDlg("Concede this game? Your opponent scores the current stake."))) return; token++; busy = false; const c = prefs.mode === "cpu" ? humanCol() : G.turn; G.log.push({ t:"resign", c }); finishGame(1 - c, "resign"); }

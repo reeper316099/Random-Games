@@ -104,6 +104,7 @@
     @media (max-width:640px){ :root{ --pad:10px; --gap:4px; } .title .sub{ display:none; } button{ padding:8px 12px; } }
     @media (prefers-reduced-motion:reduce){ *{ transition:none !important; animation:none !important; } }
   </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -538,6 +539,23 @@
     if(el) el.classList.add("hint");
     hintTimer = setTimeout(clearHint, 2500);
   }
+  function explainHint(m){
+    if(!window.RGHint) return;
+    const cards = getCards(m.from), c = cards[0], parts = [];
+    if(m.to.type === "found") parts.push("builds a foundation, which is how you win");
+    if(m.from.type === "tab"){
+      const p = S.tab[m.from.i], k = m.from.k;
+      if(k > 0 && !p[k-1].up) parts.push("turns over a face-down card");
+      else if(k === 0) parts.push("empties a column you can move other cards into");
+      else if(m.to.type !== "found") parts.push("frees the " + rl(p[k-1].r) + p[k-1].s + " underneath");
+    } else if(m.from.type === "waste") parts.push("gets a new card into play");
+    else if(m.from.type === "cell") parts.push("frees up a cell");
+    if(m.to.type === "cell") parts.push("parks a card to unblock what is under it");
+    if(m.to.type === "tab" && V === "spider" && S.tab[m.to.i].length && top(S.tab[m.to.i]).s === c.s) parts.push("keeps the run in one suit, so it can move together later");
+    if(!parts.length) parts.push("makes progress toward a position with more options");
+    const n = cards.length;
+    RGHint.show("Move " + rl(c.r) + c.s + (n > 1 ? " (" + n + " cards)" : "") + " to " + (m.to.type === "found" ? "a foundation" : m.to.type === "cell" ? "a free cell" : "column " + (m.to.i + 1)), RGHint.sentence(parts));
+  }
   function hint(){
     if(won) return;
     clearHint();
@@ -550,7 +568,7 @@
     const canDraw = V === "klondike" ? ((S.stock.length > 0 || (S.waste.length > 0 && !(settings.passes > 0 && S.passes >= settings.passes - 1))) && !seen.has(drawSig()))
       : V === "spider" ? S.stock.length > 0 && S.tab.every(p => p.length) : false;
     if(!best || (best.sc <= 0 && canDraw)){
-      if(canDraw){ setMsg(V === "klondike" ? "Hint: draw from the stock." : "Hint: deal a new row from the stock."); hintStock(); return; }
+      if(canDraw){ setMsg(V === "klondike" ? "Hint: draw from the stock." : "Hint: deal a new row from the stock."); window.RGHint && RGHint.show(V === "klondike" ? "Draw from the stock" : "Deal a new row", "No move on the table gets you any further right now, so bring in new cards."); hintStock(); return; }
       if(!best){
         if(V === "spider" && S.stock.length) setMsg("Hint: fill the empty column(s), then deal from the stock.");
         else if(V === "freecell" && S.cells.some(c => !c)) setMsg("No useful moves — try parking a card in a free cell.");
@@ -565,6 +583,7 @@
     if(el) el.classList.add("hint");
     const c = getCards(f)[0];
     const n = getCards(f).length;
+    explainHint(best.m);
     setMsg(`Hint: move ${n > 1 ? n + " cards starting with " : ""}${rl(c.r)}${c.s} to ${to.type === "found" ? "a foundation" : to.type === "cell" ? "a free cell" : "column " + (to.i + 1)}.`);
     hintTimer = setTimeout(clearHint, 2500);
   }

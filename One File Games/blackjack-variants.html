@@ -99,6 +99,7 @@
   .vrule{ font-size:12px; color:var(--muted); text-align:center; max-width:640px; line-height:1.45; }
   .msgline{ text-align:center; font-weight:800; min-height:22px; color:#fff; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -123,6 +124,7 @@
       </div>
       <div class="chips" id="chips"><button class="chip c5" data-v="5">5</button><button class="chip c25" data-v="25">25</button><button class="chip c100" data-v="100">100</button><button class="chip c500" data-v="500">500</button><button id="clearBet">Clear</button><button id="rebet">Rebet</button></div>
       <div class="actions" id="actions"></div>
+      <div id="status" role="status" aria-live="polite" style="text-align:center;min-height:20px;font-size:14px;font-weight:700"></div>
     </div>
   </div>
 </div>
@@ -268,13 +270,15 @@ let chips = Number(localStorage.getItem("bjv_chips") || START), shoe = [], V, ph
 const bestWinKey = () => "bjv_bestwin_" + prefs.variant;
 const saveChips = () => { try{ localStorage.setItem("bjv_chips", String(chips)); }catch(e){} };
 function draw(){ if(shoe.length < 20) shoe = newShoe(V); return shoe.pop(); }
-function setVariant(v){ prefs.variant = v; prefs.save(); V = VARS[v]; shoe = newShoe(V); phase = "bet"; dealer = []; hands = []; bet = 0; hintText = ""; render(); }
+let token = 0;
+function later(fn, ms){ const t = token; setTimeout(() => { if(t === token) fn(); }, ms); }
+function setVariant(v){ token++; busy = false; prefs.variant = v; prefs.save(); V = VARS[v]; shoe = newShoe(V); phase = "bet"; dealer = []; hands = []; bet = 0; hintText = ""; render(); }
 function addBet(n){ if(phase !== "bet" || busy) return; const per = V.twoHands ? 2 : 1; if(chips - (bet + n) * per < 0){ KIT.status("Not enough chips for that bet."); return; } if(bet + n > 1000) return; bet += n; FX.sound("click"); render(); }
 function deal(){
   if(phase !== "bet" || busy || bet < 5) return; const per = V.twoHands ? 2 : 1; if(chips < bet * per){ KIT.status("Not enough chips."); return; } lastBet = bet; prefs.bet = bet; prefs.save(); chips -= bet * per; saveChips(); busy = true;
   dealer = []; hands = []; for(let i = 0; i < per; i++) hands.push({ cards:[], bet, paid:bet, win:bet, lose:bet, doubled:false, fromSplit:false, done:false, res:null, free:false, surrendered:false, splitAces:false });
   const seq = []; for(let r = 0; r < 2; r++){ hands.forEach((h, i) => seq.push(() => h.cards.push(draw()))); seq.push(() => dealer.push(draw())); }
-  phase = "deal"; render(); let k = 0; const step = () => { if(k < seq.length){ seq[k++](); FX.sound("click"); render(); setTimeout(step, 180); } else { busy = false; afterDeal(); } }; step();
+  phase = "deal"; render(); let k = 0; const step = () => { if(k < seq.length){ seq[k++](); FX.sound("click"); render(); later(step, 180); } else { busy = false; afterDeal(); } }; step();
 }
 function afterDeal(){
   hints(); phase = "play"; cur = 0;
@@ -293,19 +297,19 @@ const canSplit = h => h.cards.length === 2 && rv(h.cards[0].r) === rv(h.cards[1]
 const chipsAfford = h => V.freeSplit || chips >= h.bet;
 function act(a){
   if(busy || phase !== "play") return; const h = hands[cur]; if(!h) return; hintText = "";
-  if(a === "hit"){ h.cards.push(draw()); FX.sound("click"); const t = total(h.cards).t; if(t >= 21 || false){ h.done = true; } render(); if(h.done){ setTimeout(() => { cur++; nextHand(); }, 450); } return; }
+  if(a === "hit"){ h.cards.push(draw()); FX.sound("click"); const t = total(h.cards).t; if(t >= 21 || false){ h.done = true; } render(); if(h.done){ later(() => { cur++; nextHand(); }, 450); } return; }
   if(a === "stand"){ h.done = true; cur++; nextHand(); return; }
-  if(a === "double"){ if(!canDouble(h)) return; const free = V.double === "free"; if(!free){ if(chips < h.bet){ KIT.status("Not enough chips to double."); return; } chips -= h.bet; h.paid += h.bet; h.lose += h.bet; } h.win += h.bet; h.doubled = true; h.cards.push(draw()); h.done = true; saveChips(); FX.sound("click"); render(); setTimeout(() => { cur++; nextHand(); }, 500); return; }
+  if(a === "double"){ if(!canDouble(h)) return; const free = V.double === "free"; if(!free){ if(chips < h.bet){ KIT.status("Not enough chips to double."); return; } chips -= h.bet; h.paid += h.bet; h.lose += h.bet; } h.win += h.bet; h.doubled = true; h.cards.push(draw()); h.done = true; saveChips(); FX.sound("click"); render(); later(() => { cur++; nextHand(); }, 500); return; }
   if(a === "split"){ if(!canSplit(h)) return; const free = V.freeSplit; if(!free){ chips -= h.bet; } const second = { cards:[h.cards.pop()], bet:h.bet, paid:free ? 0 : h.bet, win:h.bet, lose:free ? 0 : h.bet, doubled:false, fromSplit:true, done:false, res:null, free, surrendered:false, splitAces:h.cards[0].r === "A" && !V.name.includes("Spanish") };
-    h.fromSplit = true; h.splitAces = h.cards[0].r === "A" && !V.name.includes("Spanish"); hands.splice(cur + 1, 0, second); h.cards.push(draw()); second.cards.push(draw()); saveChips(); FX.sound("click"); render(); if(h.splitAces || total(h.cards).t === 21){ h.done = true; setTimeout(() => { cur++; nextHand(); }, 400); } return; }
+    h.fromSplit = true; h.splitAces = h.cards[0].r === "A" && !V.name.includes("Spanish"); hands.splice(cur + 1, 0, second); h.cards.push(draw()); second.cards.push(draw()); saveChips(); FX.sound("click"); render(); if(h.splitAces || total(h.cards).t === 21){ h.done = true; later(() => { cur++; nextHand(); }, 400); } return; }
   if(a === "surrender"){ if(!V.surrender || h.cards.length !== 2 || h.fromSplit) return; h.surrendered = true; h.done = true; cur++; nextHand(); return; }
 }
-function switchCards(){ if(phase !== "switch") return; const a = hands[0].cards, b = hands[1].cards; [a[1], b[1]] = [b[1], a[1]]; FX.sound("click"); phase = "play"; cur = 0; render(); setTimeout(() => nextHand(true), 300); }
+function switchCards(){ if(phase !== "switch") return; const a = hands[0].cards, b = hands[1].cards; [a[1], b[1]] = [b[1], a[1]]; FX.sound("click"); phase = "play"; cur = 0; render(); later(() => nextHand(true), 300); }
 function keepCards(){ if(phase !== "switch") return; phase = "play"; cur = 0; nextHand(true); }
 function dealerPlay(){
   phase = "dealer"; render(); const live = hands.some(h => !h.surrendered && total(h.cards).t <= 21); const dBJ = dealer.length === 2 && total(dealer).t === 21;
-  const step = () => { const t = total(dealer); const need = live && !dBJ && (t.t < 17 || (t.t === 17 && t.soft && V.h17)); if(need){ dealer.push(draw()); FX.sound("click"); render(); setTimeout(step, 520); } else finishRound(false); };
-  if(V.exposed) setTimeout(step, 400); else setTimeout(() => { render(); setTimeout(step, 500); }, 400);
+  const step = () => { const t = total(dealer); const need = live && !dBJ && (t.t < 17 || (t.t === 17 && t.soft && V.h17)); if(need){ dealer.push(draw()); FX.sound("click"); render(); later(step, 520); } else finishRound(false); };
+  if(V.exposed) later(step, 400); else later(() => { render(); later(step, 500); }, 400);
 }
 function bonusFor(h){
   if(!V.bonus21 || total(h.cards).t !== 21 || isBJ(h)) return 1; const n = h.cards.length, ranks = h.cards.map(c => c.r).sort().join(","); let f = 1;
@@ -363,10 +367,17 @@ function advise(h){
   if(V.surrender && h.cards.length === 2 && !h.fromSplit) opts.surrender = -0.5;
   let best = null; for(const [k, v] of Object.entries(opts)) if(!best || v > best.v) best = { k, v }; return { best, opts };
 }
-function hintNow(){ if(phase !== "play" || busy) return; const h = hands[cur]; if(!h) return; const a = advise(h); hintText = `Hint: <b>${a.best.k === "double" && V.double === "free" ? "free double" : a.best.k === "split" && V.freeSplit ? "free split" : a.best.k}</b> (expected ${a.best.v >= 0 ? "+" : ""}${a.best.v.toFixed(2)} per unit)`; render(); KIT.status(hintText); }
+function hintNow(){ if(phase !== "play" || busy) return; const h = hands[cur]; if(!h) return; const a = advise(h); hintText = `Hint: <b>${a.best.k === "double" && V.double === "free" ? "free double" : a.best.k === "split" && V.freeSplit ? "free split" : a.best.k}</b> (expected ${a.best.v >= 0 ? "+" : ""}${a.best.v.toFixed(2)} per unit)`; render(); KIT.status(hintText);
+  if(window.RGHint){
+    const k = a.best.k, t = total(h.cards), up = dealer[0].r, others = Object.entries(a.opts).filter(e => e[0] !== k).sort((x, y) => y[1] - x[1])[0];
+    const why = { stand:"Drawing risks making your " + t.t + " worse than letting the dealer play.", hit:"Your " + (t.soft ? "soft " : "") + t.t + " is too weak to stand against the dealer's " + up + ".", double:"This is a strong spot to get more money in for one card.", split:"Two separate hands starting from this card do better than playing the pair together.", surrender:"Every other choice loses more than half your bet on average." }[k] || "";
+    RGHint.show(k.charAt(0).toUpperCase() + k.slice(1), why + " It averages " + a.best.v.toFixed(2) + " per unit" + (others ? ". The next best choice, " + others[0] + ", averages " + others[1].toFixed(2) : "") + ".");
+  }
+}
 
 // ---------- rendering ----------
 function render(){
+  $("status").innerHTML = hintText;
   $("varSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === prefs.variant)); $("vrule").textContent = V.short;
   $("bkChips").textContent = "Chips " + chips; $("bkBet").textContent = "Bet " + (phase === "bet" ? bet : hands.reduce((a, h) => a + h.paid, 0)); $("bkNet").textContent = `Session ${session >= 0 ? "+" : ""}${session}`;
   const hideHole = !V.exposed && (phase === "deal" || phase === "play" || phase === "switch"); const dt = total(dealer);
@@ -381,9 +392,8 @@ function render(){
 }
 $("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if(b) addBet(Number(b.dataset.v)); });
 $("clearBet").addEventListener("click", () => { if(phase === "bet"){ bet = 0; render(); } }); $("rebet").addEventListener("click", () => { if(phase === "bet"){ bet = 0; addBet(Math.min(lastBet, Math.floor(chips / (V.twoHands ? 2 : 1)))); } });
-$("varSeg").addEventListener("click", async e => { const b = e.target.closest("button"); if(!b || b.dataset.v === prefs.variant) return; if(phase === "play" && !(await KIT.confirmDlg("Change variant? The current hand will be forfeited."))) return; if(phase === "play" || phase === "dealer" || phase === "switch"){ session -= hands.reduce((a, h) => a + h.paid, 0); } token = 0; setVariant(b.dataset.v); newRound(); });
+$("varSeg").addEventListener("click", async e => { const b = e.target.closest("button"); if(!b || b.dataset.v === prefs.variant) return; if(phase === "play" && !(await KIT.confirmDlg("Change variant? The current hand will be forfeited."))) return; if(phase === "play" || phase === "dealer" || phase === "switch"){ session -= hands.reduce((a, h) => a + h.paid, 0); } setVariant(b.dataset.v); newRound(); });
 document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; const k = e.key.toLowerCase(); if(phase === "play"){ if(k === "h") act("hit"); else if(k === "s") act("stand"); else if(k === "d") act("double"); else if(k === "p") act("split"); } else if((k === " " || k === "enter") && document.activeElement.tagName !== "BUTTON"){ if(phase === "bet") deal(); else if(phase === "result") newRound(); } });
-let token = 0;
 const rules = KIT.box("rulesBox"); $("rulesBtn").addEventListener("click", () => { $("rulesBody").innerHTML = `<h3 style="margin:6px 0">${V.name}</h3><ul>${V.rules.map(r => `<li>${r}</li>`).join("")}</ul><p class="faint">Keys: H hit, S stand, D double, P split, Space deal. Everything is play money.</p>`; rules.open(); }); $("rulesOk").addEventListener("click", rules.close); KIT.wireOverlays(["rulesBox"]);
 V = VARS[prefs.variant] || VARS.spanish; if(!VARS[prefs.variant]) prefs.variant = "spanish"; shoe = newShoe(V); newRound();
 window.__bjv = { get hands(){ return hands; }, get dealer(){ return dealer; }, get chips(){ return chips; }, set chips(v){ chips = v; }, get phase(){ return phase; }, VARS, setVariant, act, deal, addBet, advise, total, isBJ, canSplit, canDouble, get shoe(){ return shoe; }, set shoe(v){ shoe = v; }, finishRound, set bet(v){ bet = v; }, get V(){ return V; }, newRound, dealerDist, standEV, bonusFor, get busy(){ return busy; }, switchCards, keepCards, set dealer(v){ dealer = v; }, set hands(v){ hands = v; }, set phase(v){ phase = v; }, hintNow };

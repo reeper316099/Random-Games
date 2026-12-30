@@ -101,6 +101,7 @@
   .paused.show{ display:grid; }
   .set textarea{ width:100%; min-height:70px; padding:8px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.3); color:var(--text); font:13px ui-monospace,monospace; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -350,7 +351,7 @@ function hintNow(){
   const h = findHint(vals); if(!h){ // fall back: reveal from the solution
     const wrong = vals.findIndex((v, i) => v && v !== Number(solution[i])); if(wrong >= 0){ KIT.status("There's a wrong number on the board — press Check to see it."); return; }
     const e = vals.findIndex(v => !v); if(e < 0) return; hintCell = { i:e, v:Number(solution[e]), why:`No simple logical step found; R${ROW(e) + 1}C${COL(e) + 1} is ${solution[e]}.` }; }
-  else hintCell = h; hintCell.shown = true; sel = hintCell.i; render(); KIT.status("💡 " + hintCell.why + " <i>(press Hint again to fill it in)</i>");
+  else hintCell = h; hintCell.shown = true; sel = hintCell.i; render(); KIT.status("💡 " + hintCell.why + " <i>(press Hint again to fill it in)</i>"); window.RGHint && RGHint.show("R" + (ROW(hintCell.i) + 1) + "C" + (COL(hintCell.i) + 1) + " is " + hintCell.v, hintCell.why);
 }
 function check(){
   if(over || replay) return; checked = true; let bad = 0; vals.forEach((v, i) => { if(v && !given[i] && v !== Number(solution[i])) bad++; }); render(); KIT.status(bad ? `${bad} wrong number${bad > 1 ? "s" : ""} highlighted in red.` : "Everything entered so far is correct.");

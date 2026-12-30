@@ -92,6 +92,7 @@
   .hintRing{ animation:pulse 1s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -669,7 +670,29 @@
     setTimeout(() => runMcts(s, N, col, game.komi, 1600, tok, getTok, res => {
       if(tok !== aiToken) return; busy = false; hintPt = res.move;
       refresh(); setStatus(res.move < 0 ? "Hint: pass looks best (the game may be settled)." : `Hint: try <b>${coordName(res.move, N)}</b> (about ${Math.round(res.winrate * 100)}% for you).`);
+      if(window.RGHint) RGHint.show(res.move < 0 ? "Pass" : "Try " + coordName(res.move, N), res.move < 0 ? "No move looks like it gains points, so passing is safe." : explainPoint(s, N, col, res.move, res.winrate));
     }), 30);
+  }
+  function explainPoint(s, N, col, p, winrate){
+    const g = geo(N), opp = 3 - col, b = s.b.slice(), caps = [], parts = [], group = [];
+    playMove(b, g, p, col, s.ko, caps);
+    const own = flood(b, g, p, group), size = group.length;
+    if(caps.length) parts.push("captures " + caps.length + " stone" + (caps.length > 1 ? "s" : ""));
+    let saves = false, atari = 0, joined = 0; const seen = new Set();
+    for(const q of g.nb[p]){
+      if(s.b[q] === col){ if(!seen.has(q)){ joined++; const libs = flood(s.b, g, q, group); group.forEach(i => seen.add(i)); if(libs === 1 && own > 1) saves = true; } }
+      else if(b[q] === opp && flood(b, g, q, group) === 1) atari = Math.max(atari, group.length);
+    }
+    if(saves) parts.push("rescues your stones that were about to be captured");
+    if(atari) parts.push("puts " + atari + " of their stone" + (atari > 1 ? "s" : "") + " in atari (one move from capture)");
+    if(joined > 1) parts.push("connects " + joined + " of your groups");
+    const r = (p / N) | 0, c = p % N, line = Math.min(r, c, N - 1 - r, N - 1 - c) + 1;
+    if(!parts.length){
+      if(g.nb[p].some(q => s.b[q] === opp)) parts.push("presses against their stones and limits their room");
+      else if(s.moves < N && line >= 3 && line <= 4) parts.push("claims territory early: the third and fourth lines are the efficient places to start");
+      else parts.push("expands the area you can turn into territory");
+    }
+    return RGHint.sentence(parts) + " Simulated games give you about " + Math.round(winrate * 100) + "% from here." + (own === 1 && size ? " Careful: this stone has only one liberty." : "");
   }
   function doEstimate(){
     if(busy || game.over || game.phase !== "play") return;

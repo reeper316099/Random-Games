@@ -25,8 +25,9 @@
   .centre{ grid-area:c; display:grid; grid-template-areas:". n ." "w . e" ". s ."; justify-items:center; align-items:center; gap:2px; min-height:170px; }
   .bids{ display:grid; grid-template-columns:repeat(5,1fr); gap:5px; width:min(330px,100%); } .bids button{ padding:6px 0; }
   table{ border-collapse:collapse; font-size:13px; } td,th{ padding:3px 12px; border-bottom:1px solid rgba(255,255,255,.14); text-align:center; }
-  @media (max-width:520px){ .card{ width:27px; height:39px; font-size:12px; } .felt{ padding:6px; gap:4px; grid-template-columns:minmax(0,1fr) minmax(0,120px) minmax(0,1fr); } }
+  @media (max-width:520px){ .card{ width:34px; height:50px; font-size:14px; } .felt{ padding:6px; gap:4px; grid-template-columns:minmax(0,1fr) minmax(0,120px) minmax(0,1fr); } }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -175,7 +176,19 @@ function render(){
 }
 document.querySelector(".felt").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if(!b || b.disabled || phase !== "play") return; const p = Number(b.dataset.p); if(p !== turn || controller(p) !== 0) return; const [s, r] = b.dataset.c.split("-").map(Number), card = hands[p].find(c => c.s === s && c.r === r); if(card && legal(p).includes(card)) play(p, card); });
 $("auction").addEventListener("click", e => { const b = e.target.closest("[data-b]"); if(!b || phase !== "bid" || turn !== 0) return; if(b.dataset.b === "more"){ document.querySelectorAll(".bids button").forEach(x => x.hidden = false); b.remove(); return; } call(0, b.dataset.b === "pass" ? null : Number(b.dataset.b)); });
-$("hintBtn").addEventListener("click", () => { if(phase === "bid" && turn === 0){ const b = chooseBid(0); hintCard = b === null ? "pass" : "b" + b; render(); $("msg").textContent = `Hint: ${b === null ? "pass" : "bid " + bidName(b)}.`; } else if(phase === "play" && turn >= 0 && controller(turn) === 0){ hintCard = chooseCard(turn); render(); $("msg").textContent = `Hint: play ${cname(hintCard)}${turn ? " from dummy's side (" + SEATS[turn] + ")" : ""}.`; } });
+function explainBid(b){
+  if(!window.RGHint) return;
+  const h = hands[0], partner = calls.some(c => c.p === 2 && c.b !== null), longest_ = [0,1,2,3].sort((a, c) => len(h, c) - len(h, a))[0];
+  const facts = "You have " + hcp(h) + " high-card points and your longest suit is " + len(h, longest_) + " " + SU[longest_] + ". ";
+  RGHint.show(b === null ? "Pass" : "Bid " + bidName(b), facts + (b === null ? "That is not enough to push the auction higher." : partner ? "Combined with your partner's bid, this is a contract you can expect to make." : "Enough to start bidding and tell your partner about your hand."));
+}
+function explainCard(p, card){
+  if(!window.RGHint) return;
+  const l = legal(p), w = trick.length ? winner(trick) : null;
+  RGHint.show("Play " + cname(card), RGHint.trickCard({ only:l.length === 1, lead:!trick.length, followed:!!w && card.s === trick[0].card.s, winsNow:!!w && beats(card, w.card),
+    last:trick.length === 3, partnerWinning:!!w && side(w.p) === side(p), avoid:false, high:card.r >= 12 || card.s === trump() }));
+}
+$("hintBtn").addEventListener("click", () => { if(phase === "bid" && turn === 0){ const b = chooseBid(0); hintCard = b === null ? "pass" : "b" + b; render(); $("msg").textContent = `Hint: ${b === null ? "pass" : "bid " + bidName(b)}.`; explainBid(b); } else if(phase === "play" && turn >= 0 && controller(turn) === 0){ hintCard = chooseCard(turn); render(); $("msg").textContent = `Hint: play ${cname(hintCard)}${turn ? " from dummy's side (" + SEATS[turn] + ")" : ""}.`; explainCard(turn, hintCard); } });
 $("nextBtn").addEventListener("click", deal); $("newBtn").addEventListener("click", newMatch);
 window.__br = { get phase(){ return phase; }, get turn(){ return turn; }, get contract(){ return contract; }, get totals(){ return totals; }, get history(){ return history; }, get hands(){ return hands; }, get calls(){ return calls; }, chooseBid, chooseCard, call, play, legal, controller, deal };
 newMatch();

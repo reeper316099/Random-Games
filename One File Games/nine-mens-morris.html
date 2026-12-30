@@ -90,6 +90,7 @@
   #board .pt{ cursor:pointer; } .cnt.p1{ background:#f4efe3; } .cnt.p2{ background:#26201c; }
 
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -278,6 +279,18 @@ const G = (() => {
   }
   const parts = m => { const [main, rem] = m.split("x"); const [a, c] = main.split("-"); return c ? { from:IDX[a], to:IDX[c], rem:rem ? IDX[rem] : -1 } : { from:-1, to:IDX[a], rem:rem ? IDX[rem] : -1 }; };
   function apply(s, m){ const { from, to, rem } = parts(m), b = s.b.slice(), hand = s.hand.slice(), p = s.turn; if(from >= 0) b[from] = 0; else hand[p - 1]--; b[to] = p; if(rem >= 0) b[rem] = 0; return { b, hand, turn:3 - p, quiet:rem >= 0 || from < 0 ? 0 : s.quiet + 1 }; }
+  function explain(s, m){
+    const { from, to, rem } = parts(m), me = s.turn, them = 3 - me, after = apply(s, m), why = [];
+    const open = (b, p) => MILLS.filter(x => x.filter(i => b[i] === p).length === 2 && x.filter(i => !b[i]).length === 1);
+    if(rem >= 0) why.push("completes a mill, so you remove the piece on " + NAME[rem]);
+    const mid = s.b.slice(); if(from >= 0) mid[from] = 0; mid[to] = them;
+    if(inMill(mid, to, them)) why.push("takes the spot where your opponent could have made a mill");
+    const newThreats = open(after.b, me).length - open(s.b, me).length;
+    if(newThreats > 1) why.push("sets up two mills at once");
+    else if(newThreats === 1) why.push("lines up two pieces, threatening a mill");
+    if(!why.length) why.push("keeps your pieces mobile and well connected");
+    return RGHint.sentence(why);
+  }
   function result(s){
     for(const p of [1, 2]) if(!s.hand[p - 1] && count(s.b, p) < 3) return { win:3 - p, why:`${p === 1 ? "White" : "Black"} has only two pieces left.` };
     if(s.quiet >= 50) return { win:0, why:"50 moves without a mill." };
@@ -315,7 +328,7 @@ const G = (() => {
       const from = s.hand[s.turn - 1] ? -1 : sel, opts = ctx.moves.filter(m => { const q = parts(m); return q.from === from && q.to === i; });
       if(!opts.length) return; if(parts(opts[0]).rem >= 0){ pending = { from, to:i }; ctx.rerender(); const st = document.getElementById("status"); if(st) st.textContent = "Mill! Click an enemy piece to remove."; } else ctx.play(opts[0]); };
   }
-  return { id:"nine-mens-morris", names:["", "White", "Black"], options:[], init:() => ({ b:Array(24).fill(0), hand:[9, 9], turn:1, quiet:0 }), turn:s => s.turn, moves, apply, result, evaluate,
+  return { explain, id:"nine-mens-morris", names:["", "White", "Black"], options:[], init:() => ({ b:Array(24).fill(0), hand:[9, 9], turn:1, quiet:0 }), turn:s => s.turn, moves, apply, result, evaluate,
     order:(s, ms) => ms.slice().sort((a, b) => (b.includes("x") ? 1 : 0) - (a.includes("x") ? 1 : 0)), render, info:(s, p) => `${s.hand[p - 1] ? s.hand[p - 1] + " to place · " : ""}${count(s.b, p)} on board`,
     prompt:s => s.hand[s.turn - 1] ? "Your turn: place a piece." : "Your turn: pick a piece, then where to move it." };
 })();
@@ -371,7 +384,7 @@ function finish(){
   const mine = Math.ceil(log.length / 2), tag = (G.options || []).map(o => (o.values.find(v => v[0] === opts[o.key]) || [])[1]).filter(Boolean).join(" · ");
   if(youWon && res.how !== "resign") rgReport(G.id, [tag, LEVELS[prefs.diff]].filter(Boolean).join(" · "), "Fewest moves to win", mine, { unit:"moves", better:"low", detail:`as ${NAMES[h]}`, info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Result"], ["Your moves", String(mine)], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
 }
-function hintNow(){ if(!isHumanTurn() || busy) return; busy = true; const tok = ++token; hintsUsed++; render(); KIT.status("Thinking…", true); setTimeout(() => { if(tok !== token) return; hint = search(cur(), "hard"); busy = false; render(); KIT.status(`Hint: <b>${G.label ? G.label(hint, cur()) : hint}</b>`); }, 30); }
+function hintNow(){ if(!isHumanTurn() || busy) return; busy = true; const tok = ++token; hintsUsed++; render(); KIT.status("Thinking…", true); setTimeout(() => { if(tok !== token) return; hint = search(cur(), "hard"); busy = false; render(); KIT.status(`Hint: <b>${G.label ? G.label(hint, cur()) : hint}</b>`); window.RGHint && RGHint.show("Try " + (G.label ? G.label(hint, cur()) : hint), G.explain(cur(), hint)); }, 30); }
 function rebuild(o, moves){ const st = [G.init(o)]; for(const m of moves){ const s = st[st.length - 1]; if(G.result(s) || !G.moves(s).includes(m)) return { error:`Illegal move “${m}” (move ${st.length}).` }; st.push(G.apply(s, m)); } return { states:st }; }
 function undo(){
   if(replay || !log.length) return; token++; busy = false; let k = log.length - 1;

@@ -101,6 +101,7 @@
   table.card td.fill{ font-weight:800; } table.card td.zero{ color:#ff9a9a; }
   .rollInfo{ font-weight:800; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -365,10 +366,23 @@ function finish(){
   if(S.mode !== "two"){ const c = S.cards[0]; rgReport("yahtzee", S.mode === "solo" ? "Solo" : "vs " + LEVELS[prefs.diff], "Best score", tot[0], { unit:"pts", better:"high", detail:`${S.mode === "cpu" ? (tot[0] > tot[1] ? "won" : tot[0] < tot[1] ? "lost" : "tied") + " " + tot[0] + "–" + tot[1] : "solo"}${S.yb[0] ? ", " + S.yb[0] + " bonus Yahtzee" : ""}`,
     info:[["Mode"], ["Type", S.mode === "solo" ? "Solo" : "vs Computer"], ["Level", S.mode === "cpu" ? LEVELS[prefs.diff] : "–"], ["Score"], ["Upper section", String(upperSum(c))], ["Upper bonus", String(bonusOf(c))], ["Yahtzee bonus", String(S.yb[0] * 100)], ["Total", String(tot[0])], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] }); }
 }
+function explainHint(a, ci){
+  if(!window.RGHint) return;
+  const d = S.dice, card = S.cards[S.cur];
+  if(ci === undefined){
+    const kept = d.filter((_, i) => a.hold[i]), n = {}; kept.forEach(v => n[v] = (n[v] || 0) + 1);
+    const most = Math.max(0, ...Object.values(n)), run = new Set(kept).size === kept.length && kept.length >= 3;
+    const why = !kept.length ? "Nothing here is worth keeping; five fresh dice give the best average." : most >= 2 ? "Keeping matching dice builds toward bigger sets and a higher score." : run ? "These are the start of a straight." : "High dice are worth keeping for Chance and the upper section.";
+    RGHint.show(kept.length ? "Keep " + kept.join(" ") : "Re-roll all five", why + " " + S.rolls + " roll" + (S.rolls > 1 ? "s" : "") + " left.");
+  } else {
+    const pts = scoreFor(card, ci, d), why = pts === 0 ? "Nothing scores well with these dice, so this is the cheapest box to give up." : ci < 6 ? "It scores " + pts + " and counts toward the 35-point upper bonus." : "It scores " + pts + " now, the best use of these dice over the rest of the game.";
+    RGHint.show("Score " + CATS[ci].n, why);
+  }
+}
 function hintNow(){
   if(!humanTurn() || busy || rolling) return; hintsUsed++; if(!S.dice){ KIT.status("Roll the dice first."); return; } const a = advise(S, "hard");
-  if(a.hold && S.rolls > 0){ hint = { hold:a.hold }; const kept = S.dice.filter((_, i) => a.hold[i]); KIT.status(kept.length ? `Hint: keep <b>${kept.join(" ")}</b> and re-roll the rest.` : "Hint: re-roll all five dice."); }
-  else { const ci = a.cat !== undefined ? a.cat : makeAdvisor(S.cards[S.cur], 0).bestCat(S.dice); hint = { cat:ci }; KIT.status(`Hint: take <b>${CATS[ci].n}</b> (${scoreFor(S.cards[S.cur], ci, S.dice)}).`); }
+  if(a.hold && S.rolls > 0){ hint = { hold:a.hold }; const kept = S.dice.filter((_, i) => a.hold[i]); KIT.status(kept.length ? `Hint: keep <b>${kept.join(" ")}</b> and re-roll the rest.` : "Hint: re-roll all five dice."); explainHint(a); }
+  else { const ci = a.cat !== undefined ? a.cat : makeAdvisor(S.cards[S.cur], 0).bestCat(S.dice); hint = { cat:ci }; KIT.status(`Hint: take <b>${CATS[ci].n}</b> (${scoreFor(S.cards[S.cur], ci, S.dice)}).`); explainHint(a, ci); }
   render();
 }
 function undo(){

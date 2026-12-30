@@ -99,6 +99,7 @@
   .hintRow button{ padding:0; font-size:20px; } .hintRow button.suggest{ box-shadow:0 0 0 3px var(--gold), 0 0 16px rgba(255,211,106,.7); }
   .hintRow .up{ grid-column:2; grid-row:1; } .hintRow .left{ grid-column:1; grid-row:2; } .hintRow .down{ grid-column:2; grid-row:2; } .hintRow .right{ grid-column:3; grid-row:2; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -386,7 +387,17 @@ function persist(){ if(replay) return; try{ localStorage.setItem(AUTOKEY + n, JS
 function resume(){
   try{ const o = JSON.parse(localStorage.getItem(AUTOKEY + n) || "null"); if(o && o.grid && o.grid.length === n * n){ grid = o.grid; score = o.score; log = o.log || []; log.init = o.init || []; snaps = o.snaps || []; over = o.over; won = o.won; kept = o.kept; tiles = new Map(); hint = null; hintsUsed = 0; takebacks = 0; reported = over; syncDom(null); if(over) showOver("Game over", `Score ${score}`, false); updateUi(); return true; } }catch(e){} return false;
 }
-function hintNow(){ if(over || replay) return; const d = hintDir(grid, n); hint = d; hintsUsed++; updateUi(); }
+function hintNow(){ if(over || replay) return; const d = hintDir(grid, n); hint = d; hintsUsed++; updateUi(); explainHint(d); }
+function explainHint(d){
+  if(!window.RGHint || !d) return;
+  const m = moveGrid(grid, n, d), free = g => g.filter(v => !v).length, mx = Math.max(...grid), corners = [0, n - 1, n * (n - 1), n * n - 1];
+  const parts = [], merged = free(m.g) - free(grid);
+  if(merged > 0) parts.push("merges " + merged + " pair" + (merged > 1 ? "s" : "") + " for " + m.gained + " points and frees space");
+  if(corners.some(i => m.g[i] >= mx)) parts.push("keeps your biggest tile in a corner");
+  if(!merged) parts.push("sets up later merges while leaving room to move");
+  if("LRUD".split("").filter(x => moveGrid(grid, n, x).changed).length === 1) parts.splice(0, parts.length, "it is the only direction that moves anything");
+  RGHint.show("Swipe " + { L:"left", R:"right", U:"up", D:"down" }[d], RGHint.sentence(parts));
+}
 
 // ---------- notation, replay, saves ----------
 function toText(name){

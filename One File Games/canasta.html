@@ -99,8 +99,9 @@
   .row{ display:flex; justify-content:center; flex-wrap:wrap; min-height:calc(var(--cw) * 1.4 + 8px); padding-top:14px; } .row .card{ margin:0 calc(var(--cw) * -.14) 6px; cursor:pointer; transition:transform .12s; } .row .card:hover{ transform:translateY(-6px); } .row .card.sel{ transform:translateY(-16px); box-shadow:0 0 0 3px var(--accent), 0 6px 12px rgba(0,0,0,.5); } .row .card.hintc{ box-shadow:0 0 0 3px var(--gold), 0 0 16px rgba(255,211,106,.8); }
   .scoreRow{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; font-size:13px; } .scoreRow span{ padding:4px 10px; border-radius:999px; background:rgba(0,0,0,.28); border:1px solid var(--line); font-weight:700; }
   .msgline{ text-align:center; font-weight:800; min-height:22px; color:#fff; }
-  .main{ grid-template-columns:minmax(0,1fr) 300px; }
+  @media (min-width: 921px){ .main{ grid-template-columns:minmax(0,1fr) 300px; } }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -391,6 +392,16 @@ function botAction(st, level){
   const groups = planMelds(st, p, level); if(groups.length) return "M:" + groups.map(g => g.join(",")).join(";");
   return "X:" + chooseDiscard(st, p, level);
 }
+function explainHint(h){
+  if(!window.RGHint || !h) return;
+  const [k, arg] = h.act.split(":"), hand = st.hands[0]; let why;
+  if(k === "D") why = "The pile isn't worth taking (or you can't yet), so draw a fresh card and keep building sets.";
+  else if(k === "T") why = "You can use the top card at once, and the whole pile comes with it: many more cards to build canastas from.";
+  else if(k === "M"){ const groups = parseGroups(arg), n = groups.flat().length; why = "Lays down " + n + " card" + (n > 1 ? "s" : "") + ", scoring points and working toward a canasta (seven of a rank). Cards left in hand count against you."; }
+  else { const same = hand.filter(c => rank(c) === rank(arg) && c !== arg).length;
+    why = isBlack3(arg) ? "A black three blocks your opponent from taking the pile." : same ? "You can spare it; your other sets are closer to useful." : "It is a lone card that doesn't help any set you are building."; }
+  RGHint.show(h.text.replace(/\.$/, ""), why);
+}
 function hintFor(st){ if(st.turn !== 0) return null; const a = botAction(st, "hard"), [k, arg] = a.split(":"); const cards = k === "X" ? [arg] : k === "M" ? parseGroups(arg).flat() : k === "T" ? parseGroups(arg).flat() : [];
   return { act:a, cards, text:k === "D" ? "Draw from the stock." : k === "T" ? "Take the pile with the highlighted cards." : k === "M" ? "Meld the highlighted cards." : `Discard ${cname(arg)}.` }; }
 
@@ -433,7 +444,7 @@ function render(){
   const a = $("actions"); a.innerHTML = ""; const mk = (t, id, cls, fn, dis) => { const b = document.createElement("button"); b.innerHTML = t; b.id = id; if(cls) b.className = cls; b.disabled = !!dis; b.addEventListener("click", fn); a.appendChild(b); return b; };
   if(s.phase === "draw"){ mk("Draw from stock", "aD", "primary", () => myTurn && act("D"), !myTurn); mk(`Take pile${sel.length ? " with selected" : ""}`, "aT", "", () => myTurn && takePile(), !myTurn || !top); }
   else if(s.phase === "play"){ mk("Meld selected", "aM", "primary", () => myTurn && meldSel(), !myTurn || !sel.length); mk("Discard selected", "aX", "", () => myTurn && sel.length === 1 && act("X:" + sel[0]), !myTurn || sel.length !== 1); }
-  mk("💡 Hint", "aH", "", () => { if(!myTurn) return; hintsUsed++; hintInfo = hintFor(st); render(); KIT.status("💡 " + hintInfo.text); }, !myTurn); mk("↩ Undo", "aUn", "", undo, !st.log.length); mk("New match", "aN", "primary", async () => { if(!M.over && (M.scores[0] + M.scores[1] !== 0 || st.log.length > 6) && !(await KIT.confirmDlg("Start a new match? The current one will be lost."))) return; newMatch(); });
+  mk("💡 Hint", "aH", "", () => { if(!myTurn) return; hintsUsed++; hintInfo = hintFor(st); render(); KIT.status("💡 " + hintInfo.text); explainHint(hintInfo); }, !myTurn); mk("↩ Undo", "aUn", "", undo, !st.log.length); mk("New match", "aN", "primary", async () => { if(!M.over && (M.scores[0] + M.scores[1] !== 0 || st.log.length > 6) && !(await KIT.confirmDlg("Start a new match? The current one will be lost."))) return; newMatch(); });
   $("msgline").textContent = s.phase === "done" ? "Hand over." : busy ? "Computer is thinking…" : s.turn !== 0 ? "" : s.phase === "draw" ? "Draw from the stock, or select cards and take the pile." : "Select cards to meld, then discard one card to end your turn.";
   KIT.renderHist(st.text, null); dseg.sync(); KIT.status(s.phase === "done" ? "Hand over." : busy ? "Computer is thinking…" : (st.text.length ? st.text[st.text.length - 1] : "Your turn."));
 }

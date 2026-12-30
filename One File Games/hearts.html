@@ -99,6 +99,7 @@
   @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
   .card.hintc{ box-shadow:0 0 0 3px #ffd36a, 0 0 16px rgba(255,211,106,.85) !important; transform:translateY(-10px); }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -373,11 +374,26 @@
 
   // ===== input =====
   const mark = ids => ids.forEach(id => { const e = $("hand").querySelector(`[data-id="${id}"]`); if(e) e.classList.add("hintc"); });
+  function explainPass(hand){
+    if(!window.RGHint) return;
+    const chosen = botPass(hand, "hard"), why = chosen.map(c => {
+      const left = hand.filter(x => x.s === c.s).length;
+      const r = isQS(c) ? "the Queen of Spades is the most costly card" : c.s === 0 && c.r > 12 ? "a high spade can be forced to take the Queen" : c.s === 1 ? "hearts cost points" : left <= 2 ? "clearing that suit lets you dump cards later" : "high cards tend to win tricks";
+      return cname(c) + ": " + r;
+    });
+    RGHint.show("Pass " + chosen.map(cname).join(", "), why.join(". ") + ".");
+  }
+  function explainPlay(hand, c){
+    if(!window.RGHint) return;
+    const legal = legalMoves(hand, trick, broken, first), w = trick.length ? trickWinner(trick) : null;
+    RGHint.show("Play " + cname(c), RGHint.trickCard({ only:legal.length === 1, lead:!trick.length, followed:!!w && c.s === trick[0].card.s,
+      winsNow:!!w && c.s === w.card.s && c.r > w.card.r, last:trick.length === 3, avoid:true, penalty:isPen(c), points:trick.reduce((a, t) => a + pts(t.card), 0), high:c.r >= 11 }));
+  }
   $("hintBtnT").addEventListener("click", () => {
     if(over) return;
     const me = you();
-    if(ui.mode === "pass"){ ui.sel = new Set(botPass(me.hand, "hard").map(c => c.id)); render(); mark([...ui.sel]); }
-    else if(ui.mode === "play" && pending){ const c = botPlay({ hand:me.hand, trick, broken, first, level:"hard" }); if(c) mark([c.id]); }
+    if(ui.mode === "pass"){ ui.sel = new Set(botPass(me.hand, "hard").map(c => c.id)); render(); mark([...ui.sel]); explainPass(me.hand); }
+    else if(ui.mode === "play" && pending){ const c = botPlay({ hand:me.hand, trick, broken, first, level:"hard" }); if(c){ mark([c.id]); explainPlay(me.hand, c); } }
   });
   $("hand").addEventListener("click", e => {
     const el = e.target.closest(".card[data-id]"); if(!el) return;

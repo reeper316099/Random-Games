@@ -113,6 +113,7 @@
     @media (max-width:560px){ body{ padding:44px 8px 16px; } .shell{ padding:8px; } }
     @media (prefers-reduced-motion:reduce){ .mini.active, .cell.hint{ animation:none; } .mark.fresh path, .mark.fresh circle{ animation-duration:.01s; } }
   </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -454,7 +455,22 @@
     const mv = chooseMove(S, "medium");
     cellEls.forEach(c => c.classList.remove("hint"));
     cellEls[mv].classList.add("hint"); FX.sound("tick");
+    explainHint(mv);
     clearTimeout(hintTimer); hintTimer = setTimeout(() => cellEls[mv].classList.remove("hint"), 2600);
+  }
+
+  function explainHint(mv){
+    if(!window.RGHint) return;
+    const b = (mv / 9) | 0, i = mv % 9, me = S.p, them = 3 - me, PLACE = ["top-left","top","top-right","left","centre","right","bottom-left","bottom","bottom-right"];
+    const test = p => { const c = S.c.slice(); c[mv] = p; return miniOutcome(c, b) === p; }, parts = [];
+    const mini = test(me), block = test(them);
+    const u = play(S, mv), big = bigOutcome(S.m), next = S.f; unplay(S, u);
+    if(big === me){ RGHint.show("Play the highlighted square", "This wins the small board and completes your line on the big board: you win."); return; }
+    if(mini) parts.push("wins the " + PLACE[b] + " board");
+    if(block) parts.push("stops them winning the " + PLACE[b] + " board");
+    if(!mini && !block && i === 4) parts.push("takes a centre square");
+    parts.push(next < 0 ? "lets your opponent play anywhere, which the search judges acceptable here" : "sends your opponent to the " + PLACE[next] + " board");
+    RGHint.show("Play the highlighted square", RGHint.sentence(parts));
   }
 
   // ---------- wiring ----------

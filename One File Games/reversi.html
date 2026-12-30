@@ -100,6 +100,7 @@
   .cnt.b{ background:radial-gradient(circle at 35% 30%, #6a6a6a, #111 70%); } .cnt.w{ background:radial-gradient(circle at 35% 30%, #fff, #cfcfcf 80%); }
   .big{ font-size:20px; font-variant-numeric:tabular-nums; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -419,7 +420,19 @@ function finish(){
 }
 function hintNow(){
   if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; KIT.status("Looking for a good move…", true); render();
-  setTimeout(() => { if(tok !== aiToken) return; const p = chooseMove(cur().b, settle(game), "hint"); busy = false; hint = p; render(); KIT.status(`Hint: try <b>${sq(p)}</b>.`); }, 40);
+  setTimeout(() => { if(tok !== aiToken) return; const p = chooseMove(cur().b, settle(game), "hint"); busy = false; hint = p; render(); KIT.status(`Hint: try <b>${sq(p)}</b>.`); explainHint(p); }, 40);
+}
+function explainHint(p){
+  if(!window.RGHint || p < 0) return;
+  const col = settle(game), opp = 3 - col, b = cur().b.slice(), before = moves(b, opp).length, flipped = place(b, p, col).length, reply = moves(b, opp);
+  const r = p >> 3, c = p & 7, corner = i => i === 0 || i === 7 || i === 56 || i === 63, parts = [];
+  if(corner(p)) parts.push("takes a corner, which can never be flipped back");
+  else if(r === 0 || r === 7 || c === 0 || c === 7) parts.push("takes an edge square, which is hard to flip");
+  parts.push("flips " + flipped + " disc" + (flipped > 1 ? "s" : ""));
+  if(!reply.length) parts.push("leaves your opponent with no move, so you go again");
+  else if(reply.length < before) parts.push("cuts their choices to " + reply.length);
+  if(reply.length && !reply.some(corner) && !corner(p)) parts.push("gives no corner away");
+  RGHint.show("Try " + sq(p), RGHint.sentence(parts));
 }
 async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : settle(game); finish(); }
 function undo(){

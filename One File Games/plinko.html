@@ -84,7 +84,7 @@
 
   :root{ --bgA:#2a1646; --bgB:#120a24; }
   .wrap{ width:min(980px,100%); }
-  .main{ grid-template-columns:minmax(0,1fr) 300px; }
+  @media (min-width: 921px){ .main{ grid-template-columns:minmax(0,1fr) 300px; } }
   #cv{ display:block; width:100%; height:auto; border-radius:14px; background:linear-gradient(180deg,#1a1038,#0d0820); box-shadow:0 14px 40px rgba(0,0,0,.55); touch-action:manipulation; }
   .stats{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
   .stat{ padding:8px 12px; border-radius:12px; background:rgba(0,0,0,.28); border:1px solid var(--line); } .stat small{ display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; } .stat b{ font-size:20px; font-variant-numeric:tabular-nums; }
@@ -94,6 +94,7 @@
   .recent{ display:flex; gap:4px; flex-wrap:wrap; min-height:30px; } .recent span{ padding:3px 7px; border-radius:8px; font-size:12px; font-weight:800; color:#10121a; }
   .bigBtn{ width:100%; padding:14px; font-size:18px; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>

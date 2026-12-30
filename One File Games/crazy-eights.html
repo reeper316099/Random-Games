@@ -97,6 +97,7 @@
   @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
   .card.hintc{ box-shadow:0 0 0 3px #ffd36a, 0 0 16px rgba(255,211,106,.85) !important; transform:translateY(-10px); }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -363,10 +364,24 @@
     settings[k] = v; store("c8_settings", settings); newGame();
   };
   const mark = ids => ids.forEach(id => { const e = $("hand").querySelector(`[data-id="${id}"]`); if(e) e.classList.add("hintc"); });
+  function explainCard(c){
+    if(!window.RGHint) return;
+    const hand = hands[0], same = hand.filter(x => x.s === c.s && x !== c && x.r !== 8).length, plays = hand.filter(x => playable(x, lg().top, lg().cur)), parts = [];
+    if(plays.length === 1) parts.push("it is the only card that can be played");
+    else if(c.r === 8) parts.push("an eight is wild, so you can switch to the suit you hold most of");
+    else {
+      if(same) parts.push("keeps you in a suit where you still hold " + same + " more");
+      if(pts(c) >= 10) parts.push("gets rid of a card that would cost you " + pts(c) + " points");
+      if(hand.some(x => x.r === 8)) parts.push("saves your eight for when you are stuck");
+      if(lg().special && (c.r === 2 || c.r === 12)) parts.push("slows the next player down");
+    }
+    if(!parts.length) parts.push("it is the most useful card to shed right now");
+    RGHint.show("Play the highlighted card", RGHint.sentence(parts));
+  }
   $("hintBtnT").addEventListener("click", () => {
     if(over || ui.mode !== "turn" || turn !== 0) return;
     const c = chooseCard(hands[0], lg(), "hard", 0);
-    if(c) mark([c.id]); else setMsg("Hint: draw a card (or pass).");
+    if(c){ mark([c.id]); explainCard(c); } else { setMsg("Hint: draw a card (or pass)."); window.RGHint && RGHint.show("Draw a card", "Nothing in your hand matches the suit or rank."); }
   });
   $("newBtn").onclick = () => newGame();
   $("rulesBtn").onclick = () => $("rulesBox").classList.add("show"); $("rulesOk").onclick = () => $("rulesBox").classList.remove("show");

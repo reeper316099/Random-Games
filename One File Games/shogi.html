@@ -122,6 +122,7 @@
   @keyframes pulse{ 0%,100%{ opacity:.5; } 50%{ opacity:1; } }
   @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -667,6 +668,20 @@
     }, 120);
   }
   let lastBot = null;
+  function explainHint(pos, m){
+    if(!window.RGHint) return;
+    const NAMES = ["", "pawn", "lance", "knight", "silver", "gold", "bishop", "rook", "king", "tokin", "promoted lance", "promoted knight", "promoted silver", "horse (promoted bishop)", "dragon (promoted rook)"];
+    const next = { bd:pos.bd.slice(), hand:[pos.hand[0].slice(), pos.hand[1].slice()], turn:pos.turn, king:pos.king.slice() };
+    make(next, m);
+    const us = pos.turn, them = 1 - us, drop = mvDrop(m), check = inCheck(next, them), extra = [];
+    if(drop) extra.push("drops a " + NAMES[drop] + " from your hand");
+    if(mvPromo(m)) extra.push("promotes, making the piece much stronger");
+    RGHint.show("Try " + prettyMove(pos, m).slice(1), RGHint.explainMove({
+      squares:81, before:pos, after:next, us, them, from:drop ? -1 : mvFrom(m), to:mvTo(m), extra, check, mate:check && !hasLegal(next),
+      piece:(p, i) => { const v = p.bd[i]; return v ? { side:v > 0 ? 0 : 1, value:VAL[Math.abs(v)], name:NAMES[Math.abs(v)], royal:Math.abs(v) === 8 } : null; },
+      attacks:(p, i, by) => attacked(p, i, by)
+    }));
+  }
   function hintNow(){
     if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; updateButtons(); setStatus("Looking for a good move…", true); hintsUsed++;
     setTimeout(() => {
@@ -675,6 +690,7 @@
       hint = mvDrop(r.move) ? { from:-1, to:mvTo(r.move), drop:mvDrop(r.move) } : { from:mvFrom(r.move), to:mvTo(r.move) };
       refresh(); const pos = cur();
       setStatus("Hint: " + prettyMove(pos, r.move).slice(1) + ` (${r.score > 300 ? "you're ahead" : r.score < -300 ? "you're behind" : "about even"}).`);
+      explainHint(pos, r.move);
     }, 40);
   }
   async function resign(){

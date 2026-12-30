@@ -19,6 +19,7 @@
   .word{ display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:center; } .w{ display:flex; gap:4px; } .l{ width:clamp(22px,7vw,34px); height:44px; border-bottom:3px solid #8a7f9e; display:grid; place-items:center; font-size:26px; font-weight:900; text-transform:uppercase; } .l.miss{ color:#ff8a8a; }
   .kb{ display:grid; grid-template-columns:repeat(9,1fr); gap:6px; width:min(460px,100%); } .kb button{ padding:10px 0; text-transform:uppercase; } .kb button.g{ background:#2f9e58; } .kb button.x{ background:#5a2b34; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -68,7 +69,7 @@ function end(won){
 function guess(c){ if(over || got.has(c) || wrong.includes(c)) return; if(word.includes(c)){ got.add(c); FX.sound("click"); if([...word].every(x => x === " " || got.has(x))) end(true); } else { wrong.push(c); FX.sound("error"); if(misses() >= MAX[level]) end(false); } render(); }
 $("kb").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if(b) guess(b.dataset.k); });
 document.addEventListener("keydown", e => { if(!e.ctrlKey && !e.metaKey && /^[a-z]$/i.test(e.key)) guess(e.key.toLowerCase()); });
-$("hintBtn").addEventListener("click", () => { if(over) return; const left = [...new Set(word)].filter(c => c !== " " && !got.has(c)); if(!left.length) return; hinted = true; penalty++; guess(left[Math.floor(Math.random() * left.length)]); render(); });
+$("hintBtn").addEventListener("click", () => { if(over) return; const left = [...new Set(word)].filter(c => c !== " " && !got.has(c)); if(!left.length) return; hinted = true; penalty++; const letter = left[Math.floor(Math.random() * left.length)], times = [...word].filter(c => c === letter).length; guess(letter); render(); window.RGHint && RGHint.show("Revealed " + letter.toUpperCase(), "It appears " + (times === 1 ? "once" : times + " times") + " in the word. A hint costs you one mistake."); });
 $("newBtn").addEventListener("click", () => { if((got.size || wrong.length) && !over){ st.streak = 0; store.set("hm_stats", st); } fresh(); });
 seg("level", level, v => { if((got.size || wrong.length) && !over){ st.streak = 0; store.set("hm_stats", st); } level = v; store.set("hm_level", v); fresh(); });
 window.__hm = { get word(){ return word; }, guess, get over(){ return over; } };

@@ -72,6 +72,21 @@
   .overlay.show{ display:grid; }
   .overlay .box{ width:min(460px,100%); padding:20px; border-radius:20px; background:#141a2a; border:1px solid var(--line); box-shadow:var(--shadow); display:grid; gap:12px; }
   .overlay h2{ margin:0; font-size:20px; } .overlay p{ margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  /* phones: stand the board on end so the pits are big enough to tap */
+  @media (max-width: 520px){
+    .board{ --pit:min(27vw,104px) !important; grid-template-columns:minmax(0,1fr) !important; justify-items:center; }
+    .board .store{ width:calc(var(--pit) * 2.3); min-height:calc(var(--pit) * .8); }
+    .board .pits{ grid-template-columns:repeat(2, var(--pit)); grid-template-rows:repeat(6, var(--pit)); grid-auto-flow:row; column-gap:16px; }
+    .board .pits > .pit:nth-child(-n+6){ grid-column:2; }
+    .board .pits > .pit:nth-child(n+7){ grid-column:1; }
+    .board .pits > .pit:nth-child(1), .board .pits > .pit:nth-child(7){ grid-row:1; }
+    .board .pits > .pit:nth-child(2), .board .pits > .pit:nth-child(8){ grid-row:2; }
+    .board .pits > .pit:nth-child(3), .board .pits > .pit:nth-child(9){ grid-row:3; }
+    .board .pits > .pit:nth-child(4), .board .pits > .pit:nth-child(10){ grid-row:4; }
+    .board .pits > .pit:nth-child(5), .board .pits > .pit:nth-child(11){ grid-row:5; }
+    .board .pits > .pit:nth-child(6), .board .pits > .pit:nth-child(12){ grid-row:6; }
+    .board .stores{ position:static; }
+  }
 </style>
 </head>
 <body>
@@ -114,6 +129,7 @@
   <button class="primary" id="rulesOk">Got it</button>
 </div></div>
 
+<script src="../layout.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -211,12 +227,25 @@
     }
     return `<span class="stones${big ? " big" : ""}">${h}</span>`;
   }
+  let explained = "";
+  function explainHint(b, m, cap){
+    if(!window.RGHint || m < 0) return;
+    const key = gen + ":" + b.join(); if(key === explained) return; explained = key;
+    const r = applyMove(b, m, YOU, cap), parts = [];
+    if(r.extraTurn) parts.push("ends in your store, so you get another turn");
+    if(r.captured) parts.push("captures " + r.captured + " stones");
+    const gained = r.p[6] - b[6];
+    if(!r.captured && gained > 0) parts.push("adds " + gained + " stone" + (gained > 1 ? "s" : "") + " to your store");
+    if(!r.ended && !r.extraTurn){ const danger = legal(r.p, BOT).reduce((a, k) => Math.max(a, applyMove(r.p, k, BOT, cap).captured), 0); parts.push(danger ? "limits what the bot can capture to " + danger + " stones" : "gives the bot nothing to capture"); }
+    RGHint.show("Play pit " + (m + 1), RGHint.sentence(parts));
+  }
   function pitHtml(i, b, hint){
     const mine = i < 6, n = b[i];
     return `<button class="pit${mine ? " mine" : ""}${i === lastPit ? " last" : ""}${hint === i ? " hint" : ""}" data-i="${i}" ${mine && turn === YOU && !over && !busy && n > 0 ? "" : "disabled"} aria-label="${mine ? "Your pit " + (i + 1) : "Bot pit"}: ${n} stones">${stonesHtml(n, i)}${mine ? `<span class="key">${i + 1}</span>` : ""}<span class="cnt">${n}</span></button>`;
   }
   function render(b = board, flash){
     const hint = settings.hint === "on" && turn === YOU && !over && !busy ? hintFor(b, settings.cap === "on") : -1;
+    if(hint >= 0) explainHint(b, hint, settings.cap === "on"); else if(window.RGHint && !over) RGHint.hide();
     let top = "", bot = "";
     for(let i = 12; i >= 7; i--) top += pitHtml(i, b, hint);
     for(let i = 0; i <= 5; i++) bot += pitHtml(i, b, hint);

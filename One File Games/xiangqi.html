@@ -89,6 +89,7 @@
   .dot.r{ border-color:#c1272d; color:#c1272d; } .dot.b{ border-color:#1a1a1a; color:#1a1a1a; }
   .hintRing{ animation:pulse 1s ease-in-out infinite; }
 </style>
+<script src="../layout.js"></script>
 <script src="../themes.js"></script>
 </head>
 <body>
@@ -465,7 +466,16 @@ function finish(){
   render();
 }
 function hintNow(){ if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; clearSel(); render(); KIT.status("Looking for a good move…", true);
-  setTimeout(() => { if(tok !== aiToken) return; const m = chooseMove(cur(), turnOf(game), "hint"); busy = false; hint = { from:fromOf(m), to:toOf(m) }; render(); KIT.status(`Hint: try <b>${wxf(cur(), m)}</b> (${mvIccs(m)}).`); }, 40); }
+  setTimeout(() => { if(tok !== aiToken) return; const m = chooseMove(cur(), turnOf(game), "hint"); busy = false; hint = { from:fromOf(m), to:toOf(m) }; render(); KIT.status(`Hint: try <b>${wxf(cur(), m)}</b> (${mvIccs(m)}).`); explainHint(cur(), m, turnOf(game)); }, 40); }
+function explainHint(b, m, us){
+  if(!window.RGHint) return;
+  const NAMES = ["", "general", "advisor", "elephant", "horse", "chariot", "cannon", "soldier"], next = make(b, m), them = 1 - us, check = inCheck(next, them);
+  RGHint.show("Try " + wxf(b, m), RGHint.explainMove({
+    squares:90, before:b, after:next, us, them, from:fromOf(m), to:toOf(m), check, mate:check && !legal(next, them).length,
+    piece:(x, i) => { const v = x[i]; return v ? { side:v >> 3, value:VAL[v & 7], name:NAMES[v & 7], royal:(v & 7) === 1 } : null; },
+    attacks:(x, i, by) => gen(x, by, false).some(mv => toOf(mv) === i) || (x[i] && (x[i] >> 3) === by && gen(Object.assign(x.slice(), { [i]:7 | ((1 - by) << 3) }), by, false).some(mv => toOf(mv) === i))
+  }));
+}
 async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : turnOf(game); game.winner = 1 - game.resigned; finish(); }
 function undo(){
   if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++;
