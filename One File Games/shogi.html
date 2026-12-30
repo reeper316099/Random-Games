@@ -44,6 +44,7 @@
   .hand{ width:min(700px,100%); min-height:calc(var(--sq) * .78); display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:4px 8px; border-radius:12px; background:rgba(0,0,0,.2); }
   .hand .none{ color:var(--muted); font-size:12px; }
   .hp{ position:relative; border:0; background:transparent; padding:0; cursor:default; border-radius:6px; }
+  .hp.hintHp{ outline:3px solid #ffd36a; outline-offset:2px; animation:pulse 1s ease-in-out infinite; }
   .hp.mine{ cursor:pointer; } .hp.sel{ outline:3px solid #6aa6ff; outline-offset:2px; }
   .hp .cnt{ position:absolute; right:-6px; top:-6px; min-width:18px; height:18px; border-radius:9px; background:#c0392b; color:#fff; font-size:11px; font-weight:800; display:grid; place-items:center; padding:0 4px; z-index:3; }
   .bwrap{ position:relative; width:min(700px,100%); padding:0 22px 22px 0; }
@@ -565,7 +566,7 @@
     for(const [id, side] of ids){
       const box = $(id); box.innerHTML = ""; let any = false;
       for(let t = 7; t >= 1; t--){ const c = pos.hand[side][t]; if(!c) continue; any = true;
-        const b = document.createElement("button"); b.className = "hp" + ((!replay && isHumanTurn() && pos.turn === side) ? " mine" : "") + (selHand === t && pos.turn === side ? " sel" : "");
+        const b = document.createElement("button"); b.className = "hp" + ((!replay && isHumanTurn() && pos.turn === side) ? " mine" : "") + (selHand === t && pos.turn === side ? " sel" : "") + (hint && !replay && hint.drop === t && pos.turn === side ? " hintHp" : "");
         b.dataset.hand = t; b.dataset.side = side; b.setAttribute("aria-label", `${SIDE[side]} hand: ${LET[t]} x${c}`);
         b.appendChild(pieceEl(t, side)); if(c > 1){ const n = document.createElement("span"); n.className = "cnt"; n.textContent = c; b.appendChild(n); }
         box.appendChild(b); }
