@@ -11,7 +11,7 @@
     <div class="brand">🎮 Random Games</div>
     <nav class="tabs" role="tablist">
       <button class="tab active" id="tabGames" role="tab" aria-selected="true" aria-controls="viewGames">Games</button>
-      <button class="tab" id="tabScores" role="tab" aria-selected="false" aria-controls="viewScores">🏆 High Scores</button>
+      <button class="tab" id="tabScores" role="tab" aria-selected="false" aria-controls="viewScores">🏆 Scores &amp; Stats</button>
     </nav>
     <button class="tab fs" id="fsBtn" title="Toggle full screen (F11)" aria-label="Toggle full screen">⛶</button>
   </header>
@@ -24,7 +24,15 @@
     <section id="viewScores" class="view" role="tabpanel" hidden>
       <div class="scoresWrap">
         <div class="scoresHead">
-          <h1>High Scores</h1>
+          <h1>Scores &amp; Stats</h1>
+          <div class="sub">Everything is saved on this computer.</div>
+        </div>
+        <div id="scoresTiles" class="tiles"></div>
+        <div class="toolbar">
+          <div class="subtabs" role="tablist" aria-label="View">
+            <button id="subScores" class="on" role="tab" aria-selected="true">High scores</button>
+            <button id="subStats" role="tab" aria-selected="false">Statistics</button>
+          </div>
           <div class="actions">
             <select id="gameFilter" aria-label="Filter by game"></select>
             <button id="resetBtn" class="danger">Reset…</button>

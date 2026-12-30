@@ -32,14 +32,6 @@
     var info = cleanInfo(opts.info);
     if (info.length) entry.info = info;
     if (!isFinite(entry.value)) return;
-    // always keep a local copy (the Scores & Stats page reads it), then tell the desktop app
-    try {
-      var list = JSON.parse(localStorage.getItem("rg_scores_local") || "[]");
-      var copy = JSON.parse(JSON.stringify(entry));
-      copy.when = new Date().toISOString();
-      list.push(copy);
-      localStorage.setItem("rg_scores_local", JSON.stringify(list.slice(-1000)));
-    } catch (e) { /* storage unavailable */ }
     try {
       if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rg-score", entry: entry }, "*");
     } catch (e) { /* cross-origin parent */ }
@@ -133,7 +125,7 @@
   window.RGDialog = { confirm: confirmDialog };
 })();
 
-/* RGStats — per-game play statistics kept in this browser (read by "One File Games/stats.html").
+/* RGStats — per-game play statistics kept in this browser (shown in the desktop app's Scores & Stats tab).
  * Plays and time played are recorded automatically for any game page that loads this file.
  * A game calls RGStats.result("win" | "loss" | "draw") when a game or match against someone ends. */
 (function () {

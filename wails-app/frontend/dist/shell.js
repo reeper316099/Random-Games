@@ -120,11 +120,13 @@
     try { boards = a ? (await a.GetScores()) || [] : []; } catch (e) { boards = []; }
     try { $("scoresPath").textContent = a ? "Saved at: " + ((await a.ScoresPath()) || "(memory only)") : ""; } catch (e) {}
     renderFilter();
-    renderScores();
+    renderView();
   }
   function renderFilter() {
     const sel = $("gameFilter"), current = sel.value || "";
-    const ids = [...new Set(boards.map(b => b.game))];
+    const ids = view === "stats"
+      ? Object.keys(readStats()).sort((a, b) => plainName(a).localeCompare(plainName(b)))
+      : [...new Set(boards.map(b => b.game))];
     sel.innerHTML = "";
     const all = el("option", "", "All games"); all.value = ""; sel.appendChild(all);
     ids.forEach(id => { const o = el("option", "", gameName(id)); o.value = id; sel.appendChild(o); });
@@ -138,42 +140,90 @@
       body.appendChild(el("div", "empty", "No scores yet — win a game and it will show up here."));
       return;
     }
-    const byGame = new Map();
-    shown.forEach(b => { if (!byGame.has(b.game)) byGame.set(b.game, []); byGame.get(b.game).push(b); });
-    byGame.forEach((list, id) => {
-      const sec = el("section", "game");
-      sec.appendChild(el("h2", "", gameName(id)));
-      const grid = el("div", "cards");
-      list.forEach(b => {
-        const card = el("div", "board");
-        const h = el("h3", "", b.metric);
-        if (b.category) h.appendChild(el("span", "", b.category));
-        card.appendChild(h);
-        const ol = el("ol");
-        b.entries.forEach((e, i) => {
-          const li = el("li");
-          li.appendChild(el("span", "rank", String(i + 1)));
-          li.appendChild(el("span", "val", formatValue(e.value, e.unit)));
-          li.appendChild(el("span", "", ""));
-          const meta = [e.detail, formatDate(e.when)].filter(Boolean).join(" · ");
-          if (meta) li.appendChild(el("span", "meta", meta));
-          // click (or Enter) for the full details of this result
-          li.className = "clickable"; li.tabIndex = 0; li.setAttribute("role", "button");
-          li.setAttribute("aria-label", "Show details for rank " + (i + 1));
-          if (e.info && e.info.length) { const m = li.querySelector(".meta"); if (m) m.appendChild(el("span", "more", "· details ›")); else li.appendChild(el("span", "meta", "details ›")); }
-          const open = () => showDetail(b, e, i + 1);
-          li.addEventListener("click", open);
-          li.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
-          ol.appendChild(li);
-        });
-        card.appendChild(ol);
-        grid.appendChild(card);
+    const grid = el("div", "cards");
+    shown.slice().sort((a, b) => plainName(a.game).localeCompare(plainName(b.game)) || (a.category || "").localeCompare(b.category || "")).forEach(b => {
+      const card = el("section", "board"), h = el("h3"), title = el("div");
+      title.appendChild(el("div", "", plainName(b.game)));
+      title.appendChild(el("small", "", [b.category, b.metric].filter(Boolean).join(" · ")));
+      h.appendChild(el("span", "ic", GAMES[b.game] ? GAMES[b.game].icon : "🎮")); h.appendChild(title); card.appendChild(h);
+      const ol = el("ol");
+      b.entries.forEach((e, i) => {
+        // click (or Enter) for the full details of this result
+        const li = el("li"), row = el("button", "scoreRow"), mid = el("div", "mid");
+        row.setAttribute("aria-label", "Show details for rank " + (i + 1) + ": " + formatValue(e.value, e.unit));
+        row.appendChild(el("span", "rank", String(i + 1)));
+        mid.appendChild(el("div", "", e.detail || b.metric));
+        mid.appendChild(el("div", "", formatDate(e.when)));
+        row.appendChild(mid);
+        row.appendChild(el("span", "val", formatValue(e.value, e.unit)));
+        row.addEventListener("click", () => showDetail(b, e, i + 1));
+        li.appendChild(row); ol.appendChild(li);
       });
-      sec.appendChild(grid);
-      body.appendChild(sec);
+      card.appendChild(ol);
+      grid.appendChild(card);
+    });
+    body.appendChild(grid);
+  }
+  $("gameFilter").addEventListener("change", renderView);
+
+  // ---------- statistics (written by RGStats in scores.js; the games share this window's storage) ----------
+  let view = "scores", sortKey = "plays", sortDir = -1;
+  const plainName = id => (GAMES[id] ? GAMES[id].name : id);
+  function readStats() { try { return JSON.parse(localStorage.getItem("rg_stats")) || {}; } catch (e) { return {}; } }
+  const duration = s => s < 60 ? s + "s" : s < 3600 ? Math.round(s / 60) + "m" : (s / 3600).toFixed(1) + "h";
+  function renderTiles() {
+    const all = Object.values(readStats()), sum = k => all.reduce((a, g) => a + (g[k] || 0), 0), finished = sum("w") + sum("l") + sum("d");
+    const tiles = $("scoresTiles"); tiles.innerHTML = "";
+    [["Games played", all.length], ["Visits", sum("plays")], ["Time played", duration(sum("secs"))], ["Wins – Losses", sum("w") + " – " + sum("l")],
+     ["Win rate", finished ? Math.round(100 * sum("w") / finished) + "%" : "—"], ["Best win streak", all.reduce((a, g) => Math.max(a, g.best || 0), 0)]].forEach(([label, value]) => {
+      const t = el("div", "tile"); t.appendChild(el("b", "", String(value))); t.appendChild(el("span", "", label)); tiles.appendChild(t);
     });
   }
-  $("gameFilter").addEventListener("change", renderScores);
+  function renderView() {
+    renderTiles();
+    if (view === "stats") renderStats(); else renderScores();
+    $("scoresPath").hidden = view === "stats";
+  }
+  function setView(v) {
+    view = v;
+    [["subScores", "scores"], ["subStats", "stats"]].forEach(([id, k]) => { $(id).classList.toggle("on", v === k); $(id).setAttribute("aria-selected", String(v === k)); });
+    renderFilter();
+    renderView();
+  }
+  $("subScores").addEventListener("click", () => setView("scores"));
+  $("subStats").addEventListener("click", () => setView("stats"));
+  function renderStats() {
+    const body = $("scoresBody"); body.innerHTML = "";
+    const filter = $("gameFilter").value;
+    const rows = Object.entries(readStats()).filter(([id]) => !filter || id === filter).map(([id, g]) => {
+      const n = g.w + g.l + g.d;
+      return { id, name: plainName(id), plays: g.plays, secs: g.secs, w: g.w, l: g.l, d: g.d, rate: n ? g.w / n : -1, streak: g.streak, best: g.best };
+    });
+    if (!rows.length) { body.appendChild(el("div", "empty", "Nothing yet — play a game and come back.")); return; }
+    rows.sort((a, b) => (a[sortKey] > b[sortKey] ? 1 : a[sortKey] < b[sortKey] ? -1 : 0) * sortDir);
+    const table = el("table"), head = el("tr");
+    [["name", "Game"], ["plays", "Visits"], ["secs", "Time"], ["w", "Wins"], ["l", "Losses"], ["d", "Draws"], ["rate", "Win rate"], ["streak", "Streak"], ["best", "Best streak"]].forEach(([k, label]) => {
+      const th = el("th"), b = el("button", "", label + (sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""));
+      b.addEventListener("click", () => { sortDir = sortKey === k ? -sortDir : (k === "name" ? 1 : -1); sortKey = k; renderStats(); });
+      th.appendChild(b); head.appendChild(th);
+    });
+    table.appendChild(head);
+    rows.forEach(r => {
+      const tr = el("tr");
+      const cell = v => tr.appendChild(el("td", "", String(v)));
+      [gameName(r.id), r.plays, duration(r.secs), r.w, r.l, r.d].forEach(cell);
+      const td = el("td");
+      if (r.rate < 0) td.textContent = "—";
+      else {
+        const pct = Math.round(r.rate * 100), box = el("span", "rate"), meter = el("span", "meter"), fill = el("i");
+        fill.style.width = pct + "%"; meter.appendChild(fill); box.appendChild(meter); box.appendChild(el("span", "", pct + "%")); td.appendChild(box);
+      }
+      tr.appendChild(td);
+      cell(r.streak > 0 ? "W" + r.streak : r.streak < 0 ? "L" + -r.streak : "—"); cell(r.best);
+      table.appendChild(tr);
+    });
+    const wrap = el("div", "statsTable"); wrap.appendChild(table); body.appendChild(wrap);
+  }
 
   // ---------- score detail dialog ----------
   let detailReturn = null;
@@ -204,6 +254,11 @@
       return;
     }
     clearTimeout(resetArmed); resetArmed = null; btn.textContent = "Reset…";
+    if (view === "stats") {
+      const all = readStats(); if (game) delete all[game];
+      try { localStorage.setItem("rg_stats", JSON.stringify(game ? all : {})); } catch (e) { toast("Could not reset: " + e); return; }
+      setView("stats"); return;
+    }
     const a = api();
     if (a) { try { await a.ResetScores(game); } catch (e) { toast("Could not reset: " + e); return; } }
     loadScores();

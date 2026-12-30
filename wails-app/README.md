@@ -3,6 +3,7 @@
 A [Wails](https://wails.io) (Go + native webview) wrapper around the games in this repo. It adds:
 
 - **High Scores tab** — a table for every game, saved to a file on your computer; click any score for its full details (bets and rolls, rule settings, engine strength …)
+- **Statistics** — a second view on the same tab: visits, time played, wins, losses and streaks per game
 - **Saved Go (SGF), Shogi and other games** — replayable move by move, like the chess saves (Reversi, Gomoku, Xiangqi, Crazyhouse, Backgammon, Draughts, Hex and Nine Men's Morris too)
 - **Saved chess games** — saved as standard algebraic notation (PGN) and replayable move by move; Remorse Chess games are saved the same way, with the dice rolls and reactions recorded so replays are exact
 

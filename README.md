@@ -20,7 +20,6 @@ No build step, no installs, no internet needed once you have it.
 - **High scores** for every game, with click-through details: bets, dice rolls, rule settings, engine strength
 - **Save and replay games**: chess, Remorse Chess and Crazyhouse in PGN, Go in SGF, Shogi in USI notation, and readable text saves for Reversi, Gomoku, Xiangqi, Backgammon, Draughts, Hex and Nine Men's Morris
 - **[Daily challenge](One%20File%20Games/daily.html)**: the same puzzle for everyone each day, with streaks
-- **[Scores & statistics](One%20File%20Games/stats.html)**: wins, losses, streaks and time played, stored in your browser
 - **Seasonal themes** that re-skin every game, with sound effects and confetti
 - **Works offline**: nothing is loaded from the internet
 
@@ -135,6 +134,7 @@ Three small files sit next to the launcher and every game uses them:
 A Go + [Wails](https://wails.io) desktop version lives in [`wails-app/`](wails-app/). It adds:
 
 - a **High Scores** tab covering every game, saved to a file on your computer
+- **statistics** on the same tab: wins, losses, streaks and time played
 - **saved games** for the board games, replayable move by move
 
 Pushing a `v*` tag builds it for Windows, macOS and Linux and publishes a GitHub Release. See [`wails-app/README.md`](wails-app/README.md).
