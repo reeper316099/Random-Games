@@ -100,7 +100,7 @@
       panel(false); badge(); cfg.refresh();
     };
     c.onclose = function () { if (c === chan && connected) lost("Your friend left."); };
-    c.onmessage = function (e) { if (c === chan) { inbox.push(e.data); pump(); } };
+    c.onmessage = function (e) { if (c === chan) { queue(e.data); pump(); } };
   }
   async function host() {
     var peer = newPeer(); hosting = true;
@@ -183,11 +183,11 @@
       if (hosting) { mine = hostSide; newGame(); }
       panel(false); badge(); cfg.refresh();
     }
-    (st.messages || []).forEach(function (m) { inbox.push(m); });
+    (st.messages || []).forEach(queue);
     pump();
     if (connected) return;
     // redraw only when something changed, so buttons don't move under the pointer
-    var seen = st.status + st.code + JSON.stringify(st.games);
+    var seen = st.status + st.code + st.error + JSON.stringify(st.games);
     if (seen === nearSeen) return;
     nearSeen = seen;
     if (st.status === "asking") panel(true); else draw("home");
@@ -204,10 +204,12 @@
         el("p", {}, [el("button", { className: "go", textContent: "Host a game", onclick: function () { startNearby("NearbyHost", true); } }),
           el("button", { textContent: "Find games", onclick: function () { startNearby("NearbyBrowse", false); } })]));
     } else if (st.status === "hosting") {
-      add(el("p", { textContent: "Waiting for someone to join. Your friend opens this game, picks Online, then Find games." }), cancel());
+      add(el("p", { textContent: "Waiting for someone to join. Your friend opens this game, picks Online, then Find games." }));
+      if (st.error) add(el("p", { className: "warn", textContent: st.error }));
+      add(cancel());
     } else if (st.status === "asking") {
       add(el("p", { textContent: st.peer + " wants to join." }),
-        el("p", { textContent: "Their screen should show the number " + st.code + ". Decline if it doesn't." }),
+        el("p", { textContent: "Ask your friend what number they see. Let them in only if it is " + st.code + "." }),
         el("button", { className: "go", textContent: "Let them in", onclick: function () { app("NearbyAnswer", true).catch(function () {}); } }),
         el("button", { textContent: "Decline", onclick: function () { app("NearbyAnswer", false).catch(function () {}); } }));
     } else if (st.status === "browsing") {
@@ -217,10 +219,11 @@
           app("NearbyJoin", g.id, nickname()).catch(function (e) { say(e.message); });
         } })]));
       });
+      if (!st.games.length) add(el("p", {}, [el("small", { textContent: "Nothing showing up? On both computers, allow Random Games to use the local network (Mac: System Settings → Privacy & Security → Local Network) and through the firewall. Some Wi-Fi networks stop devices from seeing each other." })]));
       add(cancel("Back"));
     } else if (st.status === "joining") {
       add(el("p", { textContent: "Waiting for " + st.peer + " to let you in." }),
-        el("p", { textContent: st.code ? "Your number is " + st.code + ". The host should see the same one." : "Connecting…" }), cancel());
+        el("p", { textContent: st.code ? "Your number is " + st.code + ". Tell the host, who should see the same one." : "Connecting…" }), cancel());
     }
   }
 
@@ -231,12 +234,18 @@
 
   /* ---------- messages ---------- */
   function send(msg) { if (connected && chan && chan.readyState === "open") chan.send(JSON.stringify(msg)); }
+  // a friend's game never sends more than a few messages at once
+  function queue(text) {
+    if (inbox.length < 200) inbox.push(text);
+    else if (connected) lost("Received too much at once.");
+  }
   // one at a time and in order, once the game has finished showing the last move
   function pump() {
     if (pumping) return;
     if (!connected || !inbox.length) return;
     if (cfg.busy && cfg.busy()) { pumping = true; setTimeout(function () { pumping = false; pump(); }, 80); return; }
-    receive(inbox.shift());
+    // nothing a friend sends may break the page: anything that throws ends the connection
+    try { receive(inbox.shift()); } catch (e) { return lost("Received something unreadable."); }
     pump();
   }
   function receive(text) {

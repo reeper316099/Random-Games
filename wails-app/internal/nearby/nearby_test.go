@@ -125,19 +125,30 @@ func TestAnnouncementsAreChecked(t *testing.T) {
 	from := net.IPv4(10, 0, 0, 9)
 	for _, bad := range []string{
 		"junk",
-		`{"rg":2,"id":"0123456789abcdef","game":"chess","name":"a","port":5}`,
-		`{"rg":1,"id":"short","game":"chess","name":"a","port":5}`,
-		`{"rg":1,"id":"0123456789abcdef","game":"go","name":"a","port":5}`,
-		`{"rg":1,"id":"0123456789abcdef","game":"chess","name":"a","port":0}`,
+		`{"rg":1,"id":"0123456789abcdef","game":"chess","name":"a","port":5}`,
+		`{"rg":2,"id":"short","game":"chess","name":"a","port":5}`,
+		`{"rg":2,"id":"0123456789abcdef","game":"go","name":"a","port":5}`,
+		`{"rg":2,"id":"0123456789abcdef","game":"chess","name":"a","port":0}`,
 	} {
 		m.heard(s, []byte(bad), from)
 	}
 	if n := len(m.Poll().Games); n != 0 {
 		t.Fatalf("accepted %d bad announcements", n)
 	}
-	m.heard(s, []byte(`{"rg":1,"id":"0123456789abcdef","game":"chess","name":"Al","port":5}`), from)
+	m.heard(s, []byte(`{"rg":2,"id":"0123456789abcdef","game":"chess","name":"Al","port":5}`), from)
 	if g := m.Poll().Games; len(g) != 1 || g[0].Name != "Al" {
 		t.Fatalf("got %+v", g)
+	}
+}
+
+func TestBroadcastAddress(t *testing.T) {
+	_, n, _ := net.ParseCIDR("192.168.1.0/24")
+	if got := broadcastOf(n).String(); got != "192.168.1.255" {
+		t.Fatalf("got %s", got)
+	}
+	_, six, _ := net.ParseCIDR("fe80::/64")
+	if broadcastOf(six) != nil {
+		t.Fatal("broadcast on IPv6")
 	}
 }
 

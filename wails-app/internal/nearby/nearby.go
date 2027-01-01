@@ -1,10 +1,12 @@
 // Package nearby connects two copies of the desktop app on the same network.
 //
-// A host announces its game with small multicast packets that stay on the local
-// network. A guest lists those announcements by nickname and asks to join; nothing
+// A host announces its game with small multicast and broadcast packets that stay
+// on the local network (some Wi-Fi networks pass one but not the other). A guest lists those announcements by nickname and asks to join; nothing
 // is shared until the host accepts. The two then talk over TLS. Both screens show
-// a number derived from that TLS session, so the players can check that nobody is
-// in between them.
+// a number derived from that TLS session and a random value from each side, so the
+// players can check that nobody is in between them. The host commits to its value
+// before it sees the guest's, so neither end (and nobody in the middle) can keep
+// trying until the numbers come out the way they want.
 //
 // Addresses stay in this package: the frontend only ever sees ids and nicknames.
 package nearby
@@ -13,6 +15,7 @@ import (
 	"bufio"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/binary"
@@ -38,6 +41,12 @@ const (
 	maxQueued   = 200
 	maxGames    = 40
 	maxKnocking = 4
+	// Someone hunting for a matching number has to drop a request once they've
+	// seen it, so hosting stops after this many requests are abandoned.
+	maxAbandoned = 3
+
+	protocol  = 2 // apps with different versions don't see each other
+	nonceSize = 16
 
 	beaconEvery = time.Second
 	gameExpires = 4 * time.Second
@@ -79,19 +88,20 @@ type seenGame struct {
 
 // session is everything belonging to one Host or Browse; Stop throws it away.
 type session struct {
-	done     chan struct{}
-	closers  []func()
-	status   string
-	game     string
-	name     string
-	peer     string
-	code     string
-	err      string
-	msgs     []string
-	games    map[string]seenGame
-	answer   chan bool
-	conn     net.Conn
-	knocking int
+	done      chan struct{}
+	closers   []func()
+	status    string
+	game      string
+	name      string
+	peer      string
+	code      string
+	err       string
+	msgs      []string
+	games     map[string]seenGame
+	answer    chan bool
+	conn      net.Conn
+	knocking  int
+	abandoned int
 }
 
 // Manager holds at most one session.
@@ -161,10 +171,13 @@ type beacon struct {
 	Port int    `json:"port"`
 }
 
+// The join goes: guest "join", host "commit", guest "nonce", host "reveal",
+// then "ok", "no" or "busy" once the host has chosen.
 type hello struct {
-	T    string `json:"t"` // join, ok, no, busy
-	Game string `json:"game,omitempty"`
-	Name string `json:"name,omitempty"`
+	T     string `json:"t"`
+	Game  string `json:"game,omitempty"`
+	Name  string `json:"name,omitempty"`
+	Value string `json:"v,omitempty"`
 }
 
 // Host starts listening and announcing.
@@ -194,7 +207,7 @@ func (m *Manager) Host(game, name string) error {
 	s.closers = append(s.closers, func() { ln.Close() }, func() { out.Close() })
 	raw := make([]byte, 8)
 	rand.Read(raw)
-	b, _ := json.Marshal(beacon{V: 1, ID: hex.EncodeToString(raw), Game: game, Name: s.name, Port: ln.Addr().(*net.TCPAddr).Port})
+	b, _ := json.Marshal(beacon{V: protocol, ID: hex.EncodeToString(raw), Game: game, Name: s.name, Port: ln.Addr().(*net.TCPAddr).Port})
 	go m.announce(s, out, b)
 	go m.listen(s, ln)
 	return nil
@@ -205,16 +218,47 @@ func (m *Manager) announce(s *session, out *net.UDPConn, packet []byte) {
 	_ = p.SetMulticastLoopback(true)
 	tick := time.NewTicker(beaconEvery)
 	defer tick.Stop()
+	failed := 0
 	for {
 		m.mu.Lock()
 		open := m.s == s && s.status == "hosting"
 		m.mu.Unlock()
 		if open {
+			tried, sent := 0, 0
 			for _, ifc := range multicastInterfaces() {
+				var errs []error
 				if p.SetMulticastInterface(&ifc) == nil {
-					_, _ = out.WriteToUDP(packet, group)
+					_, err := out.WriteToUDP(packet, group)
+					errs = append(errs, err)
+				}
+				for _, to := range broadcastAddrs(ifc) {
+					_, err := out.WriteToUDP(packet, &net.UDPAddr{IP: to, Port: group.Port})
+					errs = append(errs, err)
+				}
+				if ifc.Flags&net.FlagLoopback != 0 {
+					continue // always works, so it says nothing about the network
+				}
+				for _, err := range errs {
+					tried++
+					if err == nil {
+						sent++
+					}
 				}
 			}
+			// a few seconds in a row, so a network that is just waking up isn't reported
+			if tried > 0 && sent == 0 {
+				failed++
+			} else {
+				failed = 0
+			}
+			m.mu.Lock()
+			if m.s == s && s.status == "hosting" {
+				s.err = ""
+				if failed >= 3 {
+					s.err = blocked
+				}
+			}
+			m.mu.Unlock()
 		}
 		select {
 		case <-s.done:
@@ -222,6 +266,39 @@ func (m *Manager) announce(s *session, out *net.UDPConn, packet []byte) {
 		case <-tick.C:
 		}
 	}
+}
+
+const blocked = "This computer isn't letting the app announce your game. On a Mac, turn on Random Games " +
+	"under System Settings → Privacy & Security → Local Network, then quit and reopen the app."
+
+// broadcastAddrs gives the "everyone on this network" address of each IPv4
+// network the interface is on.
+func broadcastAddrs(ifc net.Interface) []net.IP {
+	if ifc.Flags&net.FlagBroadcast == 0 {
+		return nil
+	}
+	addrs, _ := ifc.Addrs()
+	var out []net.IP
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok {
+			if to := broadcastOf(n); to != nil {
+				out = append(out, to)
+			}
+		}
+	}
+	return out
+}
+
+func broadcastOf(n *net.IPNet) net.IP {
+	ip := n.IP.To4()
+	if ip == nil || len(n.Mask) != net.IPv4len {
+		return nil
+	}
+	to := make(net.IP, net.IPv4len)
+	for i := range to {
+		to[i] = ip[i] | ^n.Mask[i]
+	}
+	return to
 }
 
 func multicastInterfaces() []net.Interface {
@@ -274,17 +351,26 @@ func (m *Manager) greet(s *session, c *tls.Conn) {
 	}
 	lines := bufio.NewScanner(c)
 	lines.Buffer(make([]byte, 512), maxLine)
-	var h hello
-	if !lines.Scan() || json.Unmarshal(lines.Bytes(), &h) != nil || h.T != "join" {
+	h, ok := readHello(lines)
+	if !ok || h.T != "join" || h.Game != s.game {
 		return
 	}
-	code, err := sessionCode(c)
+	mine, err := newNonce()
+	if err != nil {
+		return
+	}
+	writeHello(c, hello{T: "commit", Value: commitment(mine)})
+	theirs, ok := readHello(lines)
+	if !ok || theirs.T != "nonce" || !isNonce(theirs.Value) {
+		return
+	}
+	code, err := sessionCode(c, mine, theirs.Value)
 	if err != nil {
 		return
 	}
 
 	m.mu.Lock()
-	if m.s != s || s.status != "hosting" || h.Game != s.game {
+	if m.s != s || s.status != "hosting" {
 		m.mu.Unlock()
 		writeHello(c, hello{T: "busy"})
 		return
@@ -293,15 +379,17 @@ func (m *Manager) greet(s *session, c *tls.Conn) {
 	s.status, s.peer, s.code, s.answer = "asking", CleanName(h.Name), code, answer
 	m.mu.Unlock()
 
+	writeHello(c, hello{T: "reveal", Value: mine})
 	c.SetDeadline(time.Time{})
 	// The guest says nothing until accepted, so a finished read means they left.
 	first := make(chan bool, 1)
 	go func() { first <- lines.Scan() }()
 
-	accepted := false
+	accepted, left := false, false
 	select {
 	case accepted = <-answer:
 	case <-first:
+		left = true
 	case <-time.After(answerTimeout):
 	case <-s.done:
 		return
@@ -315,21 +403,37 @@ func (m *Manager) greet(s *session, c *tls.Conn) {
 	s.answer = nil
 	if !accepted {
 		s.status, s.peer, s.code = "hosting", "", ""
+		if left {
+			s.abandoned++
+		}
+		if s.abandoned >= maxAbandoned {
+			s.status, s.err = "closed", "Hosting stopped: someone kept asking to join and leaving. Try again."
+			for _, stop := range s.closers {
+				stop()
+			}
+			s.closers = nil
+		}
 		m.mu.Unlock()
 		writeHello(c, hello{T: "no"})
 		return
 	}
-	s.status, s.conn = "connected", c
 	name := s.name
 	// one opponent at a time: stop listening and announcing
 	for _, stop := range s.closers {
 		stop()
 	}
 	s.closers = nil
+	s.conn = c
 	m.mu.Unlock()
 
 	keep = true
+	// "ok" goes out before the frontend can see the connection and start sending
 	writeHello(c, hello{T: "ok", Name: name})
+	m.mu.Lock()
+	if m.s == s {
+		s.status = "connected"
+	}
+	m.mu.Unlock()
 	if <-first {
 		m.queue(s, lines.Text())
 		for lines.Scan() {
@@ -375,7 +479,7 @@ func (m *Manager) Browse(game string) error {
 // announcement cannot send a guest anywhere except back to its sender.
 func (m *Manager) heard(s *session, packet []byte, from net.IP) {
 	var b beacon
-	if json.Unmarshal(packet, &b) != nil || b.V != 1 || b.Port < 1 || b.Port > 65535 || len(b.ID) != 16 {
+	if json.Unmarshal(packet, &b) != nil || b.V != protocol || b.Port < 1 || b.Port > 65535 || len(b.ID) != 16 {
 		return
 	}
 	m.mu.Lock()
@@ -419,22 +523,55 @@ func (m *Manager) dial(s *session, addr, name string) {
 		m.end(s, "Couldn't reach that game. Some networks stop devices from talking to each other.")
 		return
 	}
-	code, err := sessionCode(c)
 	m.mu.Lock()
-	if m.s != s || err != nil {
+	if m.s != s {
 		m.mu.Unlock()
 		c.Close()
 		return
 	}
-	s.conn, s.code = c, code
+	s.conn = c
 	m.mu.Unlock()
 
+	c.SetReadDeadline(time.Now().Add(handshakeTimeout))
 	writeHello(c, hello{T: "join", Game: s.game, Name: name})
-	c.SetReadDeadline(time.Now().Add(answerTimeout + handshakeTimeout))
 	lines := bufio.NewScanner(c)
 	lines.Buffer(make([]byte, 512), maxLine)
-	var h hello
-	if !lines.Scan() || json.Unmarshal(lines.Bytes(), &h) != nil {
+	commit, ok := readHello(lines)
+	if !ok || commit.T != "commit" {
+		m.end(s, "The host didn't answer. Check you both have the same version of the app.")
+		return
+	}
+	mine, err := newNonce()
+	if err != nil {
+		m.end(s, "Couldn't join that game.")
+		return
+	}
+	writeHello(c, hello{T: "nonce", Value: mine})
+	h, ok := readHello(lines)
+	if ok && h.T == "reveal" {
+		if !isNonce(h.Value) || commitment(h.Value) != commit.Value {
+			m.end(s, "The connection didn't check out, so it was closed.")
+			return
+		}
+		code, err := sessionCode(c, h.Value, mine)
+		if err != nil {
+			m.end(s, "Couldn't join that game.")
+			return
+		}
+		m.mu.Lock()
+		if m.s == s {
+			s.code = code
+		}
+		m.mu.Unlock()
+		c.SetReadDeadline(time.Now().Add(answerTimeout + handshakeTimeout))
+		h, ok = readHello(lines)
+		if ok && h.T == "ok" && code == "" {
+			ok = false
+		}
+	} else if ok && h.T == "ok" {
+		ok = false // let in without ever showing a number
+	}
+	if !ok {
 		m.end(s, "The host didn't answer.")
 		return
 	}
@@ -543,6 +680,27 @@ func (m *Manager) end(s *session, why string) {
 	}
 }
 
+func readHello(lines *bufio.Scanner) (h hello, ok bool) {
+	ok = lines.Scan() && json.Unmarshal(lines.Bytes(), &h) == nil
+	return h, ok
+}
+
+func newNonce() (string, error) {
+	b := make([]byte, nonceSize)
+	_, err := rand.Read(b)
+	return hex.EncodeToString(b), err
+}
+
+func isNonce(v string) bool {
+	b, err := hex.DecodeString(v)
+	return err == nil && len(b) == nonceSize
+}
+
+func commitment(nonce string) string {
+	sum := sha256.Sum256([]byte(nonce))
+	return hex.EncodeToString(sum[:])
+}
+
 func writeHello(c net.Conn, h hello) {
 	b, _ := json.Marshal(h)
 	c.SetWriteDeadline(time.Now().Add(handshakeTimeout))
@@ -550,10 +708,10 @@ func writeHello(c net.Conn, h hello) {
 }
 
 // sessionCode is the same four digits at both ends of one TLS session, and differs
-// if someone is relaying between two separate sessions.
-func sessionCode(c *tls.Conn) (string, error) {
+// (but for a 1 in 10,000 chance) if someone is relaying between two sessions.
+func sessionCode(c *tls.Conn, hostNonce, guestNonce string) (string, error) {
 	st := c.ConnectionState()
-	k, err := st.ExportKeyingMaterial("random-games nearby", nil, 4)
+	k, err := st.ExportKeyingMaterial("random-games nearby", []byte(hostNonce+guestNonce), 4)
 	if err != nil {
 		return "", err
 	}
