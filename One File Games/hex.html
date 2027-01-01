@@ -141,6 +141,7 @@
   </div>
 </div>
 <div class="overlay" id="rulesBox"><div class="box" role="dialog" aria-modal="true" aria-label="Rules"><h2>Hex rules</h2><p>Take turns filling one empty hexagon. <b>Red</b> connects the top and bottom edges; <b>Blue</b> connects left and right. Pieces never move and are never removed, and exactly one player always completes a chain.</p><p>Red moves first, which is a strong advantage on small boards.</p><button class="primary" id="rulesOk">Got it</button></div></div>
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -320,7 +321,9 @@ let opts = {}, states = [], log = [], res = null, replay = null, busy = false, t
 const curOpts = () => Object.fromEntries((G.options || []).map(o => [o.key, String(prefs[o.key])]));
 const cur = () => replay ? replay.states[replay.idx] : states[states.length - 1];
 const human = () => prefs.mode === "cpu" ? Number(prefs.side) : 0;
-const isHumanTurn = () => !res && !replay && (prefs.mode === "two" || G.turn(cur()) === human());
+const NET = window.RGOnline;
+const isHumanTurn = () => !res && !replay && !(NET && NET.waiting(G.turn(cur()) - 1)) && (prefs.mode === "two" || G.turn(cur()) === human());
+function userPlay(m){ if(!isHumanTurn()) return false; const ply = log.length; if(!play(m)) return false; if(NET) NET.sent(m, ply); return true; }
 
 // ---------- generic bot: iterative-deepening alpha-beta over G.moves / G.apply / G.evaluate ----------
 let deadline = 0, aborted = false, nodes = 0;
@@ -361,19 +364,20 @@ function finish(){
   const mine = Math.ceil(log.length / 2), tag = (G.options || []).map(o => (o.values.find(v => v[0] === opts[o.key]) || [])[1]).filter(Boolean).join(" · ");
   if(youWon && res.how !== "resign") rgReport(G.id, [tag, LEVELS[prefs.diff]].filter(Boolean).join(" · "), "Fewest moves to win", mine, { unit:"moves", better:"low", detail:`as ${NAMES[h]}`, info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Result"], ["Your moves", String(mine)], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
 }
-function hintNow(){ if(!isHumanTurn() || busy) return; busy = true; const tok = ++token; hintsUsed++; render(); KIT.status("Thinking…", true); setTimeout(() => { if(tok !== token) return; hint = search(cur(), "hard"); busy = false; render(); KIT.status(`Hint: <b>${G.label ? G.label(hint, cur()) : hint}</b>`); window.RGHint && RGHint.show("Try " + (G.label ? G.label(hint, cur()) : hint), G.explain(cur(), hint)); }, 30); }
+function hintNow(){ if(NET && NET.blocked()) return; if(!isHumanTurn() || busy) return; busy = true; const tok = ++token; hintsUsed++; render(); KIT.status("Thinking…", true); setTimeout(() => { if(tok !== token) return; hint = search(cur(), "hard"); busy = false; render(); KIT.status(`Hint: <b>${G.label ? G.label(hint, cur()) : hint}</b>`); window.RGHint && RGHint.show("Try " + (G.label ? G.label(hint, cur()) : hint), G.explain(cur(), hint)); }, 30); }
 function rebuild(o, moves){ const st = [G.init(o)]; for(const m of moves){ const s = st[st.length - 1]; if(G.result(s) || !G.moves(s).includes(m)) return { error:`Illegal move “${m}” (move ${st.length}).` }; st.push(G.apply(s, m)); } return { states:st }; }
 function undo(){
+  if(NET && NET.blocked()) return;
   if(replay || !log.length) return; token++; busy = false; let k = log.length - 1;
   if(prefs.mode === "cpu") while(k > 0 && G.turn(states[k]) !== human()) k--;
   states = states.slice(0, k + 1); log = log.slice(0, k); res = null; hint = null; takebacks++; $("over").classList.remove("show"); render(); maybeBot();
 }
-async function resign(){ if(res || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; token++; busy = false; const loser = prefs.mode === "cpu" ? human() : G.turn(cur()); res = { win:3 - loser, why:`${NAMES[loser]} resigned.`, how:"resign" }; render(); finish(); }
+async function resign(){ if(res || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; token++; busy = false; const online = NET && NET.active(), loser = online ? NET.side() + 1 : prefs.mode === "cpu" ? human() : G.turn(cur()); if(online) NET.resigned(); res = { win:3 - loser, why:`${NAMES[loser]} resigned.`, how:"resign" }; render(); finish(); }
 
 // ---------- rendering ----------
 function render(){
   const s = cur(), turn = G.turn(s), can = isHumanTurn() && !busy, lg = replay ? replay.log : log, idx = replay ? replay.idx : lg.length, R = replay ? (replay.idx === replay.log.length ? replay.fres : null) : res;
-  G.render($("board"), s, { can, moves:can ? G.moves(s) : [], hint:replay ? null : hint, last:idx ? lg[idx - 1] : null, play, opts:replay ? replay.opts : opts, rerender:render, flip:prefs.mode === "cpu" && human() === 2 });
+  G.render($("board"), s, { can, moves:can ? G.moves(s) : [], hint:replay ? null : hint, last:idx ? lg[idx - 1] : null, play:userPlay, opts:replay ? replay.opts : opts, rerender:render, flip:(prefs.mode === "cpu" && human() === 2) || !!(NET && NET.active() && NET.side() === 1) });
   const cpu = prefs.mode === "cpu", h = human(); const name = p => cpu ? (p === h ? "You" : "Computer") : NAMES[p];
   const strip = (id, p) => { const el = $(id); el.className = "strip" + (!R && turn === p && !replay ? " active" : ""); el.innerHTML = `<span class="cnt p${p}"></span><span>${name(p)}</span><i>(${NAMES[p]})</i><span class="grow"></span><i>${G.info ? G.info(s, p) : ""}</i>`; };
   const top = cpu ? 3 - h : 2; strip("topStrip", top); strip("botStrip", 3 - top);
@@ -397,7 +401,7 @@ function parseText(text){
   if(!out.moves.length) out.error = "No moves found in that text."; return out;
 }
 function showPly(i){ if(!replay) return; replay.idx = Math.max(0, Math.min(replay.log.length, i)); render(); KIT.status(`Move ${replay.idx} of ${replay.log.length}`); }
-function startReplay(rec, name){ const b = rebuild(rec.opts, rec.moves); if(b.error) return b.error; token++; busy = false; $("over").classList.remove("show"); replay = { states:b.states, log:rec.moves, opts:rec.opts, fres:G.result(b.states[b.states.length - 1]), idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return ""; }
+function startReplay(rec, name){ if(NET && NET.blocked()) return "Disconnect from the online game first."; const b = rebuild(rec.opts, rec.moves); if(b.error) return b.error; token++; busy = false; $("over").classList.remove("show"); replay = { states:b.states, log:rec.moves, opts:rec.opts, fres:G.result(b.states[b.states.length - 1]), idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return ""; }
 function exitReplay(){ replay = null; render(); if(res) $("over").classList.add("show"); else maybeBot(); }
 function continueReplay(){ if(!replay) return; const k = replay.idx, mv = replay.log.slice(0, k), o = replay.opts; const st = replay.states.slice(0, k + 1); replay = null; token++; busy = false; opts = o; Object.assign(prefs, o); prefs.save(); states = st; log = mv; hint = null; res = G.result(states[states.length - 1]); $("over").classList.remove("show"); render(); if(res) finish(); else maybeBot(); }
 KIT.replayBar({ count:() => replay ? replay.log.length : 0, idx:() => replay ? replay.idx : 0, show:showPly, exit:exitReplay, cont:continueReplay, active:() => !!replay, speed:700 });
@@ -405,15 +409,24 @@ KIT.saves({ id:G.id, localKey:G.id + "_saves", parse:parseText, replay:startRepl
   isReplay:() => !!replay, hasMoves:() => log.length > 0, defaultName:() => `${KIT.dateStr()} · ${log.length} moves`, liveText:name => toText(name) });
 
 // ---------- wiring ----------
-async function change(k, v){ if(String(prefs[k]) === String(v)) return; if(!replay && !res && log.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = k === "side" ? Number(v) : v; prefs.save(); newGame(); }
+async function change(k, v){ if(String(prefs[k]) === String(v) || (NET && NET.blocked())) return; if(!replay && !res && log.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = k === "side" ? Number(v) : v; prefs.save(); newGame(); }
 const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, v => change("side", v)), ...(G.options || []).map(o => KIT.seg(o.key + "Seg", () => prefs[o.key], v => change(o.key, v)))];
 $("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
-$("newBtn").addEventListener("click", async () => { if(!replay && !res && log.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; newGame(); });
-$("againBtn").addEventListener("click", newGame);
+$("newBtn").addEventListener("click", async () => { if(NET && NET.restart()) return; if(!replay && !res && log.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; newGame(); });
+$("againBtn").addEventListener("click", () => { if(!(NET && NET.restart())) newGame(); });
 $("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(null)), "This game"); if(err) KIT.status(err); });
 const rules = KIT.box("rulesBox"); $("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close); KIT.wireOverlays(["rulesBox"]);
 newGame();
-window.__bg = { G, prefs, get state(){ return cur(); }, get log(){ return log; }, get res(){ return res; }, get busy(){ return busy; }, play, search, undo, newGame, toText, parseText, startReplay, rebuild, get replay(){ return replay; } };
+if(NET) NET.init({
+  game:G.id, sides:[G.names[1], G.names[2]],
+  options:curOpts,
+  start:o => { for(const x of G.options || []) if(x.values.some(v => v[0] === String(o[x.key]))) prefs[x.key] = String(o[x.key]); prefs.mode = "two"; newGame(); },
+  move:m => !res && !replay && typeof m === "string" && play(m),
+  ply:() => log.length, turn:() => G.turn(cur()) - 1,
+  resign:side => { if(res) return; res = { win:2 - side, why:`${NAMES[side + 1]} resigned.`, how:"resign" }; render(); finish(); },
+  refresh:() => render()
+});
+window.__bg = { G, userPlay, prefs, get state(){ return cur(); }, get log(){ return log; }, get res(){ return res; }, get busy(){ return busy; }, play, search, undo, newGame, toText, parseText, startReplay, rebuild, get replay(){ return replay; } };
 
 })();
 </script>

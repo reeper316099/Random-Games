@@ -157,6 +157,7 @@
 <div class="overlay" id="setBox"><div class="box" role="dialog" aria-modal="true" aria-label="Settings"><h2>Settings</h2><div class="set">
   <label>Show legal moves<input type="checkbox" id="legalChk" /></label><label>Show coordinates<input type="checkbox" id="coordChk" /></label></div>
   <div class="grp"><button class="primary" id="setApply">Save</button><button id="setClose">Cancel</button></div></div></div>
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -359,7 +360,9 @@ function push(g, p){
 }
 const sq = p => "abcdefgh"[p & 7] + (8 - (p >> 3));
 const moveLabels = g => g.mvs.map((p, i) => sq(p) + (g.snaps[i + 1].passed ? " (after pass)" : ""));
-function isHumanTurn(){ return !game.over && !busy && !replay && (prefs.mode === "two" || settle(game) === humanCol()); }
+const NET = window.RGOnline;
+function userMove(p){ if(!isHumanTurn()) return; const ply = game.mvs.length; if(doMove(p) && NET) NET.sent(p, ply); }
+function isHumanTurn(){ return !game.over && !busy && !replay && !(NET && NET.waiting(settle(game) - 1)) && (prefs.mode === "two" || settle(game) === humanCol()); }
 
 function render(){
   const g = replay ? replay.game : game, s = replay ? g.snaps[replay.idx] : cur(), board = $("board"); board.innerHTML = "";
@@ -419,7 +422,7 @@ function finish(){
   render();
 }
 function hintNow(){
-  if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; KIT.status("Looking for a good move…", true); render();
+  if((NET && NET.blocked()) || !isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; KIT.status("Looking for a good move…", true); render();
   setTimeout(() => { if(tok !== aiToken) return; const p = chooseMove(cur().b, settle(game), "hint"); busy = false; hint = p; render(); KIT.status(`Hint: try <b>${sq(p)}</b>.`); explainHint(p); }, 40);
 }
 function explainHint(p){
@@ -434,8 +437,9 @@ function explainHint(p){
   if(reply.length && !reply.some(corner) && !corner(p)) parts.push("gives no corner away");
   RGHint.show("Try " + sq(p), RGHint.sentence(parts));
 }
-async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : settle(game); finish(); }
+async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; const online = NET && NET.active(); game.resigned = online ? NET.side() + 1 : prefs.mode === "cpu" ? humanCol() : settle(game); if(online) NET.resigned(); finish(); }
 function undo(){
+  if(NET && NET.blocked()) return;
   if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++;
   const pop = () => { game.snaps.pop(); game.mvs.pop(); };
   pop(); if(prefs.mode === "cpu"){ while(game.mvs.length && settle(game) !== humanCol()) pop(); }
@@ -459,6 +463,7 @@ function buildGame(rec){
   return { game:g };
 }
 function startReplay(rec, name){
+  if(NET && NET.blocked()) return "Disconnect from the online game first.";
   const r = buildGame(rec); if(r.error) return r.error;
   aiToken++; busy = false; hint = -1; lastFlips = []; $("over").classList.remove("show");
   replay = { game:r.game, idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return "";
@@ -478,11 +483,11 @@ KIT.saves({ id:"reversi", localKey:"reversi_saves", parse:parseText, replay:star
 const segs = [
   KIT.seg("modeSeg", () => prefs.mode, async v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, async v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, async v => change("side", Number(v)))
 ];
-async function change(k, v){ if(prefs[k] === v) return; if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = v; prefs.save(); start(); }
-$("board").addEventListener("click", e => { const c = e.target.closest(".cell"); if(c && isHumanTurn()) doMove(Number(c.dataset.sq)); });
+async function change(k, v){ if(prefs[k] === v || (NET && NET.blocked())) return; if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = v; prefs.save(); start(); }
+$("board").addEventListener("click", e => { const c = e.target.closest(".cell"); if(c) userMove(Number(c.dataset.sq)); });
 $("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
-$("newBtn").addEventListener("click", async () => { if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; start(); });
-$("againBtn").addEventListener("click", start);
+$("newBtn").addEventListener("click", async () => { if(NET && NET.restart()) return; if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; start(); });
+$("againBtn").addEventListener("click", () => { if(!(NET && NET.restart())) start(); });
 $("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(game, null)), "This game"); if(err) KIT.status(err); });
 const rules = KIT.box("rulesBox"), set = KIT.box("setBox");
 $("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close);
@@ -491,7 +496,16 @@ $("setApply").addEventListener("click", () => { prefs.legal = $("legalChk").chec
 KIT.wireOverlays(["rulesBox", "setBox"]);
 document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
 start();
-window.__rv = { get game(){ return game; }, prefs, moves, flipsOf, place, chooseMove, settle, doMove, push, parseText, toText, startReplay, buildGame, count, newGame, finish, undo, solve, get replay(){ return replay; }, get busy(){ return busy; } };
+if(NET) NET.init({
+  game:"reversi", sides:["Black", "White"],
+  options:() => ({}),
+  start:() => { prefs.mode = "two"; start(); },
+  move:p => !game.over && !replay && Number.isInteger(p) && p >= 0 && p < 64 && doMove(p),
+  ply:() => game.mvs.length, turn:() => settle(game) - 1,
+  resign:side => { if(game.over) return; game.resigned = side + 1; finish(); },
+  refresh:() => render()
+});
+window.__rv = { userMove, get game(){ return game; }, prefs, moves, flipsOf, place, chooseMove, settle, doMove, push, parseText, toText, startReplay, buildGame, count, newGame, finish, undo, solve, get replay(){ return replay; }, get busy(){ return busy; } };
 })();
 </script>
 </body>
