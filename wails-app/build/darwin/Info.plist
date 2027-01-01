@@ -19,6 +19,8 @@
         <string>iconfile</string>
         <key>LSMinimumSystemVersion</key>
         <string>10.13.0</string>
+        <key>NSLocalNetworkUsageDescription</key>
+        <string>Random Games uses your local network only when you host or search for a nearby game.</string>
         <key>NSHighResolutionCapable</key>
         <string>true</string>
         <key>NSHumanReadableCopyright</key>

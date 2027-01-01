@@ -4,6 +4,8 @@
  * pastes it and gets a reply code back, and the host pastes that.
  *   Same network: nothing outside the local network is contacted.
  *   Internet:     a public STUN server is asked for each side's public address.
+ * The desktop app adds "Nearby": no codes, the app finds games on the local
+ * network and relays the moves itself (wails-app/internal/nearby).
  * Moves travel over an encrypted data channel. Nothing a friend sends is ever
  * put into the page as HTML, and every move is checked by the game's own rules.
  *
@@ -17,13 +19,17 @@
  *   turn:    () => whose turn it is, 0 (moves first) or 1
  *   resign:  (side) => end the game, `side` (0 or 1) having resigned
  *   refresh: () => redraw
+ *   busy:    optional, () => true while a move is still animating
+ *   after:   optional, what happens to the game if the connection is lost
+ *   anytime: optional, (move) => true for messages either player may send at any time
  * })
  */
 (function () {
   "use strict";
   var STUN = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
   var PREFIX = "RG1.", KEY = "random-games-invite";
-  var cfg = null, pc = null, chan = null, connected = false, hosting = false, mine = 0, lan = true, hostSide = 0, ui = {};
+  var cfg = null, pc = null, chan = null, connected = false, hosting = false, mine = 0, lan = true, hostSide = 0, inbox = [], pumping = false, ui = {};
+  var nearOK = false, near = false, nearRun = 0, nearState = null, nearSeen = "", sending = null;
 
   /* ---------- codes ----------
    * The connection details include network addresses. Codes are compressed and
@@ -94,7 +100,7 @@
       panel(false); badge(); cfg.refresh();
     };
     c.onclose = function () { if (c === chan && connected) lost("Your friend left."); };
-    c.onmessage = function (e) { if (c === chan) receive(e.data); };
+    c.onmessage = function (e) { if (c === chan) { inbox.push(e.data); pump(); } };
   }
   async function host() {
     var peer = newPeer(); hosting = true;
@@ -122,24 +128,125 @@
   }
   function close() {
     var c = chan, p = pc;
-    chan = null; pc = null; connected = false;
+    chan = null; pc = null; connected = false; inbox = [];
+    stopNearby();
     if (c) c.close();
     if (p) p.close();
   }
+  /* ---------- nearby (desktop app) ----------
+   * The app does the networking; this polls it for what has happened. */
+  function app() { return window.RGHost.call.apply(null, arguments); }
+  function nickname(value) {
+    try {
+      if (value !== undefined) localStorage.setItem("rg_nick", value);
+      return localStorage.getItem("rg_nick") || "";
+    } catch (e) { return value || ""; }
+  }
+  function stopNearby() {
+    if (!nearState) return;
+    nearRun++; nearState = null; nearSeen = "";
+    app("NearbyStop").catch(function () {});
+  }
+  // method is NearbyHost or NearbyBrowse
+  function startNearby(method, isHost) {
+    close();
+    hosting = isHost; sending = Promise.resolve();
+    var args = isHost ? [method, cfg.game, nickname()] : [method, cfg.game];
+    app.apply(null, args).then(function () {
+      nearState = { status: isHost ? "hosting" : "browsing", games: [] }; nearSeen = "";
+      draw("home");
+      pollNearby(++nearRun);
+    }, function (e) { say(e.message); });
+  }
+  function pollNearby(run) {
+    if (run !== nearRun) return;
+    app("NearbyPoll").then(function (st) {
+      if (run !== nearRun) return;
+      heard(st);
+      setTimeout(function () { pollNearby(run); }, 250);
+    }, function () { setTimeout(function () { pollNearby(run); }, 1000); });
+  }
+  function heard(st) {
+    nearState = st;
+    if (st.status === "closed" || st.status === "idle") {
+      var why = st.error || "The connection ended.";
+      if (connected) return lost(why);
+      stopNearby(); panel(true); say(why);
+      return;
+    }
+    if (st.status === "connected" && !connected) {
+      // from here on this stands in for the WebRTC data channel
+      chan = { readyState: "open", close: function () {}, send: function (text) {
+        sending = sending.then(function () { return app("NearbySend", text); }).catch(function () {});
+      } };
+      connected = true;
+      if (hosting) { mine = hostSide; newGame(); }
+      panel(false); badge(); cfg.refresh();
+    }
+    (st.messages || []).forEach(function (m) { inbox.push(m); });
+    pump();
+    if (connected) return;
+    // redraw only when something changed, so buttons don't move under the pointer
+    var seen = st.status + st.code + JSON.stringify(st.games);
+    if (seen === nearSeen) return;
+    nearSeen = seen;
+    if (st.status === "asking") panel(true); else draw("home");
+  }
+  function drawNearby(add) {
+    var st = nearState;
+    var cancel = function (label) { return el("button", { textContent: label || "Cancel", onclick: function () { close(); draw("home"); } }); };
+    if (!st) {
+      var name = el("input", { type: "text", maxLength: 20, value: nickname(), placeholder: "Your name", oninput: function () { nickname(name.value); } });
+      var swap = el("input", { type: "checkbox", checked: hostSide === 1, onchange: function () { hostSide = swap.checked ? 1 : 0; } });
+      add(el("p", {}, [el("small", { textContent: "No codes needed. People with this app on your network can see your name while you host, and you approve anyone who asks to join." })]),
+        el("p", {}, [el("label", {}, ["Your name ", name])]),
+        el("p", {}, [el("label", {}, [swap, " If I host, my friend moves first"])]),
+        el("p", {}, [el("button", { className: "go", textContent: "Host a game", onclick: function () { startNearby("NearbyHost", true); } }),
+          el("button", { textContent: "Find games", onclick: function () { startNearby("NearbyBrowse", false); } })]));
+    } else if (st.status === "hosting") {
+      add(el("p", { textContent: "Waiting for someone to join. Your friend opens this game, picks Online, then Find games." }), cancel());
+    } else if (st.status === "asking") {
+      add(el("p", { textContent: st.peer + " wants to join." }),
+        el("p", { textContent: "Their screen should show the number " + st.code + ". Decline if it doesn't." }),
+        el("button", { className: "go", textContent: "Let them in", onclick: function () { app("NearbyAnswer", true).catch(function () {}); } }),
+        el("button", { textContent: "Decline", onclick: function () { app("NearbyAnswer", false).catch(function () {}); } }));
+    } else if (st.status === "browsing") {
+      add(el("p", { textContent: st.games.length ? "Games nearby:" : "Looking for games… your friend needs to be hosting this same game." }));
+      st.games.forEach(function (g) {
+        add(el("p", {}, [el("button", { className: "go", textContent: "Join " + g.name, onclick: function () {
+          app("NearbyJoin", g.id, nickname()).catch(function (e) { say(e.message); });
+        } })]));
+      });
+      add(cancel("Back"));
+    } else if (st.status === "joining") {
+      add(el("p", { textContent: "Waiting for " + st.peer + " to let you in." }),
+        el("p", { textContent: st.code ? "Your number is " + st.code + ". The host should see the same one." : "Connecting…" }), cancel());
+    }
+  }
+
   function lost(why) {
     close(); badge(); cfg.refresh();
-    panel(true); say(why + " The board is still here as a two-player game.");
+    panel(true); say(why + " " + (cfg.after || "The board is still here as a two-player game."));
   }
 
   /* ---------- messages ---------- */
   function send(msg) { if (connected && chan && chan.readyState === "open") chan.send(JSON.stringify(msg)); }
+  // one at a time and in order, once the game has finished showing the last move
+  function pump() {
+    if (pumping) return;
+    if (!connected || !inbox.length) return;
+    if (cfg.busy && cfg.busy()) { pumping = true; setTimeout(function () { pumping = false; pump(); }, 80); return; }
+    receive(inbox.shift());
+    pump();
+  }
   function receive(text) {
     var m;
     try { if (String(text).length > 2000) throw 0; m = JSON.parse(text); } catch (e) { return lost("Received something unreadable."); }
     if (!m || typeof m !== "object") return;
     if (m.t === "new" && !hosting) { mine = m.side === 0 ? 1 : 0; cfg.start(m.options || {}); badge(); cfg.refresh(); }
     else if (m.t === "move") {
-      if (m.ply !== cfg.ply() || cfg.turn() === mine || !cfg.move(m.move)) lost("The two boards stopped matching.");
+      var ok = cfg.anytime && cfg.anytime(m.move) ? cfg.move(m.move) : m.ply === cfg.ply() && cfg.turn() !== mine && cfg.move(m.move);
+      if (!ok) lost("The two boards stopped matching.");
     } else if (m.t === "resign") cfg.resign(mine ? 0 : 1);
   }
   function newGame() {
@@ -152,7 +259,7 @@
   var CSS = ".rgo-back{position:fixed;inset:0;z-index:10020;background:rgba(5,8,20,.72);display:none;align-items:center;justify-content:center;padding:14px}" +
     ".rgo-back.on{display:flex}.rgo{width:min(460px,100%);max-height:92vh;overflow:auto;background:#141a2e;color:#eef1fb;border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:18px;font:14px/1.45 system-ui,sans-serif;text-align:left}" +
     ".rgo h2{margin:0 0 6px;font-size:19px}.rgo p{margin:8px 0}.rgo small{color:#aab3cf}.rgo button{font:600 13px system-ui,sans-serif;padding:8px 12px;margin:4px 6px 4px 0;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:#222b48;color:inherit;cursor:pointer}" +
-    ".rgo button.on,.rgo button.go{background:#3b63d8;border-color:#7f9cf5}.rgo textarea{box-sizing:border-box;width:100%;height:78px;margin:6px 0;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:#0d1222;color:inherit;padding:8px;font:12px ui-monospace,monospace;word-break:break-all}" +
+    ".rgo button.on,.rgo button.go{background:#3b63d8;border-color:#7f9cf5}.rgo input[type=text]{border-radius:8px;border:1px solid rgba(255,255,255,.22);background:#0d1222;color:inherit;padding:6px 8px;font:13px system-ui,sans-serif}.rgo textarea{box-sizing:border-box;width:100%;height:78px;margin:6px 0;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:#0d1222;color:inherit;padding:8px;font:12px ui-monospace,monospace;word-break:break-all}" +
     ".rgo .warn{border-left:3px solid #ffd36a;padding-left:9px;color:#ffe6ad}.rgo .msg{min-height:1.4em;color:#ffd36a;font-weight:600}" +
     ".rgo-badge{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:10010;display:none;gap:10px;align-items:center;white-space:nowrap;background:#141a2e;color:#eef1fb;border:1px solid #5eead4;border-radius:999px;padding:6px 8px 6px 14px;font:600 13px system-ui,sans-serif}" +
     ".rgo-badge.on{display:flex}.rgo-badge button{font:600 12px system-ui,sans-serif;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:#222b48;color:inherit;padding:4px 10px;cursor:pointer}";
@@ -180,15 +287,20 @@
   function draw(step, code) {
     var body = ui.body; body.textContent = ""; say("");
     var add = function () { for (var i = 0; i < arguments.length; i++) body.appendChild(arguments[i]); };
-    if (!window.RTCPeerConnection || !window.CompressionStream)
+    var rtc = !!(window.RTCPeerConnection && window.CompressionStream);
+    if (!rtc && !nearOK)
       return add(el("p", { textContent: "This browser can't make a direct connection. Try a current version of Chrome, Edge, Firefox or Safari." }));
     if (connected)
       return add(el("p", { textContent: "You're connected. You play " + cfg.sides[mine] + "." }),
         el("p", {}, [hosting ? el("button", { className: "go", textContent: "New game", onclick: function () { newGame(); panel(false); } }) : el("small", { textContent: "Your friend, as host, starts new games." })]),
         el("button", { textContent: "Disconnect", onclick: function () { close(); badge(); cfg.refresh(); draw("home"); } }));
     if (step === "home") {
-      var pick = function (value, label) { return el("button", { className: lan === value ? "on" : "", textContent: label, onclick: function () { lan = value; draw("home"); } }); };
-      add(el("p", {}, [pick(true, "Same network (home, school)"), pick(false, "Internet")]),
+      var tab = function (on, label, choose) { return el("button", { className: on ? "on" : "", textContent: label, onclick: function () { stopNearby(); choose(); draw("home"); } }); };
+      var pick = function (value, label) { return tab(!near && lan === value, label, function () { near = false; lan = value; }); };
+      var tabs = rtc ? [pick(true, "Same network (home, school)"), pick(false, "Internet")] : [];
+      if (nearOK) tabs.unshift(tab(near, "Nearby (no codes)", function () { near = true; }));
+      if (near) { add(el("p", {}, tabs)); return drawNearby(add); }
+      add(el("p", {}, tabs),
         el("p", {}, [el("small", { textContent: lan ? "Nothing leaves your network. Some school networks stop devices from reaching each other." : "A public STUN server (Google or Cloudflare) is told your IP address so the two of you can find each other." })]),
         el("p", { className: "warn", textContent: "Only swap codes with people you know. A code lets the other person find your IP address if they know how." }),
         el("p", {}, [el("button", { className: "go", textContent: "Host a game", onclick: function () { draw("host"); } }),
@@ -231,14 +343,19 @@
     ui.label = el("span");
     ui.badge = el("div", { className: "rgo-badge" }, [ui.label, el("button", { textContent: "Menu", onclick: function () { panel(true); } })]);
     document.body.appendChild(ui.back); document.body.appendChild(ui.badge);
-    var bar = document.querySelector(".topbar .grp") || document.querySelector(".topbar");
+    var bar = document.querySelector("[data-online-slot]") || document.querySelector(".topbar .grp") || document.querySelector(".topbar");
     var open = el("button", { type: "button", textContent: "🌐 Online", onclick: function () { panel(true); } });
     open.id = "rgOnlineBtn";
+    if (bar) open.className = bar.getAttribute("data-online-slot") || "";
     if (bar) bar.appendChild(open);
   }
 
   window.RGOnline = {
-    init: function (c) { cfg = c; build(); },
+    init: function (c) {
+      cfg = c; build();
+      // scores.js (loaded by now) knows whether we're inside the desktop app
+      if (window.RGHost) window.RGHost.available().then(function (ok) { nearOK = near = ok; });
+    },
     active: function () { return connected; },
     side: function () { return mine; },                      // 0 moves first
     waiting: function (turn) { return connected && turn !== mine; },

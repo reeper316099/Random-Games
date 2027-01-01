@@ -166,6 +166,7 @@
   </div>
 </div>
 
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -313,10 +314,13 @@
 
   // ---------- game state ----------
   let board, ids, turn, view = null, sel = null, chain = null, busy = false, over = false;
-  let hist = [], lastMove = [], quiet = 0, myMoves = 0, hintSq = [], gameId = 0, nextId = 1;
+  let hist = [], lastMove = [], quiet = 0, myMoves = 0, hintSq = [], gameId = 0, nextId = 1, plies = 0;
+  const NET = window.RGOnline;
+  const onlineTurn = () => (turn === RED) === (settings.first === "red") ? 0 : 1;
+  const onlineColor = () => (NET.side() === 0) === (settings.first === "red") ? RED : BLACK;
   const human = () => settings.color === "red" ? RED : BLACK;
   const isAI = side => settings.mode === "ai" && side !== human();
-  const flipped = () => settings.mode === "ai" && settings.color === "black";
+  const flipped = () => NET && NET.active() ? onlineColor() === BLACK : settings.mode === "ai" && settings.color === "black";
   const name = side => side === RED ? "Red" : "Black";
 
   function newGame(){
@@ -325,7 +329,7 @@
     for(let i=0;i<64;i++) if(board[i]) ids[i] = nextId++;
     turn = settings.first === "red" ? RED : BLACK;
     view = null; sel = null; chain = null; busy = false; over = false;
-    hist = []; lastMove = []; quiet = 0; myMoves = 0; hintSq = [];
+    hist = []; lastMove = []; quiet = 0; myMoves = 0; hintSq = []; plies = 0;
     $("banner").classList.remove("show"); $("pieces").innerHTML = ""; pcEls.clear();
     render(); announceTurn();
     if(isAI(turn)) aiTurn();
@@ -345,7 +349,7 @@
   const pcEls = new Map();
   function render(){
     const b = view ? view.b : board, pid = view ? view.ids : ids, fl = flipped();
-    const moves = (!over && !busy && !isAI(turn)) ? (chain ? chain.moves : legalMoves(board, turn, settings.forced)) : [];
+    const moves = (!over && !busy && !isAI(turn) && !(NET && NET.waiting(onlineTurn()))) ? (chain ? chain.moves : legalMoves(board, turn, settings.forced)) : [];
     const movable = new Set(chain ? [] : moves.map(m => m.path[0]));
     const mustJump = moves.length && moves[0].caps.length > 0 && settings.forced;
     const dests = new Set();
@@ -432,7 +436,7 @@
     quiet = (m.caps.length || Math.abs(mover) === 1) ? 0 : quiet + 1;
     if(!isAI(turn)) myMoves++;
     if(crowned) FX.sound("king");
-    turn = -turn; busy = false;
+    turn = -turn; busy = false; plies++;
     render();
     checkEnd() || (announceTurn(), isAI(turn) && aiTurn());
   }
@@ -478,7 +482,7 @@
     }, FX.reducedMotion ? 60 : 380);
   }
   function onSquare(i){
-    if(busy || over || isAI(turn) || !Number.isInteger(i)) return;
+    if(busy || over || isAI(turn) || !Number.isInteger(i) || (NET && NET.waiting(onlineTurn()))) return;
     hintSq = [];
     const moves = chain ? chain.moves : legalMoves(board, turn, settings.forced);
     const step = chain ? chain.step : 1;
@@ -487,7 +491,7 @@
       if(cands.length){
         if(!chain) snapshot();
         const done = cands.find(m => m.path.length === step + 1);
-        if(done){ playMove(done, step); return; }
+        if(done){ if(NET) NET.sent(done.path, plies); playMove(done, step); return; }
         // part-way through a multi-jump: show this hop and wait for the next square
         if(!view) view = { b:board.slice(), ids:ids.slice(), moving:ids[sel] };
         hop(view, cands[0], step); FX.sound("capture");
@@ -504,6 +508,7 @@
     render();
   }
   function undo(){
+    if(NET && NET.blocked()) return;
     if(busy || over || !hist.length) return;
     if(chain){ hist.pop(); chain = null; view = null; sel = null; announceTurn(); render(); return; }
     let h = null;
@@ -514,6 +519,7 @@
     render(); announceTurn();
   }
   function hint(){
+    if(NET && NET.blocked()) return;
     if(busy || over || isAI(turn) || chain) return;
     const m = chooseMove(board, turn, { depth:6, ms:500, forced:settings.forced, wobble:0 });
     if(!m) return;
@@ -551,17 +557,32 @@
   const inProgress = () => !over && hist.length > 0;
   $("setMode").addEventListener("change", syncForm);
   $("applySettings").addEventListener("click", async () => {
+    if(NET && NET.blocked()) return;
     if(inProgress() && !(await confirmBox("Apply settings and start a new game? The current game will be lost."))) return;
     settings = sanitize({ mode:$("setMode").value, level:$("setLevel").value, color:$("setColor").value, first:$("setFirst").value, forced:$("setForced").value, show:$("setShow").value });
     save("checkers_settings", settings); fillForm(); newGame();
   });
   $("clearCache").addEventListener("click", async () => {
+    if(NET && NET.blocked()) return;
     if(!(await confirmBox("Clear saved Checkers settings and results and restore defaults? This starts a new game."))) return;
     try{ localStorage.removeItem("checkers_settings"); localStorage.removeItem("checkers_stats"); }catch(e){}
     settings = { ...DEFAULTS }; stats = { easy:{ w:0, l:0, d:0 }, medium:{ w:0, l:0, d:0 }, hard:{ w:0, l:0, d:0 } }; fillForm(); newGame();
   });
-  $("newBtn").addEventListener("click", async () => { if(!inProgress() || await confirmBox("Abandon this game and start a new one?")) newGame(); });
-  $("bannerNew").addEventListener("click", newGame);
+  $("newBtn").addEventListener("click", async () => { if(NET && NET.restart()) return; if(!inProgress() || await confirmBox("Abandon this game and start a new one?")) newGame(); });
+  $("bannerNew").addEventListener("click", () => { if(!(NET && NET.restart())) newGame(); });
+  if(NET) NET.init({
+    game:"checkers", sides:["first", "second"],
+    options:() => ({ first:settings.first, forced:settings.forced }),
+    start:o => { settings = sanitize({ ...settings, mode:"two", first:o.first, forced:o.forced ? "on" : "off" }); fillForm(); newGame(); },
+    move:path => {
+      if(over || !Array.isArray(path)) return false;
+      const m = legalMoves(board, turn, settings.forced).find(x => x.path.join() === path.join());
+      if(!m) return false;
+      snapshot(); playMove(m); return true;
+    },
+    ply:() => plies, turn:onlineTurn, busy:() => busy,
+    resign:() => {}, refresh:() => render()
+  });
   $("undoBtn").addEventListener("click", undo);
   $("hintBtn").addEventListener("click", hint);
   document.addEventListener("keydown", e => {

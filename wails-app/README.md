@@ -2,6 +2,7 @@
 
 A [Wails](https://wails.io) (Go + native webview) wrapper around the games in this repo. It adds:
 
+- **Nearby play** — in the board games, 🌐 Online → *Nearby* finds a friend on the same network with no invite codes. The host approves each request and both screens show a matching number; nothing listens or announces until you choose to host or search (your system may ask to allow local network access or a firewall exception)
 - **High Scores tab** — a table for every game, saved to a file on your computer; click any score for its full details (bets and rolls, rule settings, engine strength …)
 - **Statistics** — a second view on the same tab: visits, time played, wins, losses and streaks per game
 - **Saved Go (SGF), Shogi and other games** — replayable move by move, like the chess saves (Reversi, Gomoku, Xiangqi, Crazyhouse, Backgammon, Draughts, Hex and Nine Men's Morris too)
@@ -29,7 +30,7 @@ cd wails-app
 ./sync-games.sh          # copy the games into frontend/dist/games (re-run after editing a game)
 wails dev                # live development window
 wails build              # release build -> build/bin/
-go test ./internal/...   # unit tests for the score and save stores
+go test ./internal/...   # unit tests for scores, saves and nearby play
 ```
 
 On Windows run `sync-games.sh` from Git Bash.

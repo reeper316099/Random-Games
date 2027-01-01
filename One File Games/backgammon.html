@@ -154,6 +154,7 @@
 <div class="overlay" id="setBox"><div class="box" role="dialog" aria-modal="true" aria-label="Settings"><h2>Settings</h2><div class="set">
   <label>Show legal destinations<input type="checkbox" id="legalChk" /></label><label>Show point numbers<input type="checkbox" id="numChk" /></label><label>Move the computer's checkers slowly<input type="checkbox" id="slowChk" /></label></div>
   <div class="grp"><button class="primary" id="setApply">Save</button><button id="setClose">Cancel</button></div></div></div>
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -375,6 +376,15 @@ function cubeWants(s, c, mode){    // c = player considering; mode "double" | "t
 let G = null, match = { len:1, score:[0, 0], games:0 }, busy = false, token = 0, replay = null, sel = -2, targets = [], hint = null, hintsUsed = 0, takebacks = 0, checkpoints = [], stepStack = [];
 const humanCol = () => prefs.mode === "cpu" ? Number(prefs.side) : -1;
 const roll1 = () => 1 + Math.floor(Math.random() * 6);
+const openingDice = () => { let a = roll1(), b = roll1(); while(a === b){ a = roll1(); b = roll1(); } return [a, b]; };
+// Online: whoever is acting rolls their own dice and sends them, with each step and cube decision.
+const NET = window.RGOnline;
+let plies = 0, wantNext = false;
+const online = () => !!(NET && NET.active());
+const viewCol = () => online() ? NET.side() : humanCol();
+const waitingOn = c => !!(NET && NET.waiting(c));
+const actor = () => G.phase === "cube" ? 1 - G.pending : G.turn;
+function share(c, ev){ if(online() && c === NET.side()) NET.sent(ev, plies); plies++; }
 const own = (c, q) => c === 0 ? q : 25 - q;
 const fmtPt = (c, q) => q === BAR ? "bar" : (q === 0 || q === 25) ? "off" : String(own(c, q));
 function moveText(c, m){ return fmtPt(c, m.from) + "/" + fmtPt(c, m.to) + (m.hit ? "*" : ""); }
@@ -382,16 +392,17 @@ function entryText(e){
   if(e.t === "roll") return `${LTR[e.c]} ${e.dice[0]}-${e.dice[1]}: ` + (e.moves.length ? e.moves.map(m => moveText(e.c, m)).join(" ") : "-");
   if(e.t === "dbl") return `${LTR[e.c]} double`; if(e.t === "take") return `${LTR[e.c]} take`; if(e.t === "drop") return `${LTR[e.c]} drop`; return `${LTR[e.c]} resigns`;
 }
-function newGame(){
-  const s = initState(); let a = roll1(), b = roll1(); while(a === b){ a = roll1(); b = roll1(); }
+function newGame(dice){
+  const s = initState(), [a, b] = dice || openingDice();
   const c = a > b ? 0 : 1;
   return { s, turn:c, dice:[a, b], rem:[a, b], cube:1, owner:-1, phase:"move", log:[{ t:"roll", c, dice:[a, b], moves:[], open:true }], over:false, result:"", winner:-1, pts:0, pending:null, resigned:-1 };
 }
 function snapOf(g){ return { s:clone(g.s), turn:g.turn, cube:g.cube, owner:g.owner }; }
-function startMatch(){ match = { len:Number(prefs.len), score:[0, 0], games:0 }; startGame(); }
-function startGame(){
+function startMatch(dice){ match = { len:Number(prefs.len), score:[0, 0], games:0 }; startGame(dice); }
+function startGame(dice){
+  plies = 0; KIT.box("cubeBox").close();
   token++; busy = false; replay = null; sel = -2; targets = []; hint = null; hintsUsed = 0; takebacks = 0; checkpoints = []; stepStack = [];
-  G = newGame(); G.snaps = [snapOf(G)]; $("over").classList.remove("show"); $("saveName").value = ""; match.games++; render(); beginRolledTurn(true);
+  G = newGame(dice); G.snaps = [snapOf(G)]; $("over").classList.remove("show"); $("saveName").value = ""; match.games++; render(); beginRolledTurn(true);
 }
 function beginRolledTurn(opening){      // the dice in G.dice are already rolled (opening roll)
   if(G.log[G.log.length - 1].t !== "roll") return; progress();
@@ -407,8 +418,9 @@ function startTurnPhase(){
       busy = false; doRoll(); }, 450);
   }
 }
-function doRoll(){
-  if(G.phase !== "roll" || replay) return; const c = G.turn, a = roll1(), b = roll1();
+function doRoll(dice){
+  if(G.phase !== "roll" || replay) return; const c = G.turn, [a, b] = dice || [roll1(), roll1()];
+  share(c, { k:"roll", d:[a, b] });
   G.dice = [a, b]; G.rem = a === b ? [a, a, a, a] : [a, b]; G.phase = "move"; G.log.push({ t:"roll", c, dice:[a, b], moves:[] }); FX.sound("click"); stepStack = []; progress();
 }
 function curEntry(){ return G.log[G.log.length - 1]; }
@@ -422,7 +434,7 @@ function progress(){        // after a roll or a step: end the turn, or let the 
     setTimeout(next, 450); }
 }
 function doStep(m, bot){
-  const c = G.turn; if(!bot) stepStack.push({ s:clone(G.s), rem:G.rem.slice() });
+  const c = G.turn; share(c, { k:"step", f:m.from, t:m.to, d:m.die }); if(!bot) stepStack.push({ s:clone(G.s), rem:G.rem.slice() });
   const hit = m.to >= 1 && m.to <= 24 && (c === 0 ? G.s.p[m.to] === -1 : G.s.p[m.to] === 1);
   G.s = applyStep(G.s, c, m); G.rem.splice(G.rem.indexOf(m.die), 1); curEntry().moves.push({ from:m.from, to:m.to, die:m.die, hit });
   sel = -2; targets = []; hint = null; FX.sound(hit ? "lose" : "click");
@@ -435,14 +447,15 @@ function endTurn(){
   G.turn = 1 - c; G.snaps[G.snaps.length - 1].turn = G.turn; startTurnPhase();
 }
 function offerDouble(c){
-  G.phase = "cube"; G.pending = c; G.log.push({ t:"dbl", c }); const o = 1 - c; render();
+  share(c, { k:"dbl" }); G.phase = "cube"; G.pending = c; G.log.push({ t:"dbl", c }); const o = 1 - c; render();
   if(isBot(o)){ const take = prefs.diff === "easy" ? Math.random() < 0.6 : cubeWants(G.s, o, "take"); setTimeout(() => answerDouble(take), 700); return; }
+  if(waitingOn(o)) return;   // their decision, on their screen
   $("cubeTitle").textContent = `${isBot(c) ? "Computer" : NAME[c]} doubles to ${G.cube * 2}`;
   $("cubeText").textContent = (isBot(c) ? "The computer" : NAME[c]) + ` offers the cube. Take it and play on for ${G.cube * 2} points (you then own the cube), or drop and lose ${G.cube} point${G.cube > 1 ? "s" : ""}.`;
   KIT.box("cubeBox").open();
 }
 function answerDouble(take){
-  KIT.box("cubeBox").close(); if(!G || G.pending === null || G.pending === undefined) return; const c = G.pending, o = 1 - c; G.log.push({ t:take ? "take" : "drop", c:o }); G.snaps.push(snapOf(G));
+  KIT.box("cubeBox").close(); if(!G || G.pending === null || G.pending === undefined) return; const c = G.pending, o = 1 - c; share(o, { k:take ? "take" : "drop" }); G.log.push({ t:take ? "take" : "drop", c:o }); G.snaps.push(snapOf(G));
   if(!take){ G.snaps[G.snaps.length - 1] = snapOf(G); finishGame(c, "drop"); return; }
   G.cube *= 2; G.owner = o; G.pending = null; G.snaps[G.snaps.length - 1] = snapOf(G); G.phase = "roll"; render();
   if(isBot(G.turn)) { busy = true; const tok = ++token; setTimeout(() => { if(tok !== token) return; busy = false; doRoll(); }, 400); }
@@ -455,18 +468,18 @@ function gameScore(c){        // multiplier if c wins by bearing off
 function finishGame(w, how){
   G.over = true; G.winner = w; G.phase = "over"; const mult = how ? 1 : gameScore(w); G.pts = G.cube * mult;
   G.mult = mult; G.how = how || (mult === 3 ? "backgammon" : mult === 2 ? "gammon" : "single"); match.score[w] += G.pts;
-  const human = humanCol(), youWon = human === w, matchOver = match.score[w] >= match.len;
+  const human = humanCol(), youWon = human === w, mineWon = !online() || NET.side() === w, matchOver = match.score[w] >= match.len;
   G.result = (how === "drop" ? `${NAME[1 - w]} dropped the double. ` : how === "resign" ? `${NAME[1 - w]} conceded. ` : "") + `${NAME[w]} wins ${G.pts} point${G.pts > 1 ? "s" : ""}` + (G.how === "gammon" ? " (gammon)" : G.how === "backgammon" ? " (backgammon!)" : "") + ".";
   if(human >= 0 && matchOver) window.RGStats && RGStats.result((match.score[human] >= match.len) ? "win" : "loss");
-  const draw = false; $("ot").textContent = human >= 0 ? (youWon ? "You win!" : "You lose") : NAME[w] + " wins"; $("os").innerHTML = G.result + `<br>Match score: White ${match.score[0]} – Black ${match.score[1]} (to ${match.len})` + (matchOver ? `<br><b>${human >= 0 ? (youWon ? "You win the match!" : "The computer wins the match.") : NAME[w] + " wins the match!"}</b>` : "");
+  const draw = false; $("ot").textContent = human >= 0 ? (youWon ? "You win!" : "You lose") : online() ? (mineWon ? "You win!" : "You lose") : NAME[w] + " wins"; $("os").innerHTML = G.result + `<br>Match score: White ${match.score[0]} – Black ${match.score[1]} (to ${match.len})` + (matchOver ? `<br><b>${human >= 0 ? (youWon ? "You win the match!" : "The computer wins the match.") : NAME[w] + " wins the match!"}</b>` : "");
   $("againBtn").textContent = matchOver ? "New match" : "Next game"; G.matchOver = matchOver; $("over").classList.add("show");
-  if(human < 0 || youWon) setTimeout(() => { FX.sound(G.pts > 1 || matchOver ? "bigwin" : "win"); FX.confetti({ count:matchOver ? 220 : 100 }); }, 150); else setTimeout(() => FX.sound("lose"), 150);
+  if((human < 0 && mineWon) || youWon) setTimeout(() => { FX.sound(G.pts > 1 || matchOver ? "bigwin" : "win"); FX.confetti({ count:matchOver ? 220 : 100 }); }, 150); else setTimeout(() => FX.sound("lose"), 150);
   if(youWon) rgReport("backgammon", LEVELS[prefs.diff], "Best game score", G.pts, { unit:"pts", better:"high", detail:`${G.how === "single" ? "won" : G.how} at cube ${G.cube}`,
     info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Game"], ["You played", NAME[human]], ["Result"], ["Win type", G.how], ["Cube", String(G.cube)], ["Points", String(G.pts)], ["Match", `${match.score[human]}–${match.score[1 - human]} to ${match.len}`], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
   render();
 }
 function hintNow(){
-  if(!isHumanNow()) return; hintsUsed++; const c = G.turn, plan = chooseBotPlay(G.s, c, G.rem.slice(), "hard");
+  if((NET && NET.blocked()) || !isHumanNow()) return; hintsUsed++; const c = G.turn, plan = chooseBotPlay(G.s, c, G.rem.slice(), "hard");
   if(!plan || !plan.moves.length) return; hint = plan.moves[0]; render(); explainHint(c, plan); KIT.status("Hint: " + plan.moves.map(m => moveText(c, m)).join("  ") + ` (starts with <b>${fmtPt(c, plan.moves[0].from)}/${fmtPt(c, plan.moves[0].to)}</b>)`);
 }
 function explainHint(c, plan){
@@ -485,10 +498,10 @@ function explainHint(c, plan){
   if(!parts.length) parts.push("moves your checkers forward while keeping the safest shape");
   RGHint.show("Play " + plan.moves.map(m => moveText(c, m)).join("  "), RGHint.sentence(parts) + (blots ? " " + blots + " checker" + (blots > 1 ? "s stay" : " stays") + " alone and can be hit." : ""));
 }
-const isHumanNow = () => G && !G.over && !busy && !replay && G.phase === "move" && !isBot(G.turn);
-async function concede(){ if(!G || G.over || replay) return; if(!(await KIT.confirmDlg("Concede this game? Your opponent scores the current stake."))) return; token++; busy = false; const c = prefs.mode === "cpu" ? humanCol() : G.turn; G.log.push({ t:"resign", c }); finishGame(1 - c, "resign"); }
+const isHumanNow = () => G && !G.over && !busy && !replay && G.phase === "move" && !isBot(G.turn) && !waitingOn(G.turn);
+async function concede(){ if(!G || G.over || replay) return; if(!(await KIT.confirmDlg("Concede this game? Your opponent scores the current stake."))) return; if(G.over) return; token++; busy = false; const c = online() ? NET.side() : prefs.mode === "cpu" ? humanCol() : G.turn; if(online()) NET.resigned(); KIT.box("cubeBox").close(); G.log.push({ t:"resign", c }); finishGame(1 - c, "resign"); }
 function undo(){
-  if(replay || !G || G.over || busy) return;
+  if((NET && NET.blocked()) || replay || !G || G.over || busy) return;
   if(G.phase === "move" && stepStack.length){ const st = stepStack.pop(); G.s = st.s; G.rem = st.rem; curEntry().moves.pop(); sel = -2; targets = []; hint = null; takebacks++; render(); return; }
   if(isBot(G.turn)) return;
   // whole-turn undo: back to the start of this human's previous turn
@@ -503,7 +516,7 @@ function restoreCp(cp){
 const W0 = 800, H0 = 520, PW = 50;
 const slotX = slot => 60 + slot * PW + (slot >= 6 ? 60 : 0);
 function ptCenter(p){ const top = p >= 13, slot = top ? p - 13 : 12 - p; return { cx:slotX(slot) + PW / 2, top }; }
-const flipped = () => humanCol() === 1;
+const flipped = () => viewCol() === 1;
 function drawDie(x, y, v, used){
   let h = `<g opacity="${used ? .3 : 1}"><rect x="${x - 22}" y="${y - 22}" width="44" height="44" rx="9" fill="#fff8e8" stroke="#6b5a3a" stroke-width="2"/>`;
   const pos = { 1:[[0, 0]], 2:[[-1, -1], [1, 1]], 3:[[-1, -1], [0, 0], [1, 1]], 4:[[-1, -1], [1, -1], [-1, 1], [1, 1]], 5:[[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6:[[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
@@ -515,7 +528,7 @@ function render(){
   let h = `<rect width="800" height="520" rx="12" fill="var(--frame)"/><rect x="60" y="14" width="300" height="492" fill="var(--felt)"/><rect x="420" y="14" width="300" height="492" fill="var(--felt)"/><rect x="360" y="0" width="60" height="520" fill="var(--frame)"/><rect x="728" y="14" width="64" height="492" rx="6" fill="rgba(0,0,0,.3)"/>`;
   const tri = (p, fill, extra) => { const { cx, top } = ptCenter(p), by = top ? 20 : 500, ay = top ? 220 : 300; const pts = [[cx - 25, by], [cx + 25, by], [cx, ay]].map(([x, y]) => mx(x) + "," + my(y)).join(" "); return `<polygon points="${pts}" fill="${fill}" ${extra || ""}/>`; };
   for(let p = 1; p <= 24; p++) h += tri(p, p % 2 ? "var(--tri1)" : "var(--tri2)");
-  if(prefs.nums){ h += `<g font-size="12" font-weight="700" fill="rgba(255,255,255,.65)" text-anchor="middle">`; for(let p = 1; p <= 24; p++){ const { cx, top } = ptCenter(p); const lab = fl ? 25 - p : p; h += `<text x="${mx(cx)}" y="${my(top ? 12 : 514)}" ${fl ? "" : ""}>${humanCol() === 1 ? 25 - p : p}</text>`; } h += `</g>`; }
+  if(prefs.nums){ h += `<g font-size="12" font-weight="700" fill="rgba(255,255,255,.65)" text-anchor="middle">`; for(let p = 1; p <= 24; p++){ const { cx, top } = ptCenter(p); const lab = fl ? 25 - p : p; h += `<text x="${mx(cx)}" y="${my(top ? 12 : 514)}" ${fl ? "" : ""}>${flipped() ? 25 - p : p}</text>`; } h += `</g>`; }
   const human = !replay && isHumanNow(), c = replay ? -1 : G.turn;
   if(human && sel !== -2 && prefs.legal) for(const q of targets){ if(q === 0 || q === 25) continue; h += tri(q, "rgba(80,220,120,.55)", `stroke="#3ddc84" stroke-width="3"`); }
   if(human && sel === BAR){ /* highlight bar */ }
@@ -544,12 +557,12 @@ function render(){
   svg.innerHTML = h; svg.classList.toggle("clickable", human);
   // strips
   const cpu = prefs.mode === "cpu" && !replay, hc = humanCol(), turn = replay ? -1 : G.turn;
-  const label = col => cpu ? (col === hc ? "You" : "Computer") : NAME[col];
+  const label = col => online() && !replay ? (col === NET.side() ? "You" : "Friend") : cpu ? (col === hc ? "You" : "Computer") : NAME[col];
   const strip = (col, id) => { const el = $(id); el.className = "strip" + (!replay && !G.over && turn === col ? " active" : "");
     el.innerHTML = `<span class="chip ${col === 0 ? "w" : "b"}"></span><span>${label(col)} <i>(${NAME[col]})</i></span><span class="grow"></span><span class="stat">Pips <b>${pips(s, col)}</b> · Off <b>${s.off[col]}</b> · Score <b>${replay ? "–" : match.score[col]}</b></span>`; };
   const bottomCol = fl ? 1 : 0; strip(1 - bottomCol, "topStrip"); strip(bottomCol, "botStrip");
   const logs = replay ? replay.log : G.log; KIT.renderHist(logs.map(entryText), replay ? replay.idx : null);
-  const myTurnRoll = !replay && G && !G.over && !busy && G.phase === "roll" && !isBot(G.turn);
+  const myTurnRoll = !replay && G && !G.over && !busy && G.phase === "roll" && !isBot(G.turn) && !waitingOn(G.turn);
   $("rollBtn").disabled = !myTurnRoll; $("rollBtn").classList.toggle("gold", myTurnRoll);
   $("dblBtn").style.display = Number(prefs.cube) ? "" : "none"; $("dblBtn").disabled = !(myTurnRoll && G.cube < 64 && (G.owner === -1 || G.owner === G.turn));
   $("hintBtn").disabled = !isHumanNow(); $("undoBtn").disabled = !!replay || !G || G.over || busy || (!stepStack.length && checkpoints.length < 2 && !(G.phase === "move" && checkpoints.length === 1 && !G.log[G.log.length - 1].open)) || (G.phase === "cube");
@@ -559,8 +572,8 @@ function render(){
   if(!replay && !busy && G) KIT.status(statusText());
 }
 function statusText(){
-  if(G.over) return G.result; const c = G.turn, who = prefs.mode === "cpu" ? (c === humanCol() ? "You" : "Computer") : NAME[c];
-  if(G.phase === "roll") return `${who} to roll.` + (G.owner === -1 ? "" : `  Cube: ${G.cube} (${NAME[G.owner]} owns it)`);
+  if(G.over) return G.result; const c = G.turn, who = online() ? (c === NET.side() ? "You" : "Your friend") : prefs.mode === "cpu" ? (c === humanCol() ? "You" : "Computer") : NAME[c];
+  if(G.phase === "roll") return (who === "Your friend" ? "Your friend is about to roll." : `${who} to roll.`) + (G.owner === -1 ? "" : `  Cube: ${G.cube} (${NAME[G.owner]} owns it)`);
   if(G.phase === "cube") return "Double offered…";
   const rem = G.rem.join(", "); return `${who} to move: ${rem || "—"} left.` + (G.s.bar[c] ? " Enter from the bar first!" : "");
 }
@@ -624,6 +637,7 @@ function buildGame(rec){
   return { log, snaps, state:g };
 }
 function startReplay(rec, name){
+  if(NET && NET.blocked()) return "Disconnect from the online game first.";
   const r = buildGame(rec); if(r.error) return r.error; token++; busy = false; hint = null; sel = -2; targets = []; $("over").classList.remove("show");
   replay = { log:r.log, snaps:r.snaps, idx:0, rec, dice:[] }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return "";
 }
@@ -645,23 +659,46 @@ KIT.saves({ id:"backgammon", localKey:"backgammon_saves", parse:parseText, repla
   isReplay:() => !!replay, hasMoves:() => G && G.log.length > 0 && (G.log.length > 1 || G.log[0].moves.length > 0), defaultName:() => `${KIT.dateStr()} · game ${match.games}`, liveText:name => toText(G, name) });
 
 // ---------- wiring ----------
-async function change(k, v){ if(prefs[k] === v) return; if(!replay && G && !G.over && G.log.length > 2 && !(await KIT.confirmDlg("Change this setting and start a new match?"))) return; prefs[k] = v; prefs.save(); startMatch(); }
+async function change(k, v){ if(prefs[k] === v || (NET && NET.blocked())) return; if(!replay && G && !G.over && G.log.length > 2 && !(await KIT.confirmDlg("Change this setting and start a new match?"))) return; prefs[k] = v; prefs.save(); startMatch(); }
 const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, v => change("side", Number(v))), KIT.seg("lenSeg", () => prefs.len, v => change("len", Number(v))), KIT.seg("cubeSeg", () => prefs.cube, v => change("cube", Number(v)))];
 $("board").addEventListener("pointerdown", e => { if(!replay) onBoard(e); });
-$("rollBtn").addEventListener("click", () => { if(!busy && G.phase === "roll" && !isBot(G.turn)) doRoll(); });
-$("dblBtn").addEventListener("click", () => { if(!busy && G.phase === "roll" && !isBot(G.turn)) offerDouble(G.turn); });
+$("rollBtn").addEventListener("click", () => { if(!busy && G.phase === "roll" && !isBot(G.turn) && !waitingOn(G.turn)) doRoll(); });
+$("dblBtn").addEventListener("click", () => { if(Number(prefs.cube) && !busy && G.phase === "roll" && !isBot(G.turn) && !waitingOn(G.turn)) offerDouble(G.turn); });
 $("takeBtn").addEventListener("click", () => answerDouble(true)); $("dropBtn").addEventListener("click", () => answerDouble(false));
 $("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", concede);
-$("newBtn").addEventListener("click", async () => { if(!replay && G && !G.over && G.log.length > 2 && !(await KIT.confirmDlg("Start a new match? The current game will be lost (save it first if you want to keep it)."))) return; startMatch(); });
-$("againBtn").addEventListener("click", () => { if(G.matchOver) startMatch(); else startGame(); });
+$("newBtn").addEventListener("click", async () => { if(NET && NET.restart()) return; if(!replay && G && !G.over && G.log.length > 2 && !(await KIT.confirmDlg("Start a new match? The current game will be lost (save it first if you want to keep it)."))) return; startMatch(); });
+$("againBtn").addEventListener("click", () => {
+  if(online()){ wantNext = !G.matchOver; NET.restart(); wantNext = false; return; }
+  if(G.matchOver) startMatch(); else startGame(); });
 $("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(G, null)), "This game"); if(err) KIT.status(err); });
 const rules = KIT.box("rulesBox"), set = KIT.box("setBox");
 $("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close);
 $("setBtn").addEventListener("click", () => { $("legalChk").checked = prefs.legal; $("numChk").checked = prefs.nums; $("slowChk").checked = prefs.slow; set.open(); }); $("setClose").addEventListener("click", set.close);
 $("setApply").addEventListener("click", () => { prefs.legal = $("legalChk").checked; prefs.nums = $("numChk").checked; prefs.slow = $("slowChk").checked; prefs.save(); set.close(); render(); });
 KIT.wireOverlays(["rulesBox", "setBox"]);
-document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } else if(e.key === " " && !replay && G && G.phase === "roll" && !isBot(G.turn) && !busy){ e.preventDefault(); doRoll(); } });
+document.addEventListener("keydown", e => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } else if(e.key === " " && !replay && G && G.phase === "roll" && !isBot(G.turn) && !busy && !waitingOn(G.turn)){ e.preventDefault(); doRoll(); } });
 startMatch();
+if(NET) NET.init({
+  game:"backgammon", sides:[NAME[0], NAME[1]],
+  options:() => ({ len:prefs.len, cube:prefs.cube, dice:openingDice(), next:wantNext }),
+  start:o => {
+    const die = n => Number.isInteger(n) && n >= 1 && n <= 6, dice = Array.isArray(o.dice) && o.dice.length === 2 && o.dice.every(die) && o.dice[0] !== o.dice[1] ? o.dice : null;
+    if(Number.isInteger(Number(o.len)) && o.len > 0 && o.len <= 99) prefs.len = Number(o.len);
+    prefs.cube = Number(o.cube) ? 1 : 0; prefs.mode = "two";
+    if(o.next && match && G && G.over) startGame(dice); else startMatch(dice);
+  },
+  move:ev => {
+    if(!ev || replay || G.over) return false;
+    if(ev.k === "roll"){ if(G.phase !== "roll" || !Array.isArray(ev.d) || ev.d.length !== 2 || !ev.d.every(n => Number.isInteger(n) && n >= 1 && n <= 6)) return false; doRoll(ev.d); return true; }
+    if(ev.k === "step"){ if(G.phase !== "move") return false; const m = legalSteps(G.s, G.turn, G.rem).find(x => x.from === ev.f && x.to === ev.t && x.die === ev.d); if(!m) return false; doStep(m); return true; }
+    if(ev.k === "dbl"){ if(G.phase !== "roll" || !Number(prefs.cube) || G.cube >= 64 || !(G.owner === -1 || G.owner === G.turn)) return false; offerDouble(G.turn); return true; }
+    if((ev.k === "take" || ev.k === "drop") && G.phase === "cube"){ answerDouble(ev.k === "take"); return true; }
+    return false;
+  },
+  ply:() => plies, turn:actor, busy:() => busy,
+  resign:side => { if(G.over) return; token++; busy = false; KIT.box("cubeBox").close(); G.log.push({ t:"resign", c:side }); finishGame(1 - side, "resign"); },
+  refresh:() => render()
+});
 window.__bg = { get G(){ return G; }, get match(){ return match; }, prefs, initState, stepsFor, applyStep, legalSteps, plays, evalFor, pips, chooseBotPlay, parseText, toText, buildGame, startReplay, doStep, doRoll, finishGame, clone, maxPlay, contact, get replay(){ return replay; }, get busy(){ return busy; }, set G(v){ G = v; }, render, cubeWants, startGame };
 })();
 </script>

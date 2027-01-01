@@ -188,6 +188,7 @@
   <div class="grp"><button class="primary" id="setApply">Save &amp; new game</button><button id="setClose">Cancel</button></div>
 </div></div>
 
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -409,7 +410,13 @@
     return { N, komi, handicap, hs, hist:[newState(N, hs)], moves:[], result:"*", reason:"", phase:"play", dead:new Set(), score:null, over:false, name:null };
   }
   const humanCol = () => prefs.mode === "cpu" ? Number(prefs.side) : 0;
-  const isHumanTurn = () => !game.over && game.phase === "play" && (prefs.mode === "two" || cur().turn === humanCol());
+  // Online: Black is the side that "moves first" (with a handicap White still places first).
+  const NET = window.RGOnline;
+  const online = () => !!(NET && NET.active()), myCol = () => NET.side() + 1;
+  const isHumanTurn = () => !game.over && game.phase === "play" && !(NET && NET.waiting(cur().turn - 1)) && (prefs.mode === "two" || cur().turn === humanCol());
+  const who = col => online() ? (col === myCol() ? "You" : "Friend") : null;
+  const deadList = () => [...game.dead].sort((a, b) => a - b);
+  function tell(ev){ if(online()) NET.sent(ev, game.moves.length); }
 
   // seen positions for superko
   function boardKey(b){ let s = ""; for(let i = 0; i < b.length; i++) s += b[i]; return s; }
@@ -544,7 +551,7 @@
   function setStrips(){
     const gm = replay ? replay.game : game, s = replay ? replay.states[replay.idx] : cur();
     const cpu = prefs.mode === "cpu" && !replay, hc = humanCol();
-    const label = col => col === 1 ? (cpu ? (hc === 1 ? "You" : "Computer") : "Black") : (cpu ? (hc === 2 ? "You" : "Computer") : "White");
+    const label = col => who(col) && !replay ? who(col) : col === 1 ? (cpu ? (hc === 1 ? "You" : "Computer") : "Black") : (cpu ? (hc === 2 ? "You" : "Computer") : "White");
     const strip = (col, id) => {
       const act = !replay && !gm.over && gm.phase === "play" && s.turn === col;
       const el = $(id); el.className = "strip" + (act ? " active" : "");
@@ -552,7 +559,7 @@
       el.innerHTML = `<span class="stone ${col === 1 ? "b" : "w"}"></span><span>${label(col)} <i>(${NAME[col]})</i></span><span class="grow"></span>${extra}<i>captured ${s.cap[col]}</i>`;
     };
     // the player at the bottom is the human (or Black in 2-player)
-    const bottomCol = cpu && hc === 2 ? 2 : 1;
+    const bottomCol = (cpu && hc === 2) || (online() && !replay && myCol() === 2) ? 2 : 1;
     strip(3 - bottomCol, "topStrip"); strip(bottomCol, "botStrip");
   }
   function moveLabel(m, N){ return (m.col === 1 ? "B " : "W ") + coordName(m.p, N); }
@@ -568,8 +575,8 @@
     if(replay) return "";
     if(game.over) return game.result === "*" ? "Game over." : resultText();
     if(game.phase === "scoring") return "Both players passed. Click groups to mark them dead or alive, then accept the score.";
-    const s = cur(), who = NAME[s.turn], you = prefs.mode === "cpu" ? (s.turn === humanCol() ? " (you)" : " (computer)") : "";
-    return `${who}${you} to move.` + (s.passes === 1 ? " The last move was a pass." : "") + (s.ko >= 0 ? " Ko: you can't retake yet." : "");
+    const s = cur(), name = NAME[s.turn], you = online() ? (s.turn === myCol() ? " (you)" : " (your friend)") : prefs.mode === "cpu" ? (s.turn === humanCol() ? " (you)" : " (computer)") : "";
+    return `${name}${you} to move.` + (s.passes === 1 ? " The last move was a pass." : "") + (s.ko >= 0 ? " Ko: you can't retake yet." : "");
   }
   function resultText(){
     const r = game.result; if(r === "*") return "";
@@ -595,9 +602,10 @@
     const sc = game.score; box.classList.add("on");
     box.innerHTML = `<b>Score (area scoring)</b><div>⚫ Black: <b>${sc.b}</b> (${sc.bStones} stones + ${sc.bTerr} territory)</div><div>⚪ White: <b>${sc.w}</b> (${sc.wStones} stones + ${sc.wTerr} territory) + <b>${game.komi}</b> komi = <b>${sc.wTotal}</b></div>` +
       `<div><b>${sc.diff > 0 ? "Black" : "White"} leads by ${Math.abs(sc.diff)}</b></div>` +
-      (game.over ? "" : `<div class="row2" style="margin-top:4px"><button class="gold" id="acceptBtn">✔ Accept score</button><button id="resumeBtn">Keep playing</button></div>`);
-    const a = $("acceptBtn"); if(a) a.onclick = acceptScore;
-    const r = $("resumeBtn"); if(r) r.onclick = resumePlay;
+      (game.over ? "" : `<div class="row2" style="margin-top:4px"><button class="gold" id="acceptBtn">✔ Accept score</button><button id="resumeBtn">Keep playing</button></div>`) +
+      (online() && !game.over ? `<div>${game.awaiting ? "Waiting for Black's guess at dead groups…" : game.myOk ? "Waiting for your friend to accept." : game.friendOk !== null ? "Your friend accepted this score." : "You both need to accept."}</div>` : "");
+    const a = $("acceptBtn"); if(a){ a.onclick = acceptScore; a.disabled = online() && (game.awaiting || game.myOk); }
+    const r = $("resumeBtn"); if(r){ r.onclick = resumePlay; r.disabled = online() && (game.awaiting || game.myOk); }
   }
   function refresh(){
     render(); setStrips(); renderHist(); updateButtons(); renderScoreBox();
@@ -629,8 +637,11 @@
   }
   function onBoardClick(p){
     if(replay) return;
-    if(game.phase === "scoring" && !game.over){ toggleDead(p); return; }
+    if(game.phase === "scoring" && !game.over){
+      if(online()){ if(game.awaiting || game.myOk || !cur().b[p]) return; tell({ k:"dead", p }); game.friendOk = null; }
+      toggleDead(p); return; }
     if(!isHumanTurn() || busy) return;
+    if(online() && tryPlay(p)) tell({ p });
     if(!doPlay(p)){ const s = cur(); setStatus(s.b[p] ? "That point is taken." : p === s.ko ? "Ko: you can't retake right away." : "That move isn't allowed (suicide or repeats an earlier position)."); FX.sound("lose"); }
   }
   // --- bot ---
@@ -719,6 +730,8 @@
   }
   function enterScoring(){
     game.phase = "scoring"; game.dead = new Set(); hintPt = null; estimate = null;
+    game.myOk = false; game.friendOk = null; game.awaiting = false;
+    if(online() && myCol() !== 1){ game.awaiting = true; computeScore(); refresh(); return; }   // wait for Black's guess
     const s = cur(), N = game.N; busy = true; const tok = ++aiToken; updateButtons(); setStatus("Working out which groups are dead…", true);
     runOwnership(s, N, s.turn, N === 9 ? 300 : N === 13 ? 180 : 100, tok, getTok, own => {
       if(tok !== aiToken) return; busy = false;
@@ -726,6 +739,7 @@
       for(let p = 0; p < s.b.length; p++){ if(!s.b[p] || seen.has(p)) continue; const grp = groupAt(s.b, g, p); grp.forEach(x => seen.add(x));
         let sum = 0; for(const x of grp) sum += own[x];
         const col = s.b[p]; if(col === 1 ? sum / grp.length < -0.4 : sum / grp.length > 0.4) grp.forEach(x => game.dead.add(x)); }
+      tell({ k:"guess", dead:deadList() });
       computeScore(); refresh();
     });
   }
@@ -735,16 +749,25 @@
     grp.forEach(x => isDead ? game.dead.delete(x) : game.dead.add(x));
     FX.sound("click"); computeScore(); refresh();
   }
-  function resumePlay(){ game.phase = "play"; game.dead = new Set(); game.score = null; const s = cur(); s.passes = 0; refresh(); maybeBot(); }
+  function resumePlay(){ if(online()){ if(game.awaiting || game.myOk) return; tell({ k:"resume" }); } resumeNow(); }
+  function resumeNow(){ game.phase = "play"; game.dead = new Set(); game.score = null; const s = cur(); s.passes = 0; refresh(); maybeBot(); }
   function acceptScore(){
     if(!game.score) return;
+    if(online()){
+      if(game.awaiting || game.myOk) return;
+      game.myOk = true; tell({ k:"accept", dead:deadList() });
+      if(game.friendOk !== deadList().join()){ refresh(); return; }
+    }
+    finalScore();
+  }
+  function finalScore(){
     const d = game.score.diff, ab = Math.abs(d);
     game.result = (d > 0 ? "B+" : "W+") + (Number.isInteger(ab) ? ab : ab.toFixed(1)); game.reason = "score"; endGame();
   }
   async function resign(){
     if(game.over || replay) return;
     if(!(await confirmDlg("Resign this game?"))) return;
-    stopAi(); const loser = prefs.mode === "cpu" ? humanCol() : cur().turn;
+    stopAi(); const loser = online() ? myCol() : prefs.mode === "cpu" ? humanCol() : cur().turn; if(online()) NET.resigned();
     game.result = (loser === 1 ? "W" : "B") + "+R"; game.reason = "resignation"; endGame();
   }
   function reportInfo(human){
@@ -774,7 +797,7 @@
   }
   // --- undo ---
   function undo(){
-    if(replay || game.hist.length < 2) return;
+    if((NET && NET.blocked()) || replay || game.hist.length < 2) return;
     stopAi(); takebacks++;
     const wasOver = game.over;
     const pop = () => { game.hist.pop(); game.moves.pop(); };
@@ -789,6 +812,7 @@
   let autoTimer = 0;
   function stopAuto(){ clearInterval(autoTimer); autoTimer = 0; $("rAuto").textContent = "▶ Play"; }
   function startReplay(rec, name){
+    if(NET && NET.blocked()) return "Disconnect from the online game first.";
     const built = buildStates(rec);
     if(built.error) return built.error;
     stopAi(); stopAuto();
@@ -896,17 +920,17 @@
     gh.setAttribute("cx", pad + c * CELL); gh.setAttribute("cy", pad + r * CELL);
   });
   $("board").addEventListener("pointerleave", () => { const gh = $("ghost"); if(gh) gh.setAttribute("cx", -50); });
-  $("passBtn").addEventListener("click", () => { if(isHumanTurn() && !busy) doPass(); });
-  $("hintBtn").addEventListener("click", hint);
+  $("passBtn").addEventListener("click", () => { if(isHumanTurn() && !busy){ tell({ p:-1 }); doPass(); } });
+  $("hintBtn").addEventListener("click", () => { if(!(NET && NET.blocked())) hint(); });
   $("undoBtn").addEventListener("click", undo);
-  $("estBtn").addEventListener("click", doEstimate);
+  $("estBtn").addEventListener("click", () => { if(!(NET && NET.blocked())) doEstimate(); });
   $("resignBtn").addEventListener("click", resign);
-  async function askNew(){ if(!replay && !game.over && game.moves.length > 1 && !(await confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; startNew(); }
+  async function askNew(){ if(NET && NET.restart()) return; if(!replay && !game.over && game.moves.length > 1 && !(await confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; startNew(); }
   $("newBtn").addEventListener("click", askNew);
-  $("againBtn").addEventListener("click", startNew);
+  $("againBtn").addEventListener("click", () => { if(!(NET && NET.restart())) startNew(); });
   $("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseSGF(liveText(null)), "This game"); saveMsg(err || "", !!err); });
   const bindSeg = (id, key, conv) => $(id).addEventListener("click", async e => {
-    const b = e.target.closest("button"); if(!b) return; const v = conv ? conv(b.dataset.v) : b.dataset.v; if(prefs[key] === v) return;
+    const b = e.target.closest("button"); if(!b) return; const v = conv ? conv(b.dataset.v) : b.dataset.v; if(prefs[key] === v || (NET && NET.blocked())) return;
     if(!replay && !game.over && game.moves.length > 1 && !(await confirmDlg("Change this setting and start a new game?"))) return;
     prefs[key] = v; savePrefs(); startNew();
   });
@@ -917,6 +941,7 @@
   $("setBtn").addEventListener("click", () => { fillHandicap(); $("komiSel").value = String(prefs.komi); $("coordChk").checked = prefs.coords; $("numChk").checked = prefs.numbers; $("ghostChk").checked = prefs.ghost; openBox("setBox"); });
   $("setClose").addEventListener("click", () => closeBox("setBox"));
   $("setApply").addEventListener("click", () => {
+    if(NET && NET.blocked()) return;
     prefs.handicap = Number($("hcSel").value); prefs.komi = $("komiSel").value; prefs.coords = $("coordChk").checked; prefs.numbers = $("numChk").checked; prefs.ghost = $("ghostChk").checked;
     savePrefs(); closeBox("setBox"); startNew();
   });
@@ -952,6 +977,35 @@
   });
   detectHost().then(refreshSaves);
   startNew();
+  if(NET) NET.init({
+    game:"go", sides:["Black", "White"],
+    options:() => ({ size:Number(prefs.size), handicap:prefs.handicap, komi:prefs.komi }),
+    start:o => {
+      if([9, 13, 19].includes(o.size)) prefs.size = o.size;
+      if(Number.isInteger(o.handicap) && o.handicap >= 0 && o.handicap <= 9) prefs.handicap = o.handicap;
+      if(["auto", "0.5", "5.5", "6.5", "7.5"].includes(String(o.komi))) prefs.komi = String(o.komi);
+      prefs.mode = "two"; startNew();
+    },
+    anytime:ev => !!ev && typeof ev.k === "string",
+    move:ev => {
+      if(!ev || replay) return false;
+      if(ev.k){   // scoring messages; ones that arrive after the phase has moved on are ignored
+        if(game.over || game.phase !== "scoring") return true;
+        const points = Array.isArray(ev.dead) && ev.dead.every(p => Number.isInteger(p) && p >= 0 && p < game.N * game.N);
+        if(ev.k === "guess" && game.awaiting && points){ game.dead = new Set(ev.dead.filter(p => cur().b[p])); game.awaiting = false; computeScore(); refresh(); }
+        else if(ev.k === "dead" && Number.isInteger(ev.p) && ev.p >= 0 && ev.p < game.N * game.N){ game.myOk = false; game.friendOk = null; toggleDead(ev.p); }
+        else if(ev.k === "accept" && points){ game.friendOk = ev.dead.join(); if(game.myOk && game.friendOk === deadList().join()) finalScore(); else refresh(); }
+        else if(ev.k === "resume") resumeNow();
+        return true;
+      }
+      if(game.over || game.phase !== "play") return false;
+      if(ev.p === -1){ doPass(); return true; }
+      return Number.isInteger(ev.p) && ev.p >= 0 && ev.p < game.N * game.N && doPlay(ev.p);
+    },
+    ply:() => game.moves.length, turn:() => cur().turn - 1,
+    resign:side => { if(game.over) return; stopAi(); game.result = (side === 0 ? "W" : "B") + "+R"; game.reason = "resignation"; endGame(); },
+    refresh:() => { if(!online() && game.phase === "scoring" && game.awaiting){ enterScoring(); return; } refresh(); }
+  });
   window.__go = { playout, setHeur(v){ heurP = v; }, get playMoves(){ return playMoves; }, get game(){ return game; }, prefs, cur, tryPlay, doPlay, doPass, playMove, geo, areaOwners, parseSGF, buildStates, toSGF, startReplay, startNew, easyMove, runMcts, flood, undo, enterScoring, acceptScore, computeScore, get replay(){ return replay; }, get busy(){ return busy; }, newGame, handicapPoints, isEye };
 })();
 </script>

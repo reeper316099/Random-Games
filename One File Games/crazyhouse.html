@@ -168,6 +168,7 @@
 <div class="overlay" id="setBox"><div class="box" role="dialog" aria-modal="true" aria-label="Settings"><h2>Settings</h2><div class="set">
   <label>Show legal moves<input type="checkbox" id="legalChk" /></label><label>Show coordinates<input type="checkbox" id="coordChk" /></label><label>Always promote to a queen<input type="checkbox" id="aqChk" /></label></div>
   <div class="grp"><button class="primary" id="setApply">Save</button><button id="setClose">Cancel</button></div></div></div>
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -451,8 +452,9 @@ let game, busy = false, aiToken = 0, hint = null, hintsUsed = 0, takebacks = 0, 
 function newGame(){ return { states:[startState()], mvs:[], sans:[], keys:[], over:false, result:"", winner:-1, resigned:-1 }; }
 const cur = () => game.states[game.states.length - 1];
 const humanCol = () => prefs.mode === "cpu" ? Number(prefs.side) : -1;
-const isHumanTurn = () => !game.over && !busy && !replay && (prefs.mode === "two" || cur().turn === humanCol());
-const flipped = () => (prefs.mode === "cpu" ? Number(prefs.side) === 1 : false) !== !!prefs.flip;
+const NET = window.RGOnline;
+const isHumanTurn = () => !game.over && !busy && !replay && !(NET && NET.waiting(cur().turn)) && (prefs.mode === "two" || cur().turn === humanCol());
+const flipped = () => (NET && NET.active() ? NET.side() === 1 : prefs.mode === "cpu" ? Number(prefs.side) === 1 : false) !== !!prefs.flip;
 const NAME = ["White", "Black"];
 const repCount = st => { const k = keyOf(st); return game.keys.filter(x => x === k).length; };
 function addMove(g, m){
@@ -495,6 +497,7 @@ function clearSel(){ sel = -1; pocketSel = 0; targets = []; }
 function start(){ aiToken++; busy = false; replay = null; hint = null; hintsUsed = 0; takebacks = 0; clearSel(); game = newGame(); game.keys.push(keyOf(game.states[0])); $("over").classList.remove("show"); $("saveName").value = ""; render(); maybeBot(); }
 function afterMove(){
   hint = null; clearSel(); if(game.over) finish(); else { render(); maybeBot(); } }
+function userMove(m){ if(!isHumanTurn() || !legal(cur()).includes(m)) return; const ply = game.mvs.length; doMove(m); if(NET) NET.sent(m, ply); }
 function doMove(m){
   const st = cur(), capt = !dropOf(m) && (st.b[toOf(m)] || ((st.b[fromOf(m)] & 7) === 1 && (fromOf(m) & 7) !== (toOf(m) & 7)));
   addMove(game, m); FX.sound(capt ? "click" : "click"); afterMove();
@@ -514,7 +517,7 @@ function finish(){
     info:[["Opponent"], ["Level", LEVELS[prefs.diff]], ["Game"], ["You played", NAME[human]], ["Result"], ["Won by", game.resigned >= 0 ? "resignation" : "checkmate"], ["Your moves", String(Math.ceil(game.mvs.length / 2))], ["Hints used", String(hintsUsed)], ["Takebacks used", String(takebacks)]] });
   render();
 }
-function hintNow(){ if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; clearSel(); render(); KIT.status("Looking for a good move…", true);
+function hintNow(){ if((NET && NET.blocked()) || !isHumanTurn()) return; busy = true; const tok = ++aiToken; hintsUsed++; clearSel(); render(); KIT.status("Looking for a good move…", true);
   setTimeout(() => { if(tok !== aiToken) return; const m = chooseMove(cur(), "hint"); busy = false; hint = { from:dropOf(m) ? -1 : fromOf(m), to:toOf(m), drop:dropOf(m) || 0 }; render(); const ls = legal(cur()); KIT.status(`Hint: try <b>${sanBase(cur(), m, ls)}</b>.`); explainHint(cur(), m, ls); }, 40); }
 function explainHint(st, m, ls){
   if(!window.RGHint) return;
@@ -530,8 +533,9 @@ function explainHint(st, m, ls){
     attacks:(s, i, by) => attacked(s.b, i, by), captured:ep ? { name:"pawn", value:100 } : null
   }));
 }
-async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; game.resigned = prefs.mode === "cpu" ? humanCol() : cur().turn; game.winner = 1 - game.resigned; finish(); }
+async function resign(){ if(game.over || replay) return; if(!(await KIT.confirmDlg("Resign this game?"))) return; aiToken++; busy = false; const online = NET && NET.active(); game.resigned = online ? NET.side() : prefs.mode === "cpu" ? humanCol() : cur().turn; if(online) NET.resigned(); game.winner = 1 - game.resigned; finish(); }
 function undo(){
+  if(NET && NET.blocked()) return;
   if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++;
   const pop = () => { game.states.pop(); game.mvs.pop(); game.sans.pop(); game.keys.pop(); };
   pop(); if(prefs.mode === "cpu"){ while(game.mvs.length && cur().turn !== humanCol()) pop(); }
@@ -540,15 +544,15 @@ function undo(){
 // input
 function onSquare(i){
   if(!isHumanTurn()) return; const st = cur(), p = st.b[i], ls = legal(st);
-  if(pocketSel){ const m = ls.find(x => dropOf(x) === pocketSel && toOf(x) === i); if(m !== undefined){ doMove(m); return; } if(p && (p >> 3) === st.turn){ pocketSel = 0; } else { pocketSel = 0; targets = []; render(); return; } }
+  if(pocketSel){ const m = ls.find(x => dropOf(x) === pocketSel && toOf(x) === i); if(m !== undefined){ userMove(m); return; } if(p && (p >> 3) === st.turn){ pocketSel = 0; } else { pocketSel = 0; targets = []; render(); return; } }
   if(sel >= 0 && targets.includes(i)){
     const ms = ls.filter(x => !dropOf(x) && fromOf(x) === sel && toOf(x) === i);
-    if(ms.length > 1){ if(prefs.autoq){ doMove(ms.find(x => promoOf(x) === 5)); return; } askPromo(ms); return; } if(ms.length){ doMove(ms[0]); return; } }
+    if(ms.length > 1){ if(prefs.autoq){ userMove(ms.find(x => promoOf(x) === 5)); return; } askPromo(ms); return; } if(ms.length){ userMove(ms[0]); return; } }
   if(p && (p >> 3) === st.turn && i !== sel){ sel = i; pocketSel = 0; targets = ls.filter(x => !dropOf(x) && fromOf(x) === i).map(toOf); render(); return; }
   clearSel(); render();
 }
 function askPromo(ms){ pendingPromo = ms; const row = $("promoRow"); row.innerHTML = ""; const col = cur().turn;
-  for(const pr of [5, 4, 3, 2]){ const b = document.createElement("button"); b.innerHTML = `<span class="pc ${col ? "b" : "w"}" style="position:static;font-size:44px">${GLY[pr]}</span>`; b.setAttribute("aria-label", LET[pr]); b.addEventListener("click", () => { box("promoBox").close(); const m = pendingPromo.find(x => promoOf(x) === pr); pendingPromo = null; doMove(m); }); row.appendChild(b); }
+  for(const pr of [5, 4, 3, 2]){ const b = document.createElement("button"); b.innerHTML = `<span class="pc ${col ? "b" : "w"}" style="position:static;font-size:44px">${GLY[pr]}</span>`; b.setAttribute("aria-label", LET[pr]); b.addEventListener("click", () => { box("promoBox").close(); const m = pendingPromo.find(x => promoOf(x) === pr); pendingPromo = null; userMove(m); }); row.appendChild(b); }
   KIT.box("promoBox").open(); }
 const box = id => KIT.box(id);
 function onPocket(t){ if(!isHumanTurn()) return; const st = cur(); if(!st.pk[st.turn][t]) return; if(pocketSel === t){ clearSel(); render(); return; } sel = -1; pocketSel = t; targets = legal(st).filter(x => dropOf(x) === t).map(toOf); render(); }
@@ -573,6 +577,7 @@ function buildGame(rec){
   return { game:g };
 }
 function startReplay(rec, name){
+  if(NET && NET.blocked()) return "Disconnect from the online game first.";
   const r = buildGame(rec); if(r.error) return r.error; aiToken++; busy = false; hint = null; clearSel(); $("over").classList.remove("show");
   replay = { game:r.game, idx:0, rec }; $("replayTitle").textContent = "Replaying: " + (name || "game") + (rec.result !== "*" ? " · " + rec.result : ""); showPly(0); return "";
 }
@@ -587,14 +592,23 @@ KIT.saves({ id:"crazyhouse", localKey:"crazyhouse_saves", parse:parseText, repla
   isReplay:() => !!replay, hasMoves:() => game.mvs.length > 0, defaultName:() => `${KIT.dateStr()} · ${Math.ceil(game.mvs.length / 2)} moves`, liveText:name => toText(game, name) });
 
 // ---------- wiring ----------
-async function change(k, v){ if(prefs[k] === v) return; if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = v; if(k === "side") prefs.flip = false; prefs.save(); start(); }
+async function change(k, v){ if(prefs[k] === v || (k !== "labels" && NET && NET.blocked())) return; if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Change this setting and start a new game?"))) return; prefs[k] = v; if(k === "side") prefs.flip = false; prefs.save(); start(); }
 const segs = [KIT.seg("modeSeg", () => prefs.mode, v => change("mode", v)), KIT.seg("diffSeg", () => prefs.diff, v => change("diff", v)), KIT.seg("sideSeg", () => prefs.side, v => change("side", Number(v)))];
 $("board").addEventListener("click", e => { const el = e.target.closest(".sq"); if(el) onSquare(Number(el.dataset.sq)); });
 for(const id of ["topStrip", "botStrip"]) $(id).addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if(b) onPocket(Number(b.dataset.t)); });
+if(NET) NET.init({
+  game:"crazyhouse", sides:[NAME[0], NAME[1]],
+  options:() => ({}),
+  start:() => { prefs.mode = "two"; prefs.flip = false; start(); },
+  move:m => { if(game.over || replay || !legal(cur()).includes(m)) return false; doMove(m); return true; },
+  ply:() => game.mvs.length, turn:() => cur().turn,
+  resign:side => { if(game.over) return; game.resigned = side; game.winner = 1 - side; finish(); },
+  refresh:() => render()
+});
 $("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
 $("flipBtn").addEventListener("click", () => { prefs.flip = !prefs.flip; prefs.save(); render(); });
-$("newBtn").addEventListener("click", async () => { if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; start(); });
-$("againBtn").addEventListener("click", start);
+$("newBtn").addEventListener("click", async () => { if(NET && NET.restart()) return; if(!replay && !game.over && game.mvs.length > 1 && !(await KIT.confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; start(); });
+$("againBtn").addEventListener("click", () => { if(!(NET && NET.restart())) start(); });
 $("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(toText(game, null)), "This game"); if(err) KIT.status(err); });
 const rules = KIT.box("rulesBox"), set = KIT.box("setBox");
 $("rulesBtn").addEventListener("click", rules.open); $("rulesOk").addEventListener("click", rules.close);

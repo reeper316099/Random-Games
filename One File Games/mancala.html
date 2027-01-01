@@ -130,6 +130,7 @@
 </div></div>
 
 <script src="../layout.js"></script>
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -214,6 +215,10 @@
   const stats = Object.assign({ wins:0, games:0 }, load("mancala_stats", {}));
   let board = newBoard(4), turn = YOU, over = false, busy = false, gen = 0, lastPit = -1;
   let g = null;   // per-game counters
+  const NET = window.RGOnline;
+  let plies = 0, friendGame = false;
+  const online = () => !!(NET && NET.active()), foe = () => online() ? "Friend" : "Bot";
+  const onlineTurn = () => turn === YOU ? NET.side() : 1 - NET.side();
   const wait = (ms, my) => new Promise((res, rej) => setTimeout(() => my !== gen ? rej("abort") : res(), FX.reducedMotion ? 0 : ms));
 
   const COLORS = ["#e94f64","#4fa6e9","#f0c040","#5fd08a","#b57bee","#f08a3c","#f4f4f4"];
@@ -241,19 +246,19 @@
   }
   function pitHtml(i, b, hint){
     const mine = i < 6, n = b[i];
-    return `<button class="pit${mine ? " mine" : ""}${i === lastPit ? " last" : ""}${hint === i ? " hint" : ""}" data-i="${i}" ${mine && turn === YOU && !over && !busy && n > 0 ? "" : "disabled"} aria-label="${mine ? "Your pit " + (i + 1) : "Bot pit"}: ${n} stones">${stonesHtml(n, i)}${mine ? `<span class="key">${i + 1}</span>` : ""}<span class="cnt">${n}</span></button>`;
+    return `<button class="pit${mine ? " mine" : ""}${i === lastPit ? " last" : ""}${hint === i ? " hint" : ""}" data-i="${i}" ${mine && turn === YOU && !over && !busy && n > 0 ? "" : "disabled"} aria-label="${mine ? "Your pit " + (i + 1) : foe() + " pit"}: ${n} stones">${stonesHtml(n, i)}${mine ? `<span class="key">${i + 1}</span>` : ""}<span class="cnt">${n}</span></button>`;
   }
   function render(b = board, flash){
-    const hint = settings.hint === "on" && turn === YOU && !over && !busy ? hintFor(b, settings.cap === "on") : -1;
+    const hint = settings.hint === "on" && !online() && turn === YOU && !over && !busy ? hintFor(b, settings.cap === "on") : -1;
     if(hint >= 0) explainHint(b, hint, settings.cap === "on"); else if(window.RGHint && !over) RGHint.hide();
     let top = "", bot = "";
     for(let i = 12; i >= 7; i--) top += pitHtml(i, b, hint);
     for(let i = 0; i <= 5; i++) bot += pitHtml(i, b, hint);
-    $("board").innerHTML = `<div class="store" id="sBot"><span class="tag">Bot</span><span class="n">${b[13]}</span></div><div class="pits">${top}${bot}</div><div class="store" id="sYou"><span class="tag">You</span><span class="n">${b[6]}</span></div>`;
+    $("board").innerHTML = `<div class="store" id="sBot"><span class="tag">${foe()}</span><span class="n">${b[13]}</span></div><div class="pits">${top}${bot}</div><div class="store" id="sYou"><span class="tag">You</span><span class="n">${b[6]}</span></div>`;
     $("board").querySelectorAll(".pit.mine").forEach(el => el.onclick = () => humanMove(+el.dataset.i));
     if(flash === YOU) $("sYou").classList.add("flash"); else if(flash === BOT) $("sBot").classList.add("flash");
     $("undoBtn").disabled = !past.length || over;
-    $("nmYou").className = !over && turn === YOU ? "act" : ""; $("nmBot").className = !over && turn === BOT ? "act" : "";
+    $("nmYou").className = !over && turn === YOU ? "act" : ""; $("nmBot").className = !over && turn === BOT ? "act" : ""; $("nmBot").textContent = foe();
     $("stWins").textContent = stats.wins; $("stGames").textContent = stats.games;
     for(const k of ["stones","diff","first","cap","hint"]) $("seg" + k[0].toUpperCase() + k.slice(1)).querySelectorAll("button").forEach(bt => bt.classList.toggle("on", bt.dataset.v === settings[k]));
   }
@@ -264,23 +269,24 @@
   // ===== GAME FLOW =====
   let past = [];   // positions before each of your moves
   function undo(){
-    if(!past.length) return;
+    if((NET && NET.blocked()) || !past.length) return;
     gen++; const sn = past.pop(); board = sn.board.slice(); g = Object.assign({}, sn.g); logLines.length = 0; logLines.push(...sn.log);
     if(over){ over = false; }
     g.takebacks = (g.takebacks || 0) + 1; turn = YOU; busy = false; lastPit = -1; $("log").innerHTML = logLines.map(l => `<div>${l}</div>`).join(""); nextTurn(gen);
   }
   async function newGame(){
-    past = []; gen++; const my = gen;
+    past = []; gen++; const my = gen; plies = 0; friendGame = online();
     board = newBoard(+settings.stones); over = false; busy = false; lastPit = -1; logLines.length = 0; $("log").innerHTML = "";
-    turn = settings.first === "you" ? YOU : settings.first === "bot" ? BOT : (Math.random() < .5 ? YOU : BOT);
+    turn = online() ? (NET.side() === 0 ? YOU : BOT) : settings.first === "you" ? YOU : settings.first === "bot" ? BOT : (Math.random() < .5 ? YOU : BOT);
     g = { moves:0, captures:0, capStones:0, bestCap:0, extras:0, botExtras:0, started:+settings.stones, firstMover: turn };
     $("info").textContent = ""; render();
-    addLog(turn === YOU ? "You move first." : "The bot moves first.");
+    addLog(turn === YOU ? "You move first." : online() ? "Your friend moves first." : "The bot moves first.");
     nextTurn(my);
   }
   async function nextTurn(my){
     if(over) return;
-    if(turn === YOU){ setMsg("Your move — pick a pit."); $("info").textContent = ""; render(); return; }
+    if(turn === YOU){ busy = false; setMsg("Your move — pick a pit."); $("info").textContent = ""; render(); return; }
+    if(online()){ setMsg("Waiting for your friend…"); busy = false; render(); return; }
     setMsg("Bot is thinking…"); busy = true; render();
     try{
       await wait(450, my);
@@ -291,11 +297,13 @@
   async function humanMove(i){
     if(over || busy || turn !== YOU || board[i] <= 0) return;
     const my = gen; past.push({ board:board.slice(), g:Object.assign({}, g), log:logLines.slice() }); busy = true; render();
+    if(NET) NET.sent(i, plies);
     try{ await playMove(i, YOU, my); }catch(e){ if(e !== "abort") throw e; }
   }
   async function playMove(pit, side, my){
     const r = applyMove(board, pit, side, settings.cap === "on");
-    const who = side === YOU ? "You" : "Bot";
+    const who = side === YOU ? "You" : foe();
+    plies++;
     const live = board.slice(); live[pit] = 0; lastPit = -1; busy = true; render(live);
     for(const idx of r.steps){
       await wait(side === YOU ? 170 : 200, my);
@@ -312,16 +320,17 @@
     if(r.ended && !r.captured) flash = -1;
     addLog(line); render(board, flash); busy = false;
     if(r.ended){ finish(my); return; }
-    turn = r.next; await wait(r.extraTurn ? 350 : 150, my); nextTurn(my);
+    turn = r.next; if(online()) busy = true; await wait(r.extraTurn ? 350 : 150, my); nextTurn(my);
   }
   function finish(my){
     over = true; busy = false;
     const you = board[6], bot = board[13], margin = you - bot, won = margin > 0;
-    stats.games++; if(won) stats.wins++; store("mancala_stats", stats); render();
-    setMsg(margin > 0 ? `🏆 You win ${you}–${bot}!` : margin < 0 ? `The bot wins ${bot}–${you}.` : `A draw, ${you}–${bot}.`);
+    if(!friendGame){ stats.games++; if(won) stats.wins++; store("mancala_stats", stats); } render();
+    setMsg(margin > 0 ? `🏆 You win ${you}–${bot}!` : margin < 0 ? `${friendGame && online() ? "Your friend" : "The bot"} wins ${bot}–${you}.` : `A draw, ${you}–${bot}.`);
     $("info").textContent = "Press New game to play again.";
-    window.RGStats && RGStats.result((won) ? "win" : "loss");
     if(won){ FX.sound("bigwin"); FX.confetti({ count:200 }); } else FX.sound("lose");
+    if(friendGame) return;
+    window.RGStats && RGStats.result((won) ? "win" : "loss");
     const lvl = settings.diff[0].toUpperCase() + settings.diff.slice(1);
     rgReport("mancala", `${settings.stones} stones · ${lvl}${settings.cap === "off" ? " · no captures" : ""}`, "Best margin", margin, { unit:"stones", better:"high",
       detail:`${margin > 0 ? "won" : margin < 0 ? "lost" : "drew"} ${you}–${bot}`, info:[
@@ -334,12 +343,13 @@
   for(const k of ["stones","diff","first","cap","hint"]){
     $("seg" + k[0].toUpperCase() + k.slice(1)).onclick = async e => {
       const v = e.target.dataset && e.target.dataset.v; if(!v || settings[k] === v) return;
+      if(k !== "hint" && NET && NET.blocked()) return;
       if(k === "hint"){ settings.hint = v; store("mancala_settings", settings); render(); return; }
       if(g && g.moves > 0 && !over && !(await confirmNew("Change this setting and start a new game?"))) return;
       settings[k] = v; store("mancala_settings", settings); newGame();
     };
   }
-  $("newBtn").onclick = async () => { if(g && g.moves > 0 && !over && !(await confirmNew("Abandon this game and start a new one?"))) return; newGame(); };
+  $("newBtn").onclick = async () => { if(NET && NET.restart()) return; if(g && g.moves > 0 && !over && !(await confirmNew("Abandon this game and start a new one?"))) return; newGame(); };
   $("undoBtn").onclick = undo;
   document.addEventListener("keydown", e => { if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); } });
   $("rulesBtn").onclick = () => $("rulesBox").classList.add("show");
@@ -349,7 +359,21 @@
     if(e.key >= "1" && e.key <= "6") humanMove(+e.key - 1);
     else if(e.key === "Escape") $("rulesBox").classList.remove("show");
   });
-  window.__mancala = { applyMove, legal, newBoard, botChoose, get board(){ return board; }, get g(){ return g; } };   // test hook
+  if(NET) NET.init({
+    game:"mancala", sides:["first", "second"],
+    options:() => ({ stones:settings.stones, cap:settings.cap }),
+    start:o => { if(["3", "4", "5", "6"].includes(String(o.stones))) settings.stones = String(o.stones); if(o.cap === "on" || o.cap === "off") settings.cap = o.cap; newGame(); },
+    move:i => {
+      if(over || turn !== BOT || !Number.isInteger(i) || i < 0 || i > 5 || !board[i + 7]) return false;
+      const my = gen; busy = true;
+      playMove(i + 7, BOT, my).catch(e => { if(e !== "abort") throw e; });
+      return true;
+    },
+    ply:() => plies, turn:onlineTurn, busy:() => busy,
+    resign:() => {}, after:"The bot takes over your friend's side.",
+    refresh:() => { render(); if(!online() && !over && !busy && turn === BOT) nextTurn(gen); }   // friend left on their turn
+  });
+  window.__mancala = { applyMove, legal, newBoard, botChoose, humanMove, get board(){ return board; }, get g(){ return g; } };   // test hook
   newGame();
 })();
 </script>

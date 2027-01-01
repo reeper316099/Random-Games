@@ -219,6 +219,7 @@
   <div class="grp"><button class="primary" id="setApply">Save &amp; new game</button><button id="setClose">Cancel</button></div>
 </div></div>
 
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -490,7 +491,9 @@
   let sel = -1, selHand = 0, legalCache = [], hint = null, busy = false, aiToken = 0, hintsUsed = 0, takebacks = 0, flipped = false, replay = null, pendingPromo = null;
   const cur = () => game.snaps[game.snaps.length - 1];
   const humanSide = () => prefs.mode === "cpu" ? Number(prefs.side) : -1;
-  const isHumanTurn = () => !game.over && !busy && !replay && (prefs.mode === "two" || cur().turn === humanSide());
+  const NET = window.RGOnline;
+  const isHumanTurn = () => !game.over && !busy && !replay && !(NET && NET.waiting(cur().turn)) && (prefs.mode === "two" || cur().turn === humanSide());
+  function userMove(m){ if(!isHumanTurn() || !legal(cur()).includes(m)) return; const ply = game.mvs.length; applyMove(m); if(NET) NET.sent(m, ply); }
 
   function sfenForHandicap(id){ return (HANDICAPS.find(h => h[0] === id) || HANDICAPS[0])[2]; }
   function newGame(sfen, mvs){
@@ -612,7 +615,7 @@
   function refresh(){ fitBoard(); render(); setStrips(); renderHist(); updateButtons(); if(!replay && !busy) setStatus(statusText()); }
 
   // ================= flow =================
-  function setOrientation(){ flipped = prefs.mode === "cpu" ? humanSide() === 1 : false; }
+  function setOrientation(){ flipped = NET && NET.active() ? NET.side() === 1 : prefs.mode === "cpu" ? humanSide() === 1 : false; }
   function startNew(){
     aiToken++; busy = false; replay = null; sel = -1; selHand = 0; legalCache = []; hint = null; hintsUsed = 0; takebacks = 0; pendingPromo = null; $("promo").classList.remove("show");
     game = newGame(sfenForHandicap(prefs.handicap)); game.handicap = prefs.handicap;
@@ -636,7 +639,7 @@
         if(cands.length === 2 && !mvDrop(cands[0])){            // promotion choice
           pendingPromo = cands; const t = Math.abs(pos.bd[mvFrom(cands[0])]); showPromo(t, pos.turn); return;
         }
-        applyMove(cands[0]); return;
+        userMove(cands[0]); return;
       }
     }
     if(v && (v > 0 ? 0 : 1) === pos.turn){ if(sel === i){ sel = -1; legalCache = []; } else selectSquare(i); }
@@ -646,7 +649,7 @@
   function showPromo(t, side){
     const card = $("promoCard"); card.innerHTML = "";
     const mk = (tt, label, idx) => { const b = document.createElement("button"); b.className = "pb"; b.appendChild(pieceEl(tt, side)); const s = document.createElement("span"); s.textContent = label; b.appendChild(s);
-      b.addEventListener("click", () => { $("promo").classList.remove("show"); const m = pendingPromo.find(x => mvPromo(x) === idx); pendingPromo = null; applyMove(m); }); return b; };
+      b.addEventListener("click", () => { $("promo").classList.remove("show"); const m = pendingPromo.find(x => mvPromo(x) === idx); pendingPromo = null; userMove(m); }); return b; };
     card.appendChild(mk(promoOf(t), "Promote", 1)); card.appendChild(mk(t, "Don't promote", 0));
     $("promo").classList.add("show");
   }
@@ -683,7 +686,7 @@
     }));
   }
   function hintNow(){
-    if(!isHumanTurn()) return; busy = true; const tok = ++aiToken; updateButtons(); setStatus("Looking for a good move…", true); hintsUsed++;
+    if((NET && NET.blocked()) || !isHumanTurn()) return; busy = true; const tok = ++aiToken; updateButtons(); setStatus("Looking for a good move…", true); hintsUsed++;
     setTimeout(() => {
       if(tok !== aiToken) return; const r = searchBest(cur(), 5, 1500, 0, 0); if(tok !== aiToken) return; busy = false;
       if(r.move < 0){ refresh(); return; }
@@ -695,7 +698,7 @@
   }
   async function resign(){
     if(game.over || replay) return; if(!(await confirmDlg("Resign this game?"))) return;
-    aiToken++; busy = false; const loser = prefs.mode === "cpu" ? humanSide() : cur().turn;
+    aiToken++; busy = false; const online = NET && NET.active(), loser = online ? NET.side() : prefs.mode === "cpu" ? humanSide() : cur().turn; if(online) NET.resigned();
     game.result = loser === 0 ? "0-1" : "1-0"; game.reason = "resignation"; endGame();
   }
   function reportInfo(human){
@@ -719,6 +722,7 @@
     refresh();
   }
   function undo(){
+    if(NET && NET.blocked()) return;
     if(replay || !game.mvs.length) return; aiToken++; busy = false; takebacks++; $("promo").classList.remove("show"); pendingPromo = null;
     const pop = () => { game.snaps.pop(); game.mvs.pop(); game.notes.pop(); game.checks.pop(); game.keys.pop(); };
     pop(); if(prefs.mode === "cpu"){ while(game.mvs.length && cur().turn !== humanSide()) pop(); }
@@ -730,6 +734,7 @@
   let autoTimer = 0;
   const stopAuto = () => { clearInterval(autoTimer); autoTimer = 0; $("rAuto").textContent = "▶ Play"; };
   function startReplay(rec, name){
+    if(NET && NET.blocked()) return "Disconnect from the online game first.";
     if(rec.error) return rec.error;
     const gm = newGame(rec.sfen); gm.handicap = rec.handicap || "none";
     for(let i = 0; i < rec.moves.length; i++){
@@ -834,15 +839,24 @@
   for(const id of ["topHand", "botHand"]) $(id).addEventListener("click", e => { const b = e.target.closest(".hp"); if(b) onHand(Number(b.dataset.hand), Number(b.dataset.side)); });
   $("hintBtn").addEventListener("click", hintNow); $("undoBtn").addEventListener("click", undo); $("resignBtn").addEventListener("click", resign);
   $("flipBtn").addEventListener("click", () => { flipped = !flipped; refresh(); });
-  async function askNew(){ if(!replay && !game.over && game.mvs.length > 1 && !(await confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; startNew(); }
-  $("newBtn").addEventListener("click", askNew); $("againBtn").addEventListener("click", startNew);
+  async function askNew(){ if(NET && NET.restart()) return; if(!replay && !game.over && game.mvs.length > 1 && !(await confirmDlg("Start a new game? The current one will be lost (save it first if you want to keep it)."))) return; startNew(); }
+  $("newBtn").addEventListener("click", askNew); $("againBtn").addEventListener("click", () => { if(!(NET && NET.restart())) startNew(); });
   $("overReplay").addEventListener("click", () => { $("over").classList.remove("show"); const err = startReplay(parseText(liveText(null)), "This game"); saveMsg(err || "", !!err); });
   const bindSeg = (id, key, conv) => $(id).addEventListener("click", async e => {
-    const b = e.target.closest("button"); if(!b) return; const v = conv ? conv(b.dataset.v) : b.dataset.v; if(prefs[key] === v) return;
+    const b = e.target.closest("button"); if(!b) return; const v = conv ? conv(b.dataset.v) : b.dataset.v; if(prefs[key] === v || (NET && NET.blocked())) return;
     if(!replay && !game.over && game.mvs.length > 1 && !(await confirmDlg("Change this setting and start a new game?"))) return;
     prefs[key] = v; savePrefs(); startNew(); });
   $("lblSeg").addEventListener("click", e => { const b = e.target.closest("button"); if(!b || prefs.labels === b.dataset.v) return; prefs.labels = b.dataset.v; savePrefs(); refresh(); });
   bindSeg("modeSeg", "mode"); bindSeg("diffSeg", "diff"); bindSeg("sideSeg", "side", Number);
+  if(NET) NET.init({
+    game:"shogi", sides:[SIDE[0], SIDE[1]],
+    options:() => ({ handicap:prefs.handicap }),
+    start:o => { if(HANDICAPS.some(h => h[0] === o.handicap)) prefs.handicap = o.handicap; prefs.mode = "two"; startNew(); },
+    move:m => { if(game.over || replay || !legal(cur()).includes(m)) return false; applyMove(m); return true; },
+    ply:() => game.mvs.length, turn:() => cur().turn,
+    resign:side => { if(game.over) return; game.result = side === 0 ? "0-1" : "1-0"; game.reason = "resignation"; endGame(); },
+    refresh:() => { setOrientation(); refresh(); }
+  });
   const openBox = id => $(id).classList.add("show"), closeBox = id => $(id).classList.remove("show");
   function fillPieceTable(){
     const box = $("ptable"); box.innerHTML = "";
@@ -854,7 +868,7 @@
   $("setBtn").addEventListener("click", () => { const sel2 = $("hcSel"); sel2.innerHTML = ""; HANDICAPS.forEach(h => { const o = document.createElement("option"); o.value = h[0]; o.textContent = h[1]; sel2.appendChild(o); });
     sel2.value = prefs.handicap; $("lblSel").value = prefs.labels; $("legalChk").checked = prefs.legal; $("coordChk").checked = prefs.coords; openBox("setBox"); });
   $("setClose").addEventListener("click", () => closeBox("setBox"));
-  $("setApply").addEventListener("click", () => { prefs.handicap = $("hcSel").value; prefs.labels = $("lblSel").value; prefs.legal = $("legalChk").checked; prefs.coords = $("coordChk").checked; savePrefs(); closeBox("setBox"); startNew(); });
+  $("setApply").addEventListener("click", () => { if(NET && NET.blocked()) return; prefs.handicap = $("hcSel").value; prefs.labels = $("lblSel").value; prefs.legal = $("legalChk").checked; prefs.coords = $("coordChk").checked; savePrefs(); closeBox("setBox"); startNew(); });
   for(const id of ["rulesBox", "setBox"]) $(id).addEventListener("click", e => { if(e.target === $(id)) closeBox(id); });
   $("saveBtn").addEventListener("click", saveCurrent);
   $("copyBtn").addEventListener("click", async () => { if(replay){ saveMsg("Exit the replay to copy the live game.", true); return; } if(!game.mvs.length){ saveMsg("Play at least one move first.", true); return; }

@@ -271,7 +271,10 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 4000);
   }
   // Methods a game is allowed to call on the Go backend (everything else is refused).
-  const ALLOWED = new Set(["SaveGame", "ListSaves", "DeleteSave"]);
+  const ALLOWED = new Set(["SaveGame", "ListSaves", "DeleteSave",
+    "NearbyHost", "NearbyBrowse", "NearbyJoin", "NearbyAnswer", "NearbySend", "NearbyPoll", "NearbyStop"]);
+  // leaving a game ends its nearby connection
+  $("gameFrame").addEventListener("load", () => { const a = api(); if (a && a.NearbyStop) a.NearbyStop(); });
   window.addEventListener("message", async ev => {
     const frame = $("gameFrame");
     if (!frame || ev.source !== frame.contentWindow) return;       // only trust our own game iframe

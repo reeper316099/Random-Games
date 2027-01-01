@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"randomgames/internal/nearby"
 	"randomgames/internal/saves"
 	"randomgames/internal/scores"
 )
@@ -13,9 +14,10 @@ import (
 // App is bound to the frontend: its exported methods are callable from JavaScript
 // as window.go.main.App.<Method>().
 type App struct {
-	ctx   context.Context
-	store *scores.Store
-	saves *saves.Store
+	ctx    context.Context
+	store  *scores.Store
+	saves  *saves.Store
+	nearby *nearby.Manager
 }
 
 // NewApp opens (or creates) the scores file in the user's config directory.
@@ -34,7 +36,7 @@ func NewApp() *App {
 	if err != nil {
 		log.Printf("could not read saves file %q: %v (continuing with no saved games)", savesPath, err)
 	}
-	return &App{store: store, saves: sv}
+	return &App{store: store, saves: sv, nearby: nearby.New()}
 }
 
 func (a *App) startup(ctx context.Context) { a.ctx = ctx }

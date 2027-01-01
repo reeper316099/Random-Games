@@ -161,13 +161,13 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <div class="card side">
     <div>
       <h3>Controls</h3>
-      <div class="btns" style="margin-top:8px">
+      <div class="btns" style="margin-top:8px" data-online-slot="alt">
         <button class="alt" onclick="hint()">💡 Hint</button>
         <button class="alt" onclick="undo()">↶ Undo</button>
         <button class="alt" onclick="flip()">⇅ Flip</button>
         <button class="alt" onclick="showRules()">📖 Rules</button>
         <span data-season-slot></span>
-        <button class="alt" onclick="showSetup()">⟳ New game</button>
+        <button class="alt" onclick="setupClick()">⟳ New game</button>
       </div>
     </div>
     <div id="peekWrap" style="display:none">
@@ -184,6 +184,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <div class="overlay" id="ov"><div class="ovcard" id="ovCard"></div></div>
 
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script>
 /* ============ Constants ============ */
@@ -203,6 +204,7 @@ function newBoard(){
   for(let f=0;f<8;f++){
     b[f]=mk('b',back[f]); b[8+f]=mk('b','p',true);
     b[48+f]=mk('w','p',true); b[56+f]=mk('w',back[f]);
+    b[8+f].start=8+f; b[48+f].start=48+f;
   }
   return b;
 }
@@ -259,13 +261,69 @@ function doMove(b,m,pt){
   return cap;
 }
 
+/* ============ Online ============
+   Each screen knows only its own secret king. At the pick, both send a fingerprint
+   (SHA-256 of the square and a random number). The owner says when their king has
+   fallen, and at the end both show their pick, which must match the fingerprint. */
+const NET=window.RGOnline;
+const online=()=>!!(NET&&NET.active()), myC=()=>NET.side()===0?'w':'b', other=c=>c==='w'?'b':'w';
+const blocked=()=>!!(NET&&NET.blocked());
+function sha256(text){
+  const K=[],H=[],frac=x=>((x-Math.floor(x))*4294967296)>>>0, rot=(x,n)=>(x>>>n)|(x<<(32-n));
+  for(let n=2;K.length<64;n++){ let prime=true; for(let d=2;d*d<=n;d++) if(n%d===0) prime=false;
+    if(!prime) continue; if(H.length<8) H.push(frac(Math.sqrt(n))); K.push(frac(Math.cbrt(n))); }
+  const bytes=[...new TextEncoder().encode(text)], bits=bytes.length*8;
+  bytes.push(128); while(bytes.length%64!==56) bytes.push(0);
+  for(let i=7;i>=0;i--) bytes.push(i>3?0:(bits>>>(i*8))&255);
+  for(let at=0;at<bytes.length;at+=64){
+    const w=[]; for(let i=0;i<16;i++) w[i]=(bytes[at+i*4]<<24)|(bytes[at+i*4+1]<<16)|(bytes[at+i*4+2]<<8)|bytes[at+i*4+3];
+    for(let i=16;i<64;i++){ const x=w[i-15], y=w[i-2]; w[i]=(w[i-16]+(rot(x,7)^rot(x,18)^(x>>>3))+w[i-7]+(rot(y,17)^rot(y,19)^(y>>>10)))|0; }
+    let [a,b,c,d,e,f,g,h]=H;
+    for(let i=0;i<64;i++){
+      const t1=(h+(rot(e,6)^rot(e,11)^rot(e,25))+((e&f)^(~e&g))+K[i]+w[i])|0;
+      const t2=((rot(a,2)^rot(a,13)^rot(a,22))+((a&b)^(a&c)^(b&c)))|0;
+      h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
+    }
+    [a,b,c,d,e,f,g,h].forEach((v,i)=>{ H[i]=(H[i]+v)>>>0; });
+  }
+  return H.map(v=>v.toString(16).padStart(8,'0')).join('');
+}
+const tellFriend=ev=>NET.sent(ev,S.log.length);
+function netPick(){
+  const p=S.board[S.pickSel], nonce=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  p.dk=true; S.dk[p.c]=p.id; S.mine={sq:p.start,nonce}; S.pickSel=null;
+  tellFriend({k:'ready',h:sha256(S.mine.sq+':'+nonce)});
+  if(S.friendHash) startPlay(); else render();
+}
+function showMyPick(lost){
+  if(S.shown) return; S.shown=true;
+  tellFriend({k:'reveal',lost,sq:S.mine.sq,nonce:S.mine.nonce});
+}
+// the friend's pick, at the end of the game
+function netReveal(ev){
+  if(S.phase!=='play'||S.friendRevealed||!S.friendHash) return;
+  S.friendRevealed=true;
+  const them=other(myC()), all=S.board.filter(Boolean).concat(S.cap.w,S.cap.b);
+  const pawn=all.find(x=>x.c===them&&x.start===ev.sq);
+  // a king that was taken earlier without being declared counts as cheating
+  const honest=!!pawn&&sha256(ev.sq+':'+ev.nonce)===S.friendHash&&(ev.lost===true||!S.cap[myC()].some(x=>x.start===ev.sq));
+  if(pawn) pawn.dk=true;
+  const sq=ev.lost&&S.last?sqName(S.last.t):null;
+  if(ev.lost===true&&S.winner!==myC()){ S.over=false; endGame(myC(),sq); }
+  else{ render(); if(S.over&&S.winner) endModal(S.winner,sq); }
+  showMyPick(false);
+  if(!honest) modal(`<h2>⚠️ That didn't check out</h2><p>Your friend's secret pawn doesn't match what they locked in.</p><div class="row"><button class="gold" onclick="closeModal()">OK</button></div>`);
+}
+function newMatch(){ if(NET&&NET.restart()) return; startGame(lastMode,lastSide); }
+function setupClick(){ if(NET&&NET.restart()) return; showSetup(); }
+
 /* ============ Game flow ============ */
 function startGame(mode,side){
-  lastMode=mode; lastSide=side;
+  if(mode!=="net"){ lastMode=mode; lastSide=side; }
   S={board:newBoard(),turn:'w',ep:null,mode,human:side,dk:{w:null,b:null},
-     phase:'pick',picker:mode==='ai'?side:'w',pickSel:null,over:false,winner:null,
+     phase:'pick',picker:mode==='2p'?'w':side,pickSel:null,over:false,winner:null,
      log:[],cap:{w:[],b:[]},last:null,hist:[],sel:null,moves:[],peek:false,busy:false,
-     flip:(mode==='ai'&&side==='b'),undos:0};
+     flip:(mode!=='2p'&&side==='b'),undos:0};
   $('peekWrap').style.display=mode==='2p'?'block':'none';
   closeModal(); render();
   if(mode==='2p') secretOverlay('w','pick');
@@ -278,6 +336,7 @@ function secretOverlay(c,why){
 }
 function lockPick(){
   if(S.phase!=='pick'||S.pickSel==null) return;
+  if(S.mode==='net'){ netPick(); return; }
   const p=S.board[S.pickSel]; p.dk=true; S.dk[S.picker]=p.id; if(S.mode==='ai') S.myKingStart=sqName(S.pickSel); S.pickSel=null;
   if(S.mode==='ai'){
     const ai=S.human==='w'?'b':'w';
@@ -289,7 +348,7 @@ function lockPick(){
   } else startPlay();
 }
 function startPlay(){
-  S.phase='play'; S.turn='w'; render();
+  S.phase='play'; S.turn='w'; closeModal(); render();
   if(S.mode==='2p') modal(`<h2>Game on!</h2><p>Both kings are hidden. <b>White</b> moves first.<br>Capture the other side's secret pawn to win.</p><div class="row"><button class="gold" onclick="closeModal()">Let's go</button></div>`);
   maybeAI();
 }
@@ -297,10 +356,12 @@ function onSq(i){
   if(S.over||S.busy||$('ov').classList.contains('show')) return;
   const p=S.board[i];
   if(S.phase==='pick'){
+    if(S.mine) return;
     if(p&&p.t==='p'&&p.c===S.picker){S.pickSel=i;render();}
     return;
   }
   if(S.mode==='ai'&&S.turn!==S.human) return;
+  if(S.mode==='net'&&S.turn!==myC()) return;
   if(S.sel!=null){
     const m=S.moves.find(m=>m.t===i);
     if(m){ attempt(m); return; }
@@ -321,6 +382,10 @@ function snap(){
     cap:{w:S.cap.w.slice(),b:S.cap.b.slice()},last:S.last});
 }
 function play(m,pt){
+  if(S.mode==='net'&&S.turn===myC()){
+    if(S.over||!genMoves(S.board,S.turn,S.ep).some(x=>x.f===m.f&&x.t===m.t)) return;
+    tellFriend({f:m.f,t:m.t,pt:pt||''});
+  }
   S.hintTo=null; snap();
   const mover=S.turn, piece=S.board[m.f];
   const cap=doMove(S.board,m,pt);
@@ -329,10 +394,10 @@ function play(m,pt){
   S.ep=m.dbl?(m.f+m.t)/2:null;
   S.last={f:m.f,t:m.t}; S.sel=null; S.moves=[];
   if(cap) S.cap[mover].push(cap);
-  if(cap&&cap.dk){ endGame(mover,sqName(m.ep?(m.f>>3)*8+(m.t&7):m.t)); return; }
+  if(cap&&cap.dk){ if(S.mode==='net') showMyPick(true); endGame(mover,sqName(m.ep?(m.f>>3)*8+(m.t&7):m.t)); return; }
   S.turn=mover==='w'?'b':'w';
   render();
-  if(genMoves(S.board,S.turn,S.ep).length===0){ endGame(null); return; }
+  if(genMoves(S.board,S.turn,S.ep).length===0){ if(S.mode==='net') showMyPick(false); endGame(null); return; }
   maybeAI();
 }
 function reportWin(winner,sq){
@@ -348,21 +413,24 @@ function endGame(winner,sq){
   S.over=true; S.winner=winner; S.busy=false; render();
   if(S.mode==='ai') window.RGStats && RGStats.result(winner ? (winner === S.human ? "win" : "loss") : "draw");
   reportWin(winner,sq);
+  endModal(winner,sq);
+}
+function endModal(winner,sq){
   if(winner){
     const loser=winner==='w'?'b':'w';
     modal(`<h2>👑 ${NAME[winner]} wins!</h2>
       <p>${NAME[loser]}'s disguised king was captured${sq?' on <b>'+sq+'</b>':''}.</p>
       <p>Both secret kings are now revealed on the board.</p>
       <div class="row"><button class="alt" onclick="closeModal()">View board</button>
-      <button class="gold" onclick="startGame(lastMode,lastSide)">Rematch</button>
-      <button onclick="showSetup()">New game</button></div>`);
+      <button class="gold" onclick="newMatch()">Rematch</button>
+      <button onclick="setupClick()">New game</button></div>`);
   } else {
     modal(`<h2>Draw</h2><p>${NAME[S.turn]} has no legal moves.</p>
-      <div class="row"><button class="alt" onclick="closeModal()">View board</button><button class="gold" onclick="startGame(lastMode,lastSide)">Rematch</button></div>`);
+      <div class="row"><button class="alt" onclick="closeModal()">View board</button><button class="gold" onclick="newMatch()">Rematch</button></div>`);
   }
 }
 function undo(){
-  if(!S||S.busy||S.phase!=='play'||!S.hist.length) return;
+  if(blocked()||!S||S.busy||S.phase!=='play'||!S.hist.length) return;
   S.undos=(S.undos||0)+1;
   const restore=()=>{const h=S.hist.pop(); S.board=h.board;S.turn=h.turn;S.ep=h.ep;S.log=h.log;S.cap=h.cap;S.last=h.last;};
   restore();
@@ -378,7 +446,7 @@ function maybeAI(){
   setTimeout(()=>{ S.busy=false; if(!S.over&&S.turn!==S.human) aiPlay(); },450);
 }
 function hint(){
-  if(!S||S.over||S.busy||S.phase!=='play'||(S.mode==='ai'&&S.turn!==S.human)) return;
+  if(blocked()||!S||S.over||S.busy||S.phase!=='play'||(S.mode==='ai'&&S.turn!==S.human)) return;
   const m=bestMove(); if(!m) return; S.sel=m.f; S.moves=genMoves(S.board,S.turn,S.ep).filter(x=>x.f===m.f); S.hintTo=m.t; render(); explainHint(m);
 }
 function explainHint(m){
@@ -442,6 +510,7 @@ function showCrown(p,i){
   if(S.phase==='pick') return i===S.pickSel;
   if(!p.dk) return false;
   if(S.mode==='ai') return p.c===S.human;
+  if(S.mode==='net') return p.c===myC();
   return S.peek&&p.c===S.turn;
 }
 function render(){
@@ -469,11 +538,12 @@ function render(){
   // status
   let st='';
   if(S.over) st=S.winner?`🏆 ${NAME[S.winner]} wins!`:'🤝 Draw';
+  else if(S.phase==='pick'&&S.mine) st='Waiting for your friend to pick…';
   else if(S.phase==='pick') st=`<span class="dot ${S.picker}"></span>${NAME[S.picker]}: tap a pawn to be your secret king`;
   else if(S.busy) st=`<span class="dot ${S.turn}"></span>Computer is thinking…`;
   else st=`<span class="dot ${S.turn}"></span>${NAME[S.turn]} to move`;
   $('status').innerHTML=st;
-  $('pickBar').style.display=S.phase==='pick'?'flex':'none';
+  $('pickBar').style.display=S.phase==='pick'&&!S.mine?'flex':'none';
   $('lockBtn').disabled=S.pickSel==null;
 
   // trays (what each side has captured)
@@ -509,7 +579,8 @@ function showSetup(){
       <label><input type="radio" name="side" value="b"> Play Black</label>
     </div>
     <div class="row"><button class="gold" onclick="beginFromSetup()">Start</button>
-    <button class="alt" onclick="showRules()">Rules</button></div>`);
+    <button class="alt" onclick="showRules()">Rules</button>
+    <button class="alt" onclick="closeModal();document.getElementById('rgOnlineBtn').click()">🌐 Play online</button></div>`);
   document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{
     $('sideOpt').style.display=document.querySelector('input[name=mode]:checked').value==='ai'?'flex':'none';
   });
@@ -540,6 +611,24 @@ pk.addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ============ Boot ============ */
 startGame('ai','w'); showSetup();
+if(NET) NET.init({
+  game:'disguised-king-chess', sides:['White','Black'],
+  options:()=>({}),
+  start:()=>startGame('net',myC()),
+  anytime:ev=>!!ev&&(ev.k==='ready'||ev.k==='reveal'),
+  move:ev=>{
+    if(!ev||S.mode!=='net') return false;
+    if(ev.k==='ready'){ if(S.friendHash||typeof ev.h!=='string'||!/^[0-9a-f]{64}$/.test(ev.h)) return false; S.friendHash=ev.h; if(S.mine) startPlay(); return true; }
+    if(ev.k==='reveal'){ netReveal(ev); return true; }
+    if(S.phase!=='play'||S.over) return false;
+    const m=genMoves(S.board,S.turn,S.ep).find(x=>x.f===ev.f&&x.t===ev.t);
+    if(!m) return false;
+    play(m,['q','r','b','n'].includes(ev.pt)?ev.pt:undefined); return true;
+  },
+  ply:()=>S.log.length, turn:()=>S.turn==='w'?0:1,
+  resign:()=>{}, after:"Without your friend's secret king this game can't go on; start a new one.",
+  refresh:()=>{ if(!online()&&S.mode==='net'&&!S.over){ startGame(lastMode,lastSide); showSetup(); } else render(); }
+});
 </script>
 </body>
 </html>

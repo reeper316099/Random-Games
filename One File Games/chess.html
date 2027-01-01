@@ -247,6 +247,7 @@
     </div>
   </div>
 
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -723,6 +724,7 @@
   function stopAuto(){ if(replay && replay.timer){ clearInterval(replay.timer); replay.timer = null; } }
   // Builds every position of a game from its SAN list. Returns an error string or null.
   function startReplay(sans, name){
+    if(NET && NET.blocked()) return "Disconnect from the online game first.";
     if(!sans.length) return "There are no moves to replay.";
     aiToken++; thinking = false;
     const keep = snapshot();
@@ -871,7 +873,9 @@
   const VALS = { P:1, N:3, B:3, R:5, Q:9 };
   const PIECE_NAMES = { Q:"Queen", R:"Rook", B:"Bishop", N:"Knight" };
   const levelName = () => settings.engine === "stockfish" ? "Stockfish " + (settings.elo >= 3200 ? "Max" : settings.elo) : cap1(settings.diff);
-  const humanTurn = () => !replay && !gameOver && !thinking && (settings.mode === "2p" || turn === settings.side);
+  const NET = window.RGOnline;
+  const onlineTurn = () => turn === "w" ? 0 : 1;
+  const humanTurn = () => !replay && !gameOver && !thinking && !(NET && NET.waiting(onlineTurn())) && (settings.mode === "2p" || turn === settings.side);
 
   function loadSettings(){
     let o = {};
@@ -1037,6 +1041,7 @@
   }
 
   function undo(){
+    if(NET && NET.blocked()) return;
     if(replay || thinking || !hist.length) return;
     takebacksUsed++;
     aiToken++;
@@ -1048,6 +1053,7 @@
     FX.sound("click"); render(); maybeAI();
   }
   function hint(){
+    if(NET && NET.blocked()) return;
     if(!humanTurn()) return;
     hintsUsed++;
     setMsg("Thinking…");
@@ -1101,11 +1107,13 @@
     let mv = legalMoves.find(m => m.r === r && m.c === c);
     if(!mv){ selected = null; legalMoves = []; render(); return; }
     if(pieceType(board[sr][sc]) === "P" && (r === 0 || r === 7)){
-      const pr = await askPromotion(turn);
-      if(!pr){ render(); return; }
+      const game = moveList, before = moveList.length, pr = await askPromotion(turn);
+      if(!pr || game !== moveList || before !== moveList.length){ render(); return; }
       mv = { ...mv, promo: pr };
     }
+    const ply = moveList.length;
     playMove(sr, sc, mv, animate);
+    if(NET) NET.sent([sr, sc, mv.r, mv.c, mv.promo || ""], ply);
   }
   const sqOf = el => { const s = el && el.closest ? el.closest(".sq") : null; return s ? { r:Number(s.dataset.r), c:Number(s.dataset.c) } : null; };
   function dropGhost(){ if(drag && drag.ghost){ drag.ghost.remove(); drag.ghost = null; } }
@@ -1245,6 +1253,7 @@
   // ----- settings & buttons -----
   async function setSetting(k, v){
     if(settings[k] === v) return;
+    if(k !== "theme" && NET && NET.blocked()) return;
     if((k === "mode" || k === "side") && hist.length && !gameOver && !replay){
       if(!(await ask("Change this setting and start a new game? The current game will be lost."))) return;
     }
@@ -1273,11 +1282,28 @@
   $id("hintBtn").addEventListener("click", hint);
   $id("undoBtn").addEventListener("click", undo);
   $id("resetBtn").addEventListener("click", async () => {
+    if(NET && NET.restart()) return;
     if(hist.length && !gameOver && !replay && !(await ask("Abandon this game and start a new one?"))) return;
     newGame();
   });
-  $id("overNew").addEventListener("click", newGame);
+  $id("overNew").addEventListener("click", () => { if(!(NET && NET.restart())) newGame(); });
   $id("overReplay").addEventListener("click", () => { const err = startReplay(moveList.slice(), "This game"); status(err || "", !!err); });
+  if(NET) NET.init({
+    game:"chess", sides:["White", "Black"],
+    options:() => ({}),
+    start:() => { settings.mode = "2p"; newGame(); flipped = NET.side() === 1; render(); },
+    move:m => {
+      if(replay || gameOver || !Array.isArray(m)) return false;
+      const [sr, sc, r, c, promo] = m;
+      if(![sr, sc, r, c].every(n => Number.isInteger(n) && n >= 0 && n < 8) || pieceColor(board[sr][sc]) !== turn) return false;
+      const mv = legalMovesFrom(board, sr, sc, turn).find(x => x.r === r && x.c === c);
+      if(!mv) return false;
+      playMove(sr, sc, ["Q", "R", "B", "N"].includes(promo) ? { ...mv, promo } : mv, true);
+      return true;
+    },
+    ply:() => moveList.length, turn:onlineTurn,
+    resign:() => {}, refresh:() => render()
+  });
   window.addEventListener("resize", sizeBoard);
 
   historyEl.addEventListener("click", e => {

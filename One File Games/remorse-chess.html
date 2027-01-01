@@ -210,6 +210,7 @@
   <div class="grp"><button class="primary" id="setApply">Save &amp; new game</button><button id="setClose">Cancel</button></div>
 </div></div>
 
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -434,7 +435,7 @@
   }
   let hintMv = null;
   function showHint(){
-    if(replay || over || busy || !isHuman(st.turn)) return;
+    if((NET && NET.blocked()) || replay || over || busy || !isHuman(st.turn)) return;
     const mv = botMove(st, "hard"); if(!mv) return; hintMv = mv; sel = mv.from; render();
     explainHint(mv);
   }
@@ -507,14 +508,17 @@
   let undoStack = [], undoCount = 0;
   let userS = cloneS(S), moveLog = [], replay = null, liveStash = null, scoreOK = true;
   const myColor = () => prefs.mode === "two" ? null : prefs.side;
-  const isHuman = c => prefs.mode === "two" || c === prefs.side;
+  // Online: the player who moves rolls the dice and sends them with the move.
+  const NET = window.RGOnline;
+  const online = () => !!(NET && NET.active()), myOnline = () => NET.side() === 0 ? "w" : "b", onlineTurn = () => st.turn === "w" ? 0 : 1;
+  const isHuman = c => (prefs.mode === "two" || c === prefs.side) && !(online() && c !== myOnline());
   const wait = ms => new Promise(r => setTimeout(r, FX.reducedMotion ? 0 : ms));
   const log = (t, cls = "") => { const f = $("feed"); const d = document.createElement("div"); if(cls) d.className = cls; d.textContent = t; f.appendChild(d); f.scrollTop = f.scrollHeight; while(f.children.length > 60) f.firstChild.remove(); };
   const setStatus = t => $("status").textContent = t;
 
-  function newGame(){
+  function newGame(rules){
     runId++; if(replay){ stopAuto(); replay = null; liveStash = null; renderReplayBar(); }
-    S = cloneS(userS); scoreOK = true; moveLog = []; undoStack = []; undoCount = 0; rollQueue = [];
+    S = cloneS(rules || userS); scoreOK = true; moveLog = []; undoStack = []; undoCount = 0; rollQueue = [];
     st = newState(); sel = -1; lastMove = null; over = false; busy = false; pendingPromo = null; legalNow = [];
     $("feed").innerHTML = ""; $("over").classList.remove("show"); $("actions").innerHTML = ""; $("dice").textContent = "🎲"; $("diceTxt").textContent = "No rolls yet.";
     log(S.captureRolls || S.witness ? "Remorse rules are on. Good luck." : "Orthodox chess (all remorse rules off).");
@@ -527,7 +531,7 @@
     legalNow = isHuman(st.turn) ? legal(st, st.turn) : [];
     render();
     const t = st.turn === "w" ? "White" : "Black";
-    setStatus(over ? $("status").textContent : (isHuman(st.turn) ? `${t} to move${st.extraNow ? " — extra move! 😈" : ""}${inCheck(st.board, st.turn) ? " — CHECK" : ""}` : `${t} (computer) is thinking…`));
+    setStatus(over ? $("status").textContent : (isHuman(st.turn) ? `${t} to move${st.extraNow ? " — extra move! 😈" : ""}${inCheck(st.board, st.turn) ? " — CHECK" : ""}` : `${t} (${online() ? "your friend" : "computer"}) is ${online() ? "to move" : "thinking…"}`));
   }
   function end(o){
     over = true; busy = false; render();
@@ -573,7 +577,8 @@
     const rolls = [];
     const base = sanBase(st, mv, legal(st, st.turn)), wasExtra = st.extraNow;
     const snap = { st:cloneState(st), len:moveLog.length, last:lastMove, dice:[] };
-    const ev = applyMove(st, mv, d6); lastMove = mv; sel = -1; hintMv = null;
+    const used = [], ev = applyMove(st, mv, () => { const r = d6(); used.push(r); return r; }); lastMove = mv;
+    if(online() && mover.c === myOnline()) NET.sent({ from:mv.from, to:mv.to, promo:mv.promo || "", absolve:!!mv.absolve, dice:used }, snap.len); sel = -1; hintMv = null;
     const entry = makeEntry(base, mv, ev, st, mover.c, wasExtra); moveLog.push(entry); snap.dice = diceIn(entry.spice); undoStack.push(snap);
     FX.sound(mv.cap ? "stop" : "card");
     // narrate
@@ -597,7 +602,7 @@
     maybeBot();
   }
   async function maybeBot(){
-    if(replay || over || isHuman(st.turn) || busy) return;
+    if(online() || replay || over || isHuman(st.turn) || busy) return;
     const id = runId; busy = true; await wait(420); busy = false; if(id !== runId || over) return;
     await new Promise(r => setTimeout(r, 20));               // let the "thinking" text paint before the search blocks
     if(id !== runId) return;
@@ -615,7 +620,7 @@
     return (tr ? `<i class="bdg tr">${tr}</i>` : "") + (tl ? `<i class="bdg tl">${tl}</i>` : "") + (bl ? `<i class="bdg bl">${bl}</i>` : "") + (br ? `<i class="bdg br">${br}</i>` : "");
   }
   function render(){
-    const flip = prefs.mode === "bot" ? prefs.side === "b" : false;
+    const flip = online() ? myOnline() === "b" : prefs.mode === "bot" ? prefs.side === "b" : false;
     const check = inCheck(st.board, st.turn) ? kingSq(st.board, st.turn) : -1;
     const targets = new Map(); if(sel >= 0) legalNow.filter(m => m.from === sel).forEach(m => targets.set(m.to, m));
     let h = "";
@@ -629,7 +634,7 @@
     $("board").innerHTML = h;
     const sc = c => { const lost = []; const have = {}; st.board.forEach(p => { if(p && p.c === c) have[p.t] = (have[p.t] || 0) + 1; }); const start = { P:8, N:2, B:2, R:2, Q:1 };
       for(const t of ["Q","R","B","N","P"]) for(let k = (have[t] || 0); k < start[t]; k++) lost.push(GLYPH[t]); return lost.join(""); };
-    const strip = (c) => `<span class="dot"></span>${c === "w" ? "White" : "Black"} <i>${prefs.mode === "bot" ? (c === prefs.side ? "you" : "computer · " + prefs.diff) : ""}</i> <span style="opacity:.6;margin-left:auto;letter-spacing:1px">${sc(foe(c))}</span>`;
+    const strip = (c) => `<span class="dot"></span>${c === "w" ? "White" : "Black"} <i>${online() ? (c === myOnline() ? "you" : "friend") : prefs.mode === "bot" ? (c === prefs.side ? "you" : "computer · " + prefs.diff) : ""}</i> <span style="opacity:.6;margin-left:auto;letter-spacing:1px">${sc(foe(c))}</span>`;
     const top = flip ? "w" : "b", bot = flip ? "b" : "w";
     $("topStrip").innerHTML = strip(top); $("botStrip").innerHTML = strip(bot);
     $("topStrip").classList.toggle("active", !over && st.turn === top); $("botStrip").classList.toggle("active", !over && st.turn === bot);
@@ -667,22 +672,22 @@
   const confirmNew = m => window.RGDialog ? window.RGDialog.confirm(m) : Promise.resolve(true);
   const inGame = () => replay ? (!!liveStash && !liveStash.over && liveStash.moveLog.length > 0) : (!over && st.moves > 0);
   async function setPref(k, v){
-    if(prefs[k] === v) return;
+    if(prefs[k] === v || (NET && NET.blocked())) return;
     if(inGame() && !(await confirmNew("Change this and start a new game? The current game will be lost."))) return;
     prefs[k] = v; store("rchess_prefs", prefs); FX.sound("click"); newGame();
   }
   [["modeSeg","mode"],["diffSeg","diff"],["sideSeg","side"]].forEach(([id, k]) => $(id).addEventListener("click", e => { const b = e.target.closest("button"); if(b) setPref(k, b.dataset.v); }));
-  $("newBtn").addEventListener("click", async () => { if(inGame() && !(await confirmNew("Start a new game? The current game will be lost."))) return; FX.sound("click"); newGame(); });
-  $("againBtn").addEventListener("click", newGame);
+  $("newBtn").addEventListener("click", async () => { if(NET && NET.restart()) return; if(inGame() && !(await confirmNew("Start a new game? The current game will be lost."))) return; FX.sound("click"); newGame(); });
+  $("againBtn").addEventListener("click", () => { if(!(NET && NET.restart())) newGame(); });
   const show = (id, on) => $(id).classList.toggle("show", on);
   $("rulesBtn").addEventListener("click", () => show("rulesBox", true)); $("rulesOk").addEventListener("click", () => show("rulesBox", false));
-  $("setBtn").addEventListener("click", () => { if(replay){ saveMsg("Exit the replay to change the rules.", true); return; } buildSettings(); show("setBox", true); }); $("setClose").addEventListener("click", () => show("setBox", false));
+  $("setBtn").addEventListener("click", () => { if(NET && NET.blocked()) return; if(replay){ saveMsg("Exit the replay to change the rules.", true); return; } buildSettings(); show("setBox", true); }); $("setClose").addEventListener("click", () => show("setBox", false));
   $("setBody").addEventListener("change", () => {});
   $("setBox").addEventListener("click", e => {
     const b = e.target.closest("[data-preset]"); if(b){ S = { ...DEFAULTS, ...PRESETS[b.dataset.preset] }; buildSettings(); }
     else if(e.target === $("setBox")) show("setBox", false);
   });
-  $("setApply").addEventListener("click", () => { S = readSettings(); userS = cloneS(S); store("rchess_rules", S); show("setBox", false); FX.sound("click"); newGame(); });
+  $("setApply").addEventListener("click", () => { if(NET && NET.blocked()) return; S = readSettings(); userS = cloneS(S); store("rchess_rules", S); show("setBox", false); FX.sound("click"); newGame(); });
   $("rulesBox").addEventListener("click", e => { if(e.target === $("rulesBox")) show("rulesBox", false); });
   document.addEventListener("keydown", e => {
     if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || "")){ e.preventDefault(); undo(); return; }
@@ -784,6 +789,7 @@
   function stopAuto(){ if(replay && replay.timer){ clearInterval(replay.timer); replay.timer = null; } }
   // Replays a parsed game with the recorded dice. Returns an error string or null.
   function startReplay(parsed, name){
+    if(NET && NET.blocked()) return "Disconnect from the online game first.";
     if(!parsed.moves.length) return "There are no moves to replay.";
     const prevS = S; S = parsed.S;
     const cur = newState(), states = [cloneState(cur)], entries = [], mvs = [null];
@@ -861,7 +867,7 @@
   // ----- undo -----
   // Takes back to the last point where it was a human's turn (both sides' moves against the computer, one move with two players).
   function undo(){
-    if(replay || !undoStack.length) return;
+    if((NET && NET.blocked()) || replay || !undoStack.length) return;
     let i = undoStack.length - 1;
     if(prefs.mode === "bot"){ while(i >= 0 && undoStack[i].st.turn !== prefs.side) i--; if(i < 0) return; }
     const popped = undoStack.splice(i);
@@ -961,6 +967,20 @@
   $("hist").addEventListener("click", e => { const el = e.target.closest("[data-ply]"); if(el && replay){ stopAuto(); showPly(Number(el.dataset.ply)); } });
   detectHost().then(refreshSaves);
 
+  if(NET) NET.init({
+    game:"remorse-chess", sides:["White", "Black"],
+    options:() => ({ rules:rulesHeader(userS) }),
+    start:o => { prefs.mode = "two"; newGame(rulesFromHeader(String(o.rules))); },
+    move:m => {
+      if(!m || replay || over || !Array.isArray(m.dice) || !m.dice.every(n => Number.isInteger(n) && n >= 1 && n <= 6)) return false;
+      const mv = legal(st, st.turn).find(x => x.from === m.from && x.to === m.to && (x.promo || "") === m.promo && !!x.absolve === m.absolve);
+      if(!mv) return false;
+      rollQueue = m.dice.slice(); busy = false; play(mv); rollQueue = [];
+      return true;
+    },
+    ply:() => moveLog.length, turn:onlineTurn,
+    resign:() => {}, refresh:() => refresh()
+  });
   window.__rc = { parsePGN, startReplay, liveText, moveLog:() => moveLog, replayState:() => replay, sanBase, findBySan, get st(){ return st; }, set st(v){ st = v; }, S:() => S, setS:v => { S = { ...S, ...v }; }, legal, applyMove, outcome, info:() => remorseInfo({ end:"mate" }), label:() => ruleLabel(), newState, cloneState, mk, botMove, play, refresh };   // for testing
   newGame();
 })();

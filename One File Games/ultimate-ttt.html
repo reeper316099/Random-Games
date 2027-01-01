@@ -161,6 +161,7 @@
   </div>
 </div>
 
+<script src="../online.js"></script>
 <script src="../scores.js"></script>
 <script src="../fx.js"></script>
 <script>
@@ -304,7 +305,8 @@
     const sc = load("uttt_score") || {};
     for(const k of ["x","o","t"]) score[k] = Number.isInteger(sc[k]) && sc[k] >= 0 ? sc[k] : 0;
   }
-  const humanTurn = () => settings.mode === "2p" || S.p === settings.side;
+  const NET = window.RGOnline;
+  const humanTurn = () => !(NET && NET.waiting(S.p - 1)) && (settings.mode === "2p" || S.p === settings.side);
   const legalSet = () => new Set(over ? [] : legalMoves(S));
 
   // ---------- DOM ----------
@@ -384,7 +386,9 @@
     if(!legalSet().has(mv)){
       FX.sound("error"); const c = cellEls[mv]; c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); return;
     }
+    const ply = hist.length;
     doMove(mv);
+    if(NET) NET.sent(mv, ply);
   }
   function doMove(mv){
     clearTimeout(hintTimer); cellEls.forEach(c => c.classList.remove("hint"));
@@ -433,6 +437,7 @@
     $("banner").classList.add("show");
   }
   function undo(){
+    if(NET && NET.blocked()) return;
     if(!hist.length || thinking) return;
     token++;
     const n = hist.length; let L = n - 1;
@@ -451,6 +456,7 @@
     if(settings.mode === "cpu" && !humanTurn()) maybeAI();
   }
   function hint(){
+    if(NET && NET.blocked()) return;
     if(over || thinking || !humanTurn()) return;
     const mv = chooseMove(S, "medium");
     cellEls.forEach(c => c.classList.remove("hint"));
@@ -475,7 +481,7 @@
 
   // ---------- wiring ----------
   function setSetting(k, v){
-    if(settings[k] === v) return;
+    if(settings[k] === v || (NET && NET.blocked())) return;
     settings[k] = v; save("uttt_settings", settings); FX.sound("click");
     if(k === "diff"){ render(); return; }       // difficulty can change mid-game
     newGame();
@@ -484,13 +490,14 @@
   $("diffSeg").addEventListener("click", e => { const b = e.target.closest("button"); if(b) setSetting("diff", b.dataset.v); });
   $("sideSeg").addEventListener("click", e => { const b = e.target.closest("button"); if(b) setSetting("side", Number(b.dataset.v)); });
   $("newBtn").addEventListener("click", async () => {
+    if(NET && NET.restart()) return;
     if(hist.length && !over){
       const ask = window.RGDialog ? window.RGDialog.confirm("Abandon this game and start a new one?") : Promise.resolve(true);
       if(!(await ask)) return;
     }
     newGame();
   });
-  $("againBtn").addEventListener("click", newGame);
+  $("againBtn").addEventListener("click", () => { if(!(NET && NET.restart())) newGame(); });
   $("undoBtn").addEventListener("click", undo);
   $("hintBtn").addEventListener("click", hint);
   $("resetScore").addEventListener("click", async () => {
@@ -500,6 +507,14 @@
   });
 
   loadAll(); build(); newGame();
+  if(NET) NET.init({
+    game:"ultimate-ttt", sides:["X", "O"],
+    options:() => ({}),
+    start:() => { settings.mode = "2p"; newGame(); },
+    move:mv => { if(over || !legalSet().has(mv)) return false; doMove(mv); return true; },
+    ply:() => hist.length, turn:() => S.p - 1,
+    resign:() => {}, refresh:() => render()
+  });
 })();
 </script>
 </body>
