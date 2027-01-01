@@ -356,10 +356,12 @@ function chooseBotPlay(s, c, rem, level){
   if(level === "easy"){ const sc = ps.map(x => [x, evalFor(x.s, c) + Math.random() * 28]); sc.sort((a, b) => b[1] - a[1]); return sc[Math.random() < 0.25 ? Math.min(2, sc.length - 1) : 0][0]; }
   const base = ps.map(x => [x, evalFor(x.s, c)]).sort((a, b) => b[1] - a[1]);
   if(level === "medium") return base[0][0];
+  // Hard: for the best few moves, try every roll the opponent could get and let them pick their best reply.
+  // The reply is scored from their side, because they are the one who has just moved.
   const top = base.slice(0, 7); let best = top[0][0], bv = -1e9;
   for(const [x, e0] of top){ if(x.s.off[c] === 15){ return x; } let tot = 0, wt = 0;
-    for(const r of ROLLS){ const op = plays(x.s, 1 - c, r.d); let worst = 1e9; if(!op.length) worst = evalFor(x.s, c); else for(const y of op){ const e = evalFor(y.s, c); if(e < worst) worst = e; } tot += worst * r.w; wt += r.w; }
-    const v = tot / wt * 0.8 + e0 * 0.2; if(v > bv){ bv = v; best = x; } }
+    for(const r of ROLLS){ const op = plays(x.s, 1 - c, r.d); let reply = op.length ? -1e9 : evalFor(x.s, 1 - c); for(const y of op) reply = Math.max(reply, evalFor(y.s, 1 - c)); tot += reply * r.w; wt += r.w; }
+    const v = e0 - tot / wt; if(v > bv){ bv = v; best = x; } }
   return best;
 }
 function cubeWants(s, c, mode){    // c = player considering; mode "double" | "take"

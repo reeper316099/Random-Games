@@ -214,7 +214,7 @@
     }
     return geoCache[N] = { N, nb, dg };
   }
-  const mk = new Int32Array(361), lm = new Int32Array(361); let stampV = 0, libPt = -1;
+  const mk = new Float64Array(361), lm = new Float64Array(361); let stampV = 0, libPt = -1;   // Float64: stampV passes 2^31 in long sessions
   // flood-fills the group at i into out; returns its number of liberties (libPt = one of them)
   function flood(b, g, i, out){
     const col = b[i]; stampV++; out.length = 0; out.push(i); mk[i] = stampV; let libs = 0; libPt = -1;
